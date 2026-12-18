@@ -1,0 +1,98 @@
+version: "3"
+
+tasks:
+  setup:
+    desc: Install tools, git hooks and submodules
+    preconditions:
+      - sh: command -v uv
+        msg: "uv is missing. Install it: sudo dnf install uv (or see https://docs.astral.sh/uv/)"
+    cmds:
+      - uv python install 3.12
+      - uv tool install pre-commit
+      - pre-commit install
+      - rustup component add clippy rustfmt
+      - git submodule update --init --recursive
+
+  check:
+    desc: Run root checks, then every module's checks
+    cmds:
+      - pre-commit run --all-files
+      - task: modules:check
+
+  modules:check:
+    internal: true
+    cmds:
+      - |
+        for dir in modules/*/; do
+          if [ -f "$dir/Taskfile.yml" ]; then
+            echo "==> $dir"
+            {{.TASK_EXE}} --dir "$dir" check || exit 1
+          fi
+        done
+
+  sync:
+    desc: Update all submodules to their remote branch
+    cmds:
+      - git submodule update --init --recursive --remote
+
+  status:
+    desc: Show submodule pointers and dirty state
+    cmds:
+      - git submodule status
+      - git submodule foreach --quiet 'echo "== $name"; git status --short --branch'
+
+  module:new:
+    desc: "Scaffold a module from a template (NAME=x LANG=rust|python)"
+    requires:
+      vars: [NAME, LANG]
+    vars:
+      PKG:
+        sh: echo "{{.NAME}}" | tr '-' '_'
+      DEST: modules/{{.NAME}}
+    preconditions:
+      - sh: test -d templates/{{.LANG}}
+        msg: "LANG must be rust or python"
+      - sh: test ! -e {{.DEST}}
+        msg: "{{.DEST}} already exists"
+    cmds:
+      - cp -r templates/{{.LANG}} {{.DEST}}
+      - cp -r .devcontainer {{.DEST}}/.devcontainer
+      - if [ -d {{.DEST}}/src/__PKG__ ]; then mv {{.DEST}}/src/__PKG__ {{.DEST}}/src/{{.PKG}}; fi
+      - grep -rlE '__NAME__|__PKG__' {{.DEST}} | xargs -r sed -i -e 's/__NAME__/{{.NAME}}/g' -e 's/__PKG__/{{.PKG}}/g'
+      - git -C {{.DEST}} init -q -b main
+      - git -C {{.DEST}} add -A
+      - git -C {{.DEST}} commit -q -m "Scaffold {{.NAME}} from {{.LANG}} template"
+      - echo "Created {{.DEST}}. Push it to a remote, then run task module:add NAME={{.NAME}} URL=<url>"
+
+  dev:up:
+    desc: "Start the devcontainer (VARIANT=cpu|gpu)"
+    vars:
+      VARIANT: '{{.VARIANT | default "cpu"}}'
+    cmds:
+      - devcontainer up --workspace-folder . --config .devcontainer/{{.VARIANT}}/devcontainer.json
+
+  dev:shell:
+    desc: "Open a shell in the devcontainer (VARIANT=cpu|gpu)"
+    interactive: true
+    vars:
+      VARIANT: '{{.VARIANT | default "cpu"}}'
+    cmds:
+      - devcontainer exec --workspace-folder . --config .devcontainer/{{.VARIANT}}/devcontainer.json bash
+
+  dev:sync:
+    desc: "Copy the root devcontainer definition into a module (NAME=x)"
+    requires:
+      vars: [NAME]
+    preconditions:
+      - sh: test -d modules/{{.NAME}}
+        msg: "modules/{{.NAME}} does not exist"
+    cmds:
+      - rm -rf modules/{{.NAME}}/.devcontainer
+      - cp -r .devcontainer modules/{{.NAME}}/.devcontainer
+
+  module:add:
+    desc: "Register a module as a submodule (NAME=x URL=...)"
+    requires:
+      vars: [NAME, URL]
+    cmds:
+      - git submodule add {{.URL}} modules/{{.NAME}}

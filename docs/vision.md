@@ -1,0 +1,30 @@
+# Vision
+
+Build a framework where simulated robots learn in generated environments.
+
+## What the simulation covers
+
+- Large numbers of entities, so the engine is Rust + Bevy (ECS).
+- Environmental physics: temperature, dust, wind.
+- Materials, and how different materials interact with each other.
+- Robots with moving parts and internal components that carry electricity.
+- Procedurally generated environments to train in.
+
+## Who uses it
+
+- People bring their own robots into the simulation through the framework, as outside users.
+- Researchers train policies through Gymnasium-style environments with PyTorch (CUDA).
+
+## Principles
+
+- Performance-critical simulation in Rust. Python for environment wrappers and learning.
+- Each part is a separate repo with a public API; we consume our own modules the way outsiders would.
+
+## Open questions
+
+Fill in as decisions are made (and record them in `decisions/`).
+
+- Physics backend and fidelity per domain (rigid body, thermal, fluid/particle).
+- How robots are described (format for parts, joints, components, wiring).
+- Python ↔ Rust boundary (PyO3 bindings, IPC, or both).
+- Environment generation approach.
