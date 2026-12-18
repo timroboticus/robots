@@ -1,14 +1,14 @@
 # Architecture
 
-Status: draft. The engine, framework and parts catalog exist; the Python layers are still proposals.
+Status: all layers exist.
 
 ## Layers
 
 ```
-training (Python, PyTorch)      policies, algorithms, experiment runs
+training (Python, SB3)          PPO, configs, runs, evaluation
         │ uses
-gym env (Python)                Gymnasium API over the engine
-        │ uses (bindings)
+robots-gym (Python + Rust)      Gymnasium API, tasks, many simulations in parallel (PyO3)
+        │ uses (framework, parts and engine)
 framework (Rust)                public API for defining robots, sensors, actuators, worlds
         │ uses                  ┌─ parts (data + Rust)   real parts and materials, as RON files
         │                       │        │ uses
@@ -21,15 +21,15 @@ consume `parts` beside `framework`; `framework` itself only uses it in examples 
 Each box is a separate module (git repo) under `modules/`. Arrows are the only allowed dependencies,
 and they go through published APIs (see the outside-in rule in the root `CLAUDE.md`).
 
-## Planned modules
+## Modules
 
 | Module | Lang | Role | Status |
 | --- | --- | --- | --- |
-| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, controllers, visuals | v0.4.1 |
-| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, driver, motors, sensors, battery, regulator, caster) and materials | v0.3.1 |
-| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) | v0.3.0 |
-| gym env | Python (+ bindings) | Gymnasium environments | TBD |
-| training | Python | RL training with PyTorch/CUDA | TBD |
+| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, visuals | v0.5.1 |
+| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computer, driver, motors, sensors, battery, regulators, caster) and materials | v0.4.1 |
+| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) | v0.4.1 |
+| [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks | v0.1.0 |
+| [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) | v0.1.0 |
 
 ## Prototype (v0.1)
 
@@ -37,7 +37,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   by MuJoCo (ADR 0004).
 - `engine` is generic: seeded `ArenaLayout::generate(seed)`, and `ShapeVisual` + `ViewerPlugin`
   so rendering is optional.
-- Not yet simulated: heat, wind, dust.
+- Not yet simulated: wind, dust, heat other than in onboard computers.
 
 ## Parts, power and controllers (v0.2)
 
@@ -63,6 +63,16 @@ See [ADR 0004](decisions/0004-mujoco-physics-core.md).
 - A robot design is built into such a tree: the plate, parts and motors as geoms, the wheels on
   hinges, and the casters as real parts. No hidden supports: without its caster, the rover tips
   onto its nose.
+
+## Training (v0.5)
+
+See [ADR 0005](decisions/0005-training-stack.md) and [ADR 0006](decisions/0006-onboard-computer.md).
+
+- The policy stands in for the program on the robot's Raspberry Pi 5. At 20 Hz it gets sensor
+  readings and odometry and sends throttle and steer to the ESP32.
+- The size of the network sets the Pi's delay, power draw and heat.
+- Run it: `go-task --dir modules/training train -- configs/goal.toml --name goal`, then `eval` and
+  `watch` with `-- runs/goal`.
 
 ## Boundaries
 

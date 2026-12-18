@@ -25,6 +25,16 @@ go-task --dir examples/starter run                                    # its firm
 go-task --dir modules/framework rover -- --controller avoid --seed 7  # the reference rover
 ```
 
+## Train a robot
+
+[`modules/training`](modules/training) teaches a rover with a Raspberry Pi 5 to drive to a goal:
+
+```sh
+go-task --dir modules/training train -- configs/goal.toml --name goal
+go-task --dir modules/training eval -- runs/goal    # on arenas it has never seen
+go-task --dir modules/training watch -- runs/goal
+```
+
 ## Devcontainer
 
 Open the folder in VS Code and "Reopen in Container", or `task dev:up && task dev:shell`.

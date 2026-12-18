@@ -5,9 +5,9 @@ edition = "2024"
 
 [dependencies]
 # Use the same engine tag as framework and parts: different tags are different crates to Cargo.
-engine = { git = "https://github.com/timroboticus/engine", tag = "v0.4.1" }
-framework = { git = "https://github.com/timroboticus/framework", tag = "v0.3.0" }
-parts = { git = "https://github.com/timroboticus/parts", tag = "v0.3.1" }
+engine = { git = "https://github.com/timroboticus/engine", tag = "v0.5.1" }
+framework = { git = "https://github.com/timroboticus/framework", tag = "v0.4.1" }
+parts = { git = "https://github.com/timroboticus/parts", tag = "v0.4.1" }
 bevy = "0.20.1"
 
 [lints.clippy]

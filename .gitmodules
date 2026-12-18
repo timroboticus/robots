@@ -7,3 +7,9 @@
 [submodule "modules/parts"]
 	path = modules/parts
 	url = https://github.com/timroboticus/parts.git
+[submodule "modules/robots-gym"]
+	path = modules/robots-gym
+	url = https://github.com/timroboticus/robots-gym.git
+[submodule "modules/training"]
+	path = modules/training
+	url = https://github.com/timroboticus/training.git
