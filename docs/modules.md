@@ -30,6 +30,13 @@ Use the published API, pinned:
 - Rust: `engine = { git = "<URL>", tag = "v0.3.0" }` (or a crates.io version).
 - Python: `framework @ git+<URL>@v0.3.0` (or a PyPI version).
 
+Modules that share a dependency must pin the same tag of it: Cargo treats two tags of one git
+repo as two crates, and their types don't mix (e.g. `parts` and `framework` both use `engine`).
+Releasing `engine` therefore means releasing `parts` against it too.
+
+To try an unreleased change from a consumer, patch on the command line only, never in a committed
+file: `cargo test --config 'patch."<URL>".engine.path="../engine"'`.
+
 Never use a path dependency to a sibling under `modules/`. If you need something the other module
 doesn't expose, change and release that module first.
 

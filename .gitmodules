@@ -4,3 +4,6 @@
 [submodule "modules/framework"]
 	path = modules/framework
 	url = https://github.com/timroboticus/framework.git
+[submodule "modules/parts"]
+	path = modules/parts
+	url = https://github.com/timroboticus/parts.git
