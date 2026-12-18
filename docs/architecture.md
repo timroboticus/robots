@@ -1,6 +1,6 @@
 # Architecture
 
-Status: draft. Module names and boundaries below are a starting proposal; update this file as modules are created.
+Status: draft. The engine and framework exist as a prototype; the Python layers are still proposals.
 
 ## Layers
 
@@ -21,10 +21,19 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 | Module | Lang | Role | Status |
 | --- | --- | --- | --- |
-| engine | Rust/Bevy | Core simulation and rendering | TBD |
-| framework | Rust | Robot/world definition API for users | TBD |
+| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | Physics setup, seeded arenas, joint motors, visuals | prototype (v0.1.1) |
+| [framework](https://github.com/timroboticus/framework) | Rust | Robot definitions (diff drive) and control (`DriveCommand`) | prototype (v0.1.0) |
 | gym env | Python (+ bindings) | Gymnasium environments | TBD |
 | training | Python | RL training with PyTorch/CUDA | TBD |
+
+## Prototype (v0.1)
+
+- `engine` is generic: physics (avian3d, 60 Hz, 12 substeps), `ArenaLayout::generate(seed)`,
+  `WheelMotor`, and `ShapeVisual` + `ViewerPlugin` so rendering is optional.
+- `framework` builds a differential-drive robot from engine primitives and exposes
+  `DriveCommand { left, right }` as its only control input. Keyboard driving uses it; a policy will too.
+- Run it: `go-task --dir modules/framework drive -- --seed 7`.
+- Not yet simulated: heat, wind, dust, materials, electricity.
 
 ## Boundaries
 

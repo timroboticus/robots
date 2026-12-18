@@ -13,8 +13,7 @@ task check
 ```
 
 Requirements: [Task](https://taskfile.dev) (go-task), [uv](https://docs.astral.sh/uv/), git, rustup.
-On Fedora: `sudo dnf install go-task uv`. The binary is `go-task` there, because `task` is Taskwarrior;
-add `alias task=go-task` to your shell if you want the short name.
+On Fedora: `sudo dnf install go-task uv`.
 
 ## Devcontainer
 

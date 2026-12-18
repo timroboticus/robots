@@ -35,7 +35,8 @@ doesn't expose, change and release that module first.
 
 ## Releasing
 
-Tag the module repo (`git tag v0.1.0 && git push --tags`), then bump the version in consumers.
+Bump the version in `Cargo.toml`/`pyproject.toml` to match, tag the module repo
+(`git tag v0.1.0 && git push origin main v0.1.0`), then bump the tag in consumers and the submodule pointer here.
 
 ## Devcontainer
 
