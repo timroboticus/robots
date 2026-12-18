@@ -1,0 +1,19 @@
+version: "3"
+
+tasks:
+  check:
+    desc: Format check, lint, test
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo clippy --all-targets --all-features -- -D warnings
+      - cargo test --all-features
+
+  fmt:
+    desc: Format code
+    cmds:
+      - cargo fmt --all
+
+  run:
+    desc: "Run your robot (pass -- --controller explorer|keyboard --seed N)"
+    cmds:
+      - cargo run --release -- {{.CLI_ARGS}}

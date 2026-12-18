@@ -14,7 +14,7 @@ tasks:
       - git submodule update --init --recursive
 
   check:
-    desc: Run root checks, then every module's checks
+    desc: Run root checks, then every module's and example's checks
     cmds:
       - pre-commit run --all-files
       - task: modules:check
@@ -23,7 +23,7 @@ tasks:
     internal: true
     cmds:
       - |
-        for dir in modules/*/; do
+        for dir in modules/*/ examples/*/; do
           if [ -f "$dir/Taskfile.yml" ]; then
             echo "==> $dir"
             {{.TASK_EXE}} --dir "$dir" check || exit 1

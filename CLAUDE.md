@@ -9,7 +9,9 @@ Read `docs/vision.md` and `docs/architecture.md` before designing anything new.
 
 ## Repo map
 
-- This root holds only shared rules, docs, templates and tooling. No product code lives here.
+- This root holds only shared rules, docs, templates, examples and tooling. No product code lives here.
+- `examples/` are projects as an outside user would write them (git-tag dependencies only); copy
+  one to start your own. When a module's API changes, update them with the tag bump.
 - Each part is its own git repo, mounted as a submodule under `modules/<name>`.
 - Every module has its own `CLAUDE.md`. Inside a module, its rules add to and override these.
 - `templates/rust` and `templates/python` are the starting point for new modules.
