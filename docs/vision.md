@@ -24,9 +24,10 @@ Build a framework where simulated robots learn in generated environments.
 
 Fill in as decisions are made (and record them in `decisions/`).
 
-- Physics backend and fidelity per domain (rigid body, thermal, fluid/particle).
+- ~~Rigid-body physics backend~~: MuJoCo, statically linked, driven from Bevy (ADR 0004).
+  Thermal and fluid/particle fidelity are still open.
 - ~~How robots are described~~: real parts as RON data files interpreted by generic engine
-  models, wired in a robot design, run by firmware on the MCU (ADR 0003). Joints beyond wheels
-  are still open.
+  models, wired in a robot design, run by firmware on the MCU (ADR 0003). Mechanisms are
+  body trees on real joints (ADR 0004).
 - Python ↔ Rust boundary (PyO3 bindings, IPC, or both).
 - Environment generation approach.

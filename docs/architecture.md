@@ -25,19 +25,18 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 | Module | Lang | Role | Status |
 | --- | --- | --- | --- |
-| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | Physics, arenas, parts schema and models, wiring validation, power, controllers, wheels, visuals | v0.3.1 |
-| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, driver, motors, sensors, battery, regulator) and materials | v0.2.1 |
-| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks); simple diff drive | v0.2.0 |
+| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, controllers, visuals | v0.4.1 |
+| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, driver, motors, sensors, battery, regulator, caster) and materials | v0.3.1 |
+| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) | v0.3.0 |
 | gym env | Python (+ bindings) | Gymnasium environments | TBD |
 | training | Python | RL training with PyTorch/CUDA | TBD |
 
 ## Prototype (v0.1)
 
-- `engine` is generic: physics (avian3d, 60 Hz, 12 substeps), `ArenaLayout::generate(seed)`,
-  `WheelMotor`, and `ShapeVisual` + `ViewerPlugin` so rendering is optional.
-- `framework` builds a differential-drive robot from engine primitives and exposes
-  `DriveCommand { left, right }` as its only control input. Keyboard driving uses it; a policy will too.
-- Run it: `go-task --dir modules/framework drive -- --seed 7`.
+- First built on avian3d with a kinematic diff-drive robot (ADR 0002); its physics is replaced
+  by MuJoCo (ADR 0004).
+- `engine` is generic: seeded `ArenaLayout::generate(seed)`, and `ShapeVisual` + `ViewerPlugin`
+  so rendering is optional.
 - Not yet simulated: heat, wind, dust.
 
 ## Parts, power and controllers (v0.2)
@@ -50,9 +49,20 @@ See [ADR 0003](decisions/0003-parts-catalog-power-and-controllers.md).
   wrong voltages, 5 V into 3.3 V pins, I2C conflicts, missing drivers, overloaded regulators.
 - While running, the battery drains through regulators into each part; unpowered parts stop.
   The controller (firmware) runs on the MCU at its loop rate and sees only what is wired to it.
-- Wheels are simulated by the engine on the chassis body (slip, friction circle, measured load),
-  because jointed wheels at real masses (9 g on 230 g) are unstable in XPBD.
 - Run it: `go-task --dir modules/framework rover -- --controller avoid --seed 7`.
+
+## MuJoCo physics (v0.4)
+
+See [ADR 0004](decisions/0004-mujoco-physics-core.md).
+
+- Everything simulated is a tree of bodies on real joints (fixed, free, hinge, ball) made of
+  geoms with real mass and materials, compiled into one MuJoCo model. Bevy stays the app and
+  renderer; public APIs stay Y-up.
+- 960 Hz physics, 16 steps per 60 Hz update; circuits (sensors, firmware, motor torque) run in
+  every step. Motors are hinge actuators with rotor inertia as joint armature.
+- A robot design is built into such a tree: the plate, parts and motors as geoms, the wheels on
+  hinges, and the casters as real parts. No hidden supports: without its caster, the rover tips
+  onto its nose.
 
 ## Boundaries
 

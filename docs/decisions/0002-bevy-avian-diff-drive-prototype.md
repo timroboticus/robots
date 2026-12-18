@@ -1,6 +1,6 @@
 # 0002: Prototype on Bevy 0.20 + avian3d 0.8 with a differential-drive robot
 
-- Status: accepted
+- Status: accepted; physics superseded by [0004](0004-mujoco-physics-core.md)
 - Date: 2026-12-18
 
 ## Context

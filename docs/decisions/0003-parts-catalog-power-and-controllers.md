@@ -1,6 +1,6 @@
 # 0003: Real parts as data, power and wiring, firmware on the MCU
 
-- Status: accepted
+- Status: accepted; the engine-simulated wheels are superseded by [0004](0004-mujoco-physics-core.md)
 - Date: 2026-12-18
 
 ## Context
