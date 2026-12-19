@@ -9,12 +9,15 @@ Copy this folder to start yours; it only depends on the platform's published mod
 rsync -a --exclude target examples/starter/ ~/my-robot/ && cd ~/my-robot
 cargo run --release                              # your firmware drives (default)
 cargo run --release -- --controller keyboard     # you drive, WASD / arrows
+cargo run --release -- --robot my_robot_pi.ron   # another design, from robots/ or a path
+cargo run --release -- --headless 10             # no window: prints where it is, each second for 10 s
 cargo test                                       # validates the robot, runs it headless
 ```
 
 You need a [Rust toolchain](https://rustup.rs), and on Linux
 [Bevy's system packages](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md).
-The first build downloads and compiles everything else (a few minutes).
+The first build downloads and compiles everything else: about 5 to 10 minutes, and again for `cargo test`,
+which builds differently. Later builds take seconds.
 
 ## What's in here
 
@@ -59,6 +62,16 @@ In `robots/my_robot.ron`, list the parts (`name` + catalog `part` id) and the wi
 parts, voltages out of range, 5 V into 3.3 V pins, I2C address clashes, devices the
 microcontroller can't reach, overloaded regulators. Errors stop the build; warnings are printed.
 
+To check a design without Rust, use the Python simulator, which loads your parts the same way and needs a
+robot with an onboard computer, like `my_robot_pi.ron`. With [uv](https://docs.astral.sh/uv/), on Linux
+x86_64 with glibc 2.39 or newer, it takes about a second after the first download:
+
+```sh
+uv run --no-project --python 3.12 \
+  --with https://github.com/timroboticus/robots-gym/releases/download/v0.4.0/robots_gym-0.4.0-cp312-abi3-linux_x86_64.whl \
+  python -c 'from robots_gym import WorldConfig; WorldConfig("robots/my_robot_pi.ron", ("my_parts",)).build()'
+```
+
 ## 3. Mount the parts
 
 `mounts` places every part. `Chassis(part, position_m, yaw_deg, pitch_deg)` puts it on the plate
@@ -93,6 +106,7 @@ and steer to the microcontroller, which drives the motors. Your `Explorer` isn't
 
 ```sh
 git clone https://github.com/timroboticus/training && cd training
+go-task train -- /path/to/my-robot/train.toml --check           # finds mistakes without training
 go-task train -- /path/to/my-robot/train.toml --name my-robot
 go-task eval -- runs/my-robot      # how often it reaches the goal in unseen arenas
 go-task watch -- runs/my-robot     # see it drive

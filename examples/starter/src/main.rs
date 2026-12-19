@@ -1,4 +1,5 @@
-//! `cargo run --release -- --controller explorer|keyboard --seed N`
+//! `cargo run --release -- [--robot FILE] [--controller explorer|keyboard] [--seed N]
+//! [--headless SECONDS]`
 
 use bevy::prelude::*;
 use engine::prelude::*;
@@ -12,9 +13,13 @@ fn arg(name: &str) -> Option<String> {
 fn main() {
     let seed = arg("--seed").and_then(|s| s.parse().ok()).unwrap_or(0);
     let controller = arg("--controller").unwrap_or_else(|| "explorer".into());
+    let headless_s: Option<f32> = arg("--headless").map(|s| {
+        s.parse()
+            .expect("--headless needs a number of simulated seconds")
+    });
 
     let catalog = catalog();
-    let design = design("my_robot.ron");
+    let design = design(&arg("--robot").unwrap_or_else(|| "my_robot.ron".into()));
     let build = match build_robot(&design, &catalog) {
         Ok(build) => build,
         Err(report) => {
@@ -29,28 +34,59 @@ fn main() {
         );
     }
 
+    let arena = ArenaPlugin {
+        config: ArenaConfig {
+            size: 4.0,
+            wall_height: 0.2,
+            obstacle_count: 10,
+            ..default()
+        }
+        .with_materials(&catalog, "concrete", "plywood")
+        .expect("materials in the catalog"),
+    };
+    let pins = design
+        .drive_pins
+        .clone()
+        .expect("the design has drive_pins");
+
+    if let Some(seconds) = headless_s {
+        let mut app = headless_app(seed);
+        app.add_plugins(arena);
+        let robot = spawn_robot(
+            &mut app.world_mut().commands(),
+            &build,
+            Transform::IDENTITY,
+            Explorer::new(pins, "lidar", 0.35),
+        );
+        app.finish();
+        app.cleanup();
+        let (mut travelled, mut last) = (0.0, Vec3::ZERO);
+        for step in 1..=(seconds * TIMESTEP_HZ as f32) as usize {
+            app.update();
+            let at = app.world().get::<Transform>(robot).unwrap().translation;
+            travelled += at.xz().distance(last.xz());
+            last = at;
+            if step.is_multiple_of(TIMESTEP_HZ as usize) {
+                let time_s = step / TIMESTEP_HZ as usize;
+                println!(
+                    "{time_s:4} s  x {:6.2} m  z {:6.2} m  drove {travelled:6.2} m",
+                    at.x, at.z
+                );
+            }
+        }
+        return;
+    }
+
     App::new()
         .add_plugins((
             DefaultPlugins,
             SimPlugin { seed },
-            ArenaPlugin {
-                config: ArenaConfig {
-                    size: 4.0,
-                    wall_height: 0.2,
-                    obstacle_count: 10,
-                    ..default()
-                }
-                .with_materials(&catalog, "concrete", "plywood")
-                .expect("materials in the catalog"),
-            },
+            arena,
             ViewerPlugin,
             KeyboardRadioPlugin,
         ))
         .add_systems(Startup, move |mut commands: Commands| {
-            let pins = design
-                .drive_pins
-                .clone()
-                .expect("the design has drive_pins");
+            let pins = pins.clone();
             let robot = match controller.as_str() {
                 "keyboard" => spawn_robot(
                     &mut commands,

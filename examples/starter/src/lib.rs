@@ -15,11 +15,12 @@ pub fn catalog() -> PartCatalog {
     catalog
 }
 
-/// Reads a robot from `robots/`.
+/// Reads a robot: a file in `robots/`, or a path to one.
 pub fn design(file: &str) -> RobotDesign {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let ours = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("robots")
         .join(file);
+    let path = if ours.exists() { ours } else { file.into() };
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     RobotDesign::from_ron(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
