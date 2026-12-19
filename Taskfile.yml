@@ -35,6 +35,53 @@ tasks:
     cmds:
       - git submodule update --init --recursive --remote
 
+  room:setup:
+    desc: Get real objects and a YOLO model, and build the viewer, all into artifacts/
+    cmds:
+      - task: room:objects
+      - uv venv --quiet --allow-existing --python 3.12 artifacts/venv
+      - uv pip install --python artifacts/venv --reinstall-package robots-gym --reinstall-package perception ./modules/robots-gym ./modules/perception
+      - task: room:model
+
+  room:objects:
+    internal: true
+    status:
+      - |
+        for file in objects.toml pack.py sources.json; do
+          test artifacts/objects/index.ron -nt modules/objects/tools/$file || exit 1
+        done
+    cmds:
+      - "{{.TASK_EXE}} --dir modules/objects objects:get OUT={{.ROOT_DIR}}/artifacts/objects DOWNLOADS={{.ROOT_DIR}}/artifacts/downloads"
+
+  room:model:
+    internal: true
+    status:
+      - test -f artifacts/models/yolo26n.onnx
+    cmds:
+      - artifacts/venv/bin/python -m perception.get yolo26n --folder artifacts/models
+
+  room:play:
+    desc: "Drive through furnished rooms yourself: -- [object] [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: drive, ARGS: "{{.CLI_ARGS}}" }
+
+  room:watch:
+    desc: "Watch the rover look for an object by itself: -- [object] [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
+
+  room:open:
+    internal: true
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
+        msg: "Run go-task room:setup first"
+    env:
+      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+    cmds:
+      - artifacts/venv/bin/python modules/perception/examples/room.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}
+
   status:
     desc: Show submodule pointers and dirty state
     cmds:

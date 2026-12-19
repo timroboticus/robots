@@ -13,3 +13,9 @@
 [submodule "modules/training"]
 	path = modules/training
 	url = https://github.com/timroboticus/training.git
+[submodule "modules/objects"]
+	path = modules/objects
+	url = https://github.com/timroboticus/objects.git
+[submodule "modules/perception"]
+	path = modules/perception
+	url = https://github.com/timroboticus/perception.git

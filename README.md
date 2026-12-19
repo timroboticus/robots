@@ -23,6 +23,26 @@ go-task eval -- runs/rover-goal    # on 200 arenas it has never seen
 Train your own with `go-task train -- configs/goal.toml --name goal`; see the
 [training README](https://github.com/timroboticus/training).
 
+## Drive through a furnished room
+
+A room with real furniture, and [YOLO](https://docs.ultralytics.com) marking what it recognises in the
+rover's camera. Needs a graphics card with Vulkan and what [Build your own robot](#build-your-own-robot)
+needs. Until it is released, this is on the branch `real-objects`:
+`git clone --branch real-objects --recurse-submodules https://github.com/timroboticus/robots`.
+
+```sh
+go-task room:setup                      # once, and after changing the code
+go-task room:play                       # you drive: find the chair
+go-task room:play -- "potted plant" 5   # another object, in room 5
+go-task room:watch -- vase              # the rover looks for it by itself
+```
+
+Arrow keys or WASD drive, `H` lights the headlight, `N` goes to the next room, `V` hides the pictures.
+
+The setup downloads the objects and the model from their makers and prepares them in `artifacts/`, which
+git ignores, so nothing of theirs is in this repository. If you pass that folder on, their terms apply:
+keep `artifacts/objects/CREDITS.txt` with it, and YOLO is AGPL-3.0.
+
 ## Build your own robot
 
 [`examples/starter`](examples/starter) is a complete robot project with your own parts, wiring,
