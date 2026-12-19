@@ -46,12 +46,13 @@ To just play, use the sandbox: there is no goal, and the room only changes when 
 ```sh
 go-task room:sandbox                    # the rover
 go-task room:sandbox -- humanoid 5      # a humanoid that walks, in room 5
+go-task room:sandbox -- humanoid 5 --stairs 10  # with steps of 10 cm up to a platform
 go-task room:roam -- 5                  # the same one, finding its own way
 ```
 
 The humanoid is [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org), walking with its designers'
-policy. `W`/`S` walk, `A`/`D` turn and `Q`/`E` step sideways. Two networks of ours let it get up after a fall and
-find its way with a depth camera. Press `P` to shove it over.
+policy. `W`/`S` walk, `A`/`D` turn and `Q`/`E` step sideways. `I`/`J`/`K`/`L` turn its head. Networks of ours let
+it climb low steps, get up after a fall and find its way with a depth camera. Press `P` to shove it over.
 
 The setup downloads the objects, the humanoid and the model from their makers and prepares them in `artifacts/`, which
 git ignores, so nothing of theirs is in this repository. If you pass that folder on, their terms apply:

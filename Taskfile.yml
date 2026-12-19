@@ -98,7 +98,7 @@ tasks:
         vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
 
   room:sandbox:
-    desc: "Play in a room without a goal, where nothing ends it: -- [rover|humanoid] [room number]"
+    desc: "Play in a room without a goal, where nothing ends it: -- [rover|humanoid] [room number] [--stairs CM]"
     cmds:
       - task: room:open
         vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}}" }
