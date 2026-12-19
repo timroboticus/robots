@@ -103,6 +103,12 @@ tasks:
       - task: room:open
         vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}}" }
 
+  room:roam:
+    desc: "Watch the humanoid find its own way through a room: -- [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: roam, ARGS: "{{.CLI_ARGS}}" }
+
   room:open:
     internal: true
     preconditions:

@@ -80,6 +80,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - The humanoid walks with a policy that its designers trained, as a `Program` on its onboard computer
   ([ADR 0012](decisions/0012-humanoid-with-an-outside-policy.md)). A policy of yours steers it, as a person
   would: `rust/src/walker.rs` in `robots-gym`.
+- Two networks of ours join it on that computer: one gets up from any fall, one steers by depth pictures. They
+  practise in MuJoCo Warp on the graphics card, on a model that our engine exports, and are judged in our own
+  simulator ([ADR 0013](decisions/0013-practice-on-the-graphics-card.md)).
 - A program ticks within the physics steps, so at its own rate (25 Hz here). Its angles reach the joint
   drives over CAN; each drive holds its joint like a spring with a damper, as far as motor and battery can.
 
