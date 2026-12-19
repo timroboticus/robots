@@ -38,11 +38,22 @@ go-task room:play -- "potted plant" 5   # another object, in room 5
 go-task room:watch -- vase              # the rover looks for it by itself
 ```
 
-Arrow keys or WASD drive, `H` lights the headlight, `N` goes to the next room, `V` hides the pictures.
+Arrow keys or WASD drive, `H` lights the headlight, `R` restarts the room, `N` goes to the next one, `V`
+hides the pictures.
 
-The setup downloads the objects and the model from their makers and prepares them in `artifacts/`, which
+To just play, use the sandbox: there is no goal, and the room only changes when you press `R` or `N`.
+
+```sh
+go-task room:sandbox                    # the rover
+go-task room:sandbox -- humanoid 5      # a humanoid that walks, in room 5
+```
+
+The humanoid is [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org), walking with its designers'
+policy. `W`/`S` walk, `A`/`D` turn and `Q`/`E` step sideways. It can't get up after a fall: press `R`.
+
+The setup downloads the objects, the humanoid and the model from their makers and prepares them in `artifacts/`, which
 git ignores, so nothing of theirs is in this repository. If you pass that folder on, their terms apply:
-keep `artifacts/objects/CREDITS.txt` with it, and YOLO is AGPL-3.0.
+keep the `CREDITS.txt` files with it, and YOLO is AGPL-3.0.
 
 ## Build your own robot
 

@@ -29,9 +29,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | Module | Lang | Role |
 | --- | --- | --- |
 | [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
-| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computer, driver, motors, sensors, camera, headlight, battery, regulators, caster) and materials |
+| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computers, drivers, motors, sensors, camera, headlight, batteries, regulators, caster, CAN and USB adapters) and materials |
 | [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
-| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) |
+| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels or with limbs |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
 | [perception](https://github.com/timroboticus/perception) | Python | Runs vision models from ONNX files, and drives to an object by name |
 | [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) |
@@ -75,6 +75,14 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - What is specific to robots on two driven wheels (actions, odometry, firmware) is in `framework` and
   in one file of `robots-gym`, `rust/src/wheeled.rs`. Robots that move differently add theirs beside it.
 
+## Walking
+
+- The humanoid walks with a policy that its designers trained, as a `Program` on its onboard computer
+  ([ADR 0012](decisions/0012-humanoid-with-an-outside-policy.md)). A policy of yours steers it, as a person
+  would: `rust/src/walker.rs` in `robots-gym`.
+- A program ticks within the physics steps, so at its own rate (25 Hz here). Its angles reach the joint
+  drives over CAN; each drive holds its joint like a spring with a damper, as far as motor and battery can.
+
 ## Not simulated yet
 
 Wind, dust, and heat other than in onboard computers. Impacts don't bounce as their materials would.
@@ -87,7 +95,7 @@ Wind, dust, and heat other than in onboard computers. Impacts don't bounce as th
 
 ## Real objects and other people's models
 
-- `go-task room:setup` downloads real objects and a YOLO model from their makers into `artifacts/`, which
+- `go-task room:setup` downloads real objects, a humanoid and a YOLO model from their makers into `artifacts/`, which
   git ignores. Nothing of theirs is in a repository ([ADR 0009](decisions/0009-real-objects.md),
   [ADR 0010](decisions/0010-outside-models.md)).
 - Objects are triangle meshes for cameras and the viewer, and convex pieces for physics.

@@ -59,6 +59,14 @@ tasks:
       - task: room:objects
       - scripts/local.sh install
       - task: room:model
+      - task: room:humanoid
+
+  room:humanoid:
+    internal: true
+    status:
+      - test -f artifacts/robots/humanoid/CREDITS.txt
+    cmds:
+      - artifacts/venv/bin/python -m robots_gym.get humanoid --folder artifacts/robots/humanoid
 
   room:objects:
     internal: true
@@ -89,6 +97,12 @@ tasks:
       - task: room:open
         vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
 
+  room:sandbox:
+    desc: "Play in a room without a goal, where nothing ends it: -- [rover|humanoid] [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}}" }
+
   room:open:
     internal: true
     preconditions:
@@ -96,6 +110,7 @@ tasks:
         msg: "Run go-task room:setup first"
     env:
       ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
     cmds:
       - artifacts/venv/bin/python modules/perception/examples/room.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}
 
