@@ -40,7 +40,8 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 - Everything simulated is a tree of bodies on real joints (fixed, free, hinge, ball) made of
   geoms with real mass and materials, compiled into one MuJoCo model
-  ([ADR 0004](decisions/0004-mujoco-physics-core.md)). Bevy is the app and renderer.
+  ([ADR 0004](decisions/0004-mujoco-physics-core.md)). Things at rest sleep,
+  robots never do ([ADR 0011](decisions/0011-resting-things-and-dry-friction.md)). Bevy is the app and renderer.
 - 960 Hz physics, 16 steps per 60 Hz update; circuits (sensors, firmware, motor torque) run in
   every step. Motors are hinge actuators with rotor inertia as joint armature.
 - No hidden supports: without its caster, the rover tips onto its nose.
