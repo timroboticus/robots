@@ -19,12 +19,24 @@ tasks:
       - pre-commit run --all-files
       - task: modules:check
 
+  submodules:
+    internal: true
+    silent: true
+    preconditions:
+      - sh: |
+          for dir in $(git config --file .gitmodules --get-regexp path | cut -d' ' -f2); do
+            test -f "$dir/Taskfile.yml" || exit 1
+          done
+        msg: "The modules are missing. Get them with: git submodule update --init --recursive"
+
   quick:
+    deps: [submodules]
     desc: "Test what changed since its last release, against the modules in this checkout: -- [module...]"
     cmds:
       - scripts/local.sh test {{.CLI_ARGS}}
 
   modules:check:
+    deps: [submodules]
     internal: true
     cmds:
       - |
@@ -41,7 +53,8 @@ tasks:
       - git submodule update --init --recursive --remote
 
   room:setup:
-    desc: Get real objects and a YOLO model, and build the viewer, all into artifacts/
+    desc: Get real objects, a YOLO model and the simulator, all into artifacts/
+    deps: [submodules]
     cmds:
       - task: room:objects
       - scripts/local.sh install
@@ -49,13 +62,13 @@ tasks:
 
   room:objects:
     internal: true
+    vars:
+      MADE_FROM: "{{.ROOT_DIR}}/artifacts/objects/made-from.sha256"
     status:
-      - |
-        for file in objects.toml pack.py sources.json; do
-          test artifacts/objects/index.ron -nt modules/objects/tools/$file || exit 1
-        done
+      - cd modules/objects/tools && sha256sum --check --status {{.MADE_FROM}}
     cmds:
       - "{{.TASK_EXE}} --dir modules/objects objects:get OUT={{.ROOT_DIR}}/artifacts/objects DOWNLOADS={{.ROOT_DIR}}/artifacts/downloads"
+      - cd modules/objects/tools && sha256sum objects.toml pack.py sources.json > {{.MADE_FROM}}
 
   room:model:
     internal: true

@@ -26,10 +26,12 @@ Train your own with `go-task train -- configs/goal.toml --name goal`; see the
 ## Drive through a furnished room
 
 A room with real furniture, and [YOLO](https://docs.ultralytics.com) marking what it recognises in the
-rover's camera. Needs a graphics card with Vulkan and what [Build your own robot](#build-your-own-robot)
-needs.
+rover's camera. Needs a graphics card with Vulkan, and on Linux x86_64 with glibc 2.39 or newer (Ubuntu
+24.04, Fedora 40) nothing else but `libwayland-client`. Elsewhere, or after changing the Rust code, it compiles the simulator,
+which needs what [Build your own robot](#build-your-own-robot) needs.
 
 ```sh
+git clone --recurse-submodules https://github.com/timroboticus/robots && cd robots
 go-task room:setup                      # once, and after changing the code
 go-task room:play                       # you drive: find the chair
 go-task room:play -- "potted plant" 5   # another object, in room 5

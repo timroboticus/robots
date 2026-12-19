@@ -3,7 +3,8 @@
 # in Cargo's `dev` profile. No committed file changes: Cargo works on a copy of each lock file.
 #
 #   scripts/local.sh test [module...]   # default: the modules that changed since their last tag
-#   scripts/local.sh install            # robots-gym and perception into artifacts/venv
+#   scripts/local.sh install            # robots-gym and perception into artifacts/venv; robots-gym as
+#                                       # the released wheel if nothing under it changed
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -23,9 +24,34 @@ use_siblings() {
   done
 }
 
+# Prints the wheel that holds exactly the code of this checkout and runs on this computer, if any.
+released_wheel() {
+  local crate tag glibc
+  [ "$(uname -sm)" = "Linux x86_64" ] || return 1
+  glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
+  printf '2.39\n%s\n' "${glibc#* }" | sort -CV || return 1
+  for crate in engine parts objects framework robots-gym; do
+    [ -z "$(git -C "modules/$crate" status --porcelain)" ] || return 1
+    tag=$(git -C "modules/$crate" describe --tags --exact-match --match 'v*' 2>/dev/null) || return 1
+    [ "$crate" = robots-gym ] ||
+      grep -q "timroboticus/$crate\", tag = \"$tag\"" modules/robots-gym/rust/Cargo.toml || return 1
+  done
+  echo "https://github.com/timroboticus/robots-gym/releases/download/$tag/robots_gym-${tag#v}-cp312-abi3-linux_x86_64.whl"
+}
+
 install() {
-  use_siblings robots-gym modules/robots-gym/rust/Cargo.lock
+  local wheel
   uv venv --quiet --allow-existing --python 3.12 "$venv"
+  if wheel=$(released_wheel); then
+    echo "Nothing changed since the last release: installing the released simulator."
+    if uv pip install --quiet --python "$venv" --reinstall-package robots-gym --reinstall-package perception \
+      "robots-gym @ $wheel" ./modules/perception pytest && "$venv/bin/python" -c "import robots_gym"; then
+      return
+    fi
+    echo "That didn't work."
+  fi
+  echo "Compiling the simulator from modules/, which takes minutes the first time and needs Rust."
+  use_siblings robots-gym modules/robots-gym/rust/Cargo.lock
   MATURIN_PEP517_ARGS="--profile dev $(printf '%q ' "${args[@]}")" \
     uv pip install --quiet --python "$venv" --reinstall-package robots-gym --reinstall-package perception \
     ./modules/robots-gym ./modules/perception pytest
@@ -68,7 +94,7 @@ case ${1:-} in
     run_tests "${modules[@]}"
     ;;
   *)
-    sed -n '2,6s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,7s/^# \{0,1\}//p' "$0" >&2
     exit 1
     ;;
 esac
