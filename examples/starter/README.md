@@ -98,6 +98,10 @@ go-task eval -- runs/my-robot      # how often it reaches the goal in unseen are
 go-task watch -- runs/my-robot     # see it drive
 ```
 
+Training takes about 14 minutes on a Ryzen 7 7800X3D. This robot then reached the goal in 84% of 200
+unseen arenas: it has a single 2° wide lidar, where the reference rover has three range sensors and
+reaches 97%.
+
 `max_steer` (default 0.3) is the wheel command at full steer. It suits the reference rover in
 robots-gym: above it, that rover spins faster than its tires hold. Check it for your robot, and set
 it under `[world]` if needed.
