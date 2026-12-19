@@ -30,8 +30,8 @@ tasks:
           fi
         done
 
-  sync:
-    desc: Update all submodules to their remote branch
+  modules:update:
+    desc: Move all submodules to the newest commit of their remote branch
     cmds:
       - git submodule update --init --recursive --remote
 
@@ -64,6 +64,13 @@ tasks:
       - git -C {{.DEST}} commit -q -m "Scaffold {{.NAME}} from {{.LANG}} template"
       - echo "Created {{.DEST}}. Push it to a remote, then run task module:add NAME={{.NAME}} URL=<url>"
 
+  release:
+    desc: "Release changed modules and their dependents, in order (BUMP=major|minor|patch [DRY=1])"
+    requires:
+      vars: [BUMP]
+    cmds:
+      - scripts/release.sh {{.BUMP}} {{if .DRY}}--dry-run{{end}}
+
   dev:up:
     desc: "Start the devcontainer (VARIANT=cpu|gpu)"
     vars:
@@ -80,7 +87,7 @@ tasks:
       - devcontainer exec --workspace-folder . --config .devcontainer/{{.VARIANT}}/devcontainer.json bash
 
   dev:sync:
-    desc: "Copy the root devcontainer definition into a module (NAME=x)"
+    desc: "Copy the shared files (devcontainer; for Rust also CI, hooks, toolchain) into a module (NAME=x)"
     requires:
       vars: [NAME]
     preconditions:
@@ -89,6 +96,11 @@ tasks:
     cmds:
       - rm -rf modules/{{.NAME}}/.devcontainer
       - cp -r .devcontainer modules/{{.NAME}}/.devcontainer
+      - |
+        if [ -f modules/{{.NAME}}/Cargo.toml ]; then
+          cp templates/rust/.github/workflows/ci.yml modules/{{.NAME}}/.github/workflows/ci.yml
+          cp templates/rust/.pre-commit-config.yaml templates/rust/rust-toolchain.toml modules/{{.NAME}}/
+        fi
 
   module:add:
     desc: "Register a module as a submodule (NAME=x URL=...)"

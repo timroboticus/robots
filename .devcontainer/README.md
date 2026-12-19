@@ -1,8 +1,8 @@
 # Devcontainers
 
 One image with every toolchain: Rust (+ Bevy system libraries, Vulkan), Python 3.12 via uv,
-go-task (as `task`), Node and Claude Code. The root and every module use the same definition;
-`task module:new` copies this folder into the module, and `task dev:sync NAME=x` re-copies it after a change.
+go-task (also as `task`), Node and Claude Code. The root and every module use the same definition;
+`go-task module:new` copies this folder into the module, and `go-task dev:sync NAME=x` re-copies it after a change.
 Edit it here at the root, never inside a module.
 
 ## Variants
@@ -15,9 +15,9 @@ Edit it here at the root, never inside a module.
 VS Code: "Reopen in Container" and pick a variant. CLI:
 
 ```sh
-task dev:up                 # VARIANT=cpu by default
-task dev:up VARIANT=gpu
-task dev:shell
+go-task dev:up                 # VARIANT=cpu by default
+go-task dev:up VARIANT=gpu
+go-task dev:shell
 ```
 
 ## Notes

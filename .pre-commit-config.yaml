@@ -9,6 +9,6 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.7
+    rev: v1.7.12
     hooks:
       - id: actionlint

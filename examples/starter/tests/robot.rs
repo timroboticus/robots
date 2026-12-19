@@ -5,9 +5,53 @@ use starter::{Explorer, catalog, design};
 
 #[test]
 fn robot_validates() {
-    if let Err(report) = build_robot(&design(), &catalog()) {
+    if let Err(report) = build_robot(&design("my_robot.ron"), &catalog()) {
         panic!("{report}");
     }
+}
+
+#[test]
+fn pi_robot_is_ready_to_train() {
+    let catalog = catalog();
+    let design = design("my_robot_pi.ron");
+    let build = build_robot(&design, &catalog).unwrap_or_else(|report| panic!("{report}"));
+    assert!(
+        build.wheel_base().is_some(),
+        "needs encoders on both wheels"
+    );
+    let has_computer = design
+        .electronics
+        .parts
+        .iter()
+        .any(|p| matches!(catalog.parts[&p.part].model, Model::Computer { .. }));
+    assert!(has_computer, "needs an onboard computer");
+
+    let mut app = headless_app(0);
+    app.add_plugins(ArenaPlugin {
+        config: ArenaConfig {
+            obstacle_count: 0,
+            ..default()
+        }
+        .with_materials(&catalog, "concrete", "plywood")
+        .unwrap(),
+    });
+    let pins = design.drive_pins.clone().unwrap();
+    let robot = spawn_robot(
+        &mut app.world_mut().commands(),
+        &build,
+        Transform::IDENTITY,
+        RadioDrive { pins },
+    );
+    app.finish();
+    app.cleanup();
+    for _ in 0..(2.0 * TIMESTEP_HZ) as usize {
+        app.update();
+    }
+    let pose = app.world().get::<Transform>(robot).unwrap();
+    let tilt = pose.up().angle_between(Vec3::Y).to_degrees();
+    let drift = pose.translation.xz().length();
+    assert!(tilt < 0.5, "tilts {tilt:.2}°");
+    assert!(drift < 0.02, "drifted {drift:.3} m");
 }
 
 #[test]
@@ -19,12 +63,12 @@ fn explorer_drives_without_hitting_walls() {
         config: ArenaConfig {
             size: arena,
             obstacle_count: 0,
-            floor_material: catalog.materials.get("concrete").cloned(),
-            obstacle_material: catalog.materials.get("plywood").cloned(),
             ..default()
-        },
+        }
+        .with_materials(&catalog, "concrete", "plywood")
+        .unwrap(),
     });
-    let design = design();
+    let design = design("my_robot.ron");
     let build = build_robot(&design, &catalog).unwrap();
     let pins = design.drive_pins.clone().unwrap();
     let robot = {

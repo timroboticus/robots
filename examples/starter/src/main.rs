@@ -14,7 +14,7 @@ fn main() {
     let controller = arg("--controller").unwrap_or_else(|| "explorer".into());
 
     let catalog = catalog();
-    let design = design();
+    let design = design("my_robot.ron");
     let build = match build_robot(&design, &catalog) {
         Ok(build) => build,
         Err(report) => {
@@ -38,10 +38,10 @@ fn main() {
                     size: 4.0,
                     wall_height: 0.2,
                     obstacle_count: 10,
-                    floor_material: catalog.materials.get("concrete").cloned(),
-                    obstacle_material: catalog.materials.get("plywood").cloned(),
                     ..default()
-                },
+                }
+                .with_materials(&catalog, "concrete", "plywood")
+                .expect("materials in the catalog"),
             },
             ViewerPlugin,
             KeyboardRadioPlugin,

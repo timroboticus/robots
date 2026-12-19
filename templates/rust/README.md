@@ -18,5 +18,9 @@ __NAME__ = { git = "<repo url>", tag = "v0.1.0" }
 ## Development
 
 ```sh
-task check   # fmt, clippy, tests
+go-task check   # fmt, clippy, tests
 ```
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

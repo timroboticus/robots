@@ -6,9 +6,9 @@ This module follows the root `CLAUDE.md` (outside-in rule, conventions). Rules h
 
 ## Commands
 
-- `task sync` — install deps (`EXTRAS="--extra cuda"` for GPU torch).
-- `task check` — must pass before every commit (ruff, pyright, pytest).
-- `task fmt` — format and autofix.
+- `go-task sync` — install deps (`EXTRA=cuda` for GPU torch).
+- `go-task check` — must pass before every commit (ruff, pyright, pytest).
+- `go-task fmt` — format and autofix.
 - Run anything with `uv run ...`; never `pip install` into the environment.
 
 ## Rules

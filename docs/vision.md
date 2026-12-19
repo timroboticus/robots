@@ -5,7 +5,7 @@ Build a framework where simulated robots learn in generated environments.
 ## What the simulation covers
 
 - Large numbers of entities, so the engine is Rust + Bevy (ECS).
-- Environmental physics: temperature, dust, wind.
+- Environmental physics: temperature (onboard computers today), dust and wind (planned).
 - Materials, and how different materials interact with each other.
 - Robots with moving parts and internal components that carry electricity.
 - Procedurally generated environments to train in.

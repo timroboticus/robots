@@ -1,10 +1,15 @@
 version: "3"
 
 tasks:
-  sync:
-    desc: Install dependencies (add EXTRAS=--extra cuda for GPU torch)
+  setup:
+    desc: Install dependencies
     cmds:
-      - uv sync {{.EXTRAS}}
+      - task: sync
+
+  sync:
+    desc: Install dependencies (EXTRA=cuda for GPU torch)
+    cmds:
+      - uv sync {{if .EXTRA}}--extra {{.EXTRA}}{{end}}
 
   check:
     desc: Lint, format check, type check, test

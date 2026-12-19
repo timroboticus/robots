@@ -15,8 +15,11 @@ pub fn catalog() -> PartCatalog {
     catalog
 }
 
-pub fn design() -> RobotDesign {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("robots/my_robot.ron");
+/// Reads a robot from `robots/`.
+pub fn design(file: &str) -> RobotDesign {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("robots")
+        .join(file);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     RobotDesign::from_ron(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
@@ -44,6 +47,7 @@ impl Explorer {
 
 impl Controller for Explorer {
     fn reset(&mut self) {
+        self.pins.reset();
         self.turn_until_s = 0.0;
     }
 

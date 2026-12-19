@@ -1,7 +1,8 @@
 # Starter: bring your own parts
 
 A complete robot project, the way you would write one outside this repo: a robot built from real
-parts (ours and one of your own), wired together, run by your own firmware in a simulated arena.
+parts (ours and one of your own), wired together, run by your own firmware in a simulated arena,
+and ready to train.
 Copy this folder to start yours; it only depends on the platform's published modules.
 
 ```sh
@@ -11,7 +12,9 @@ cargo run --release -- --controller keyboard     # you drive, WASD / arrows
 cargo test                                       # validates the robot, runs it headless
 ```
 
-The first build downloads and compiles everything (a few minutes); nothing else is installed.
+You need a [Rust toolchain](https://rustup.rs), and on Linux
+[Bevy's system packages](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md).
+The first build downloads and compiles everything else (a few minutes).
 
 ## What's in here
 
@@ -20,9 +23,11 @@ The first build downloads and compiles everything (a few minutes); nothing else 
 | `my_parts/parts/*.ron` | Your parts, one file each. The example is a Benewake TF-Luna lidar. |
 | `my_parts/materials.ron` | Optional: your materials, if the catalog's aren't enough. |
 | `robots/my_robot.ron` | The robot: base, parts, wires, where each part is mounted. |
-| `src/lib.rs` | Loads both catalogs and the design; `Explorer`, an example firmware. |
+| `robots/my_robot_pi.ron` | The same robot with a Raspberry Pi 5, for training. |
+| `train.toml` | The training settings for it. |
+| `src/lib.rs` | Loads both catalogs and a design; `Explorer`, an example firmware. |
 | `src/main.rs` | The app: arena, robot, viewer. |
-| `tests/robot.rs` | Checks that the robot validates and that the firmware works. |
+| `tests/robot.rs` | Checks that the robots validate and that the firmware works. |
 
 ## 1. Describe a part
 
@@ -35,7 +40,8 @@ datasheet, and link it: see [`benewake-tf-luna.ron`](my_parts/parts/benewake-tf-
   say what voltage a pin drives and what it can take, so a 5 V signal into a 3.3 V pin is caught.
 - `power`: allowed voltage range and current per power pin.
 - `model`: how the engine simulates it. One of `Passive`, `Battery`, `Microcontroller`,
-  `RangeSensor`, `Imu`, `Encoder`, `DcMotor`, `MotorDriver`, `LevelShifter` and `BallCaster`.
+  `RangeSensor`, `Imu`, `Encoder`, `DcMotor`, `MotorDriver`, `LevelShifter`, `BallCaster` and
+  `Computer`.
   Their fields are documented in the [engine README](https://github.com/timroboticus/engine#parts-catalog-catalog);
   the [parts catalog](https://github.com/timroboticus/parts/tree/main/catalog/parts) has a real
   example of each.
@@ -70,6 +76,31 @@ and writes pins (`io.digital_write`, `io.pwm_write`). `DrivePins` drives a two-m
 an H-bridge driver with a soft start. See `Explorer` in [`src/lib.rs`](src/lib.rs).
 
 Everything runs on a simulated battery: when it is flat, the robot stops.
+
+## 5. Train it
+
+A trained policy is a neural network, and it runs on a computer on board the robot: its weight,
+current, heat and delay are simulated too. So training needs a robot with a `Computer` part wired
+to the microcontroller, and encoders on both wheels. `robots/my_robot_pi.ron` adds a Raspberry Pi 5,
+a 5 A regulator to feed it and a larger plate to hold it.
+
+Training replaces your firmware with framework's `PolicyDrive`: the policy on the Pi sends throttle
+and steer to the microcontroller, which drives the motors. Your `Explorer` isn't used.
+
+`train.toml` names the robot and your parts folder. Run it from a checkout of
+[training](https://github.com/timroboticus/training), which also needs
+[uv](https://docs.astral.sh/uv/) and [go-task](https://taskfile.dev) (some systems call it `task`):
+
+```sh
+git clone https://github.com/timroboticus/training && cd training
+go-task train -- /path/to/my-robot/train.toml --name my-robot
+go-task eval -- runs/my-robot      # how often it reaches the goal in unseen arenas
+go-task watch -- runs/my-robot     # see it drive
+```
+
+`max_steer` (default 0.3) is the wheel command at full steer. It suits the reference rover in
+robots-gym: above it, that rover spins faster than its tires hold. Check it for your robot, and set
+it under `[world]` if needed.
 
 ## Keep it working
 

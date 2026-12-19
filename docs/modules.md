@@ -5,7 +5,7 @@ Each module is its own git repo, mounted as a submodule in `modules/<name>`.
 ## Create a new module
 
 ```sh
-task module:new NAME=engine LANG=rust      # or LANG=python
+go-task module:new NAME=engine LANG=rust      # or LANG=python
 ```
 
 This copies `templates/<LANG>` and the root `.devcontainer/` to `modules/<NAME>`, fills in the name, and makes an initial commit in a
@@ -13,14 +13,14 @@ new git repo. Then:
 
 1. Create an empty remote repo (e.g. on GitHub) and push the module to it:
    `cd modules/engine && git remote add origin <URL> && git push -u origin main`
-2. Register it as a submodule from the root: `task module:add NAME=engine URL=<URL>`
+2. Register it as a submodule from the root: `go-task module:add NAME=engine URL=<URL>`
 3. Commit `.gitmodules` and the pointer in the root.
 4. Add the module to the table in `architecture.md`.
 
 ## Add an existing module
 
 ```sh
-task module:add NAME=engine URL=<URL>
+go-task module:add NAME=engine URL=<URL>
 ```
 
 ## Depending on another module
@@ -28,7 +28,7 @@ task module:add NAME=engine URL=<URL>
 Use the published API, pinned:
 
 - Rust: `engine = { git = "<URL>", tag = "v0.3.0" }` (or a crates.io version).
-- Python: `framework @ git+<URL>@v0.3.0` (or a PyPI version).
+- Python: `robots-gym @ git+<URL>@v0.2.0`, or the URL of a wheel attached to its release.
 
 Modules that share a dependency must pin the same tag of it: Cargo treats two tags of one git
 repo as two crates, and their types don't mix (e.g. `parts` and `framework` both use `engine`).
@@ -42,16 +42,30 @@ doesn't expose, change and release that module first.
 
 ## Releasing
 
-Bump the version in `Cargo.toml`/`pyproject.toml` to match, tag the module repo
-(`git tag v0.1.0 && git push origin main v0.1.0`), then bump the tag in consumers and the submodule pointer here.
+Commit the change in its module, then run this at the root:
+
+```sh
+go-task release BUMP=minor DRY=1   # what would be released
+go-task release BUMP=minor
+```
+
+`scripts/release.sh` goes through the modules in dependency order. For each one that has commits
+since its last tag, or that pins an older sibling, it bumps the version, updates the pins and lock
+files, runs `go-task check`, pushes `main`, waits for CI and only then tags. For `robots-gym` it also
+publishes the wheel that CI built. At the end it updates the starter and commits the submodule
+pointers in the root, which you review and push.
+
+If something fails, fix it and run the same command again: finished modules are skipped. When an API
+change breaks a consumer, its check fails and the script stops there for you to adapt it.
 
 ## Devcontainer
 
 Each module carries a copy of the root `.devcontainer/`, so it opens on its own like any outside
-repo. Change the definition at the root and run `task dev:sync NAME=<module>` to update a module.
+repo. Change the definition at the root and run `go-task dev:sync NAME=<module>` to update a module.
+For Rust modules this also copies CI, git hooks and the toolchain file from `templates/rust`.
 
 ## Daily commands
 
-- `task sync` — pull the latest of every submodule.
-- `task status` — see which modules have uncommitted work or moved pointers.
-- `task check` — run every check, root and modules.
+- `go-task modules:update`: move every submodule to the newest commit of its remote branch.
+- `go-task status`: see which modules have uncommitted work or moved pointers.
+- `go-task check`: run every check, root and modules.
