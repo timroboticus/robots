@@ -38,7 +38,11 @@ fn main() {
         config: ArenaConfig {
             size: 4.0,
             wall_height: 0.2,
+            wall_thickness: 0.05,
             obstacle_count: 10,
+            obstacle_min_size: 0.1,
+            obstacle_max_size: 0.35,
+            spawn_clearance: 0.4,
             ..default()
         }
         .with_materials(&catalog, "concrete", "plywood")
