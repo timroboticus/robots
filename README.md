@@ -27,8 +27,7 @@ Train your own with `go-task train -- configs/goal.toml --name goal`; see the
 
 A room with real furniture, and [YOLO](https://docs.ultralytics.com) marking what it recognises in the
 rover's camera. Needs a graphics card with Vulkan and what [Build your own robot](#build-your-own-robot)
-needs. Until it is released, this is on the branch `real-objects`:
-`git clone --branch real-objects --recurse-submodules https://github.com/timroboticus/robots`.
+needs.
 
 ```sh
 go-task room:setup                      # once, and after changing the code

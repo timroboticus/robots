@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
 
-ORDER=(engine parts framework robots-gym training)
+ORDER=(engine parts objects framework robots-gym perception training)
 OWNER=timroboticus
 bump=${1:-}
 dry=${2:-}
@@ -96,7 +96,7 @@ release() {
 
   old=$(latest)
   for dep in "${!version[@]}"; do repin "$dep" "${version[$dep]}"; done
-  if [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse "v$old^{commit}")" ]; then
+  if [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse -q --verify "v$old^{commit}")" ]; then
     version[$module]=$old
     echo "$module: v$old is up to date"
   else
@@ -128,7 +128,7 @@ if [ "$dry" = --dry-run ]; then
   for module in "${ORDER[@]}"; do
     cd "modules/$module"
     old=$(latest)
-    commits=$(git rev-list --count "v$old..HEAD")
+    commits=$(git rev-list --count HEAD ${old:+"^v$old"})
     dirty=$(git status --porcelain | wc -l)
     if [ "$commits" = 0 ] && [ -z "$upstream" ]; then
       echo "$module: v$old is up to date ($dirty uncommitted files)"

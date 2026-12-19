@@ -7,11 +7,14 @@ What exists today. Why it is so is in the [decisions](decisions/).
 ```
 training (Python, SB3)          PPO, configs, runs, evaluation
         │ uses
+perception (Python, ONNX)       other people's vision models, finding objects by name
+        │ drives robots in
 robots-gym (Python + Rust)      Gymnasium API, tasks, many simulations in parallel (PyO3)
-        │ uses (framework, parts and engine)
+        │ uses (framework, parts, objects and engine)
 framework (Rust)                public API for defining robots, sensors, actuators, worlds
         │ uses                  ┌─ parts (data + Rust)   real parts and materials, as RON files
-        │                       │        │ uses
+        │                       ├─ objects (data + Rust) real furniture and things, furnished rooms
+        │                       │        │ use
 engine (Rust + Bevy)  ◄─────────┘  ECS simulation: physics, parts models, wiring, power, materials
 ```
 
@@ -27,8 +30,10 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | --- | --- | --- |
 | [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
 | [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computer, driver, motors, sensors, camera, headlight, battery, regulators, caster) and materials |
+| [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
 | [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
+| [perception](https://github.com/timroboticus/perception) | Python | Runs vision models from ONNX files, and drives to an object by name |
 | [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) |
 
 ## Physics
@@ -78,3 +83,13 @@ Wind, dust, and heat other than in onboard computers. Impacts don't bounce as th
 - The engine must run headless (for training) and with rendering (for humans).
 - Simulation must be steppable deterministically with a seed, so training is reproducible.
 - Anything a user's robot needs must be reachable through the framework API, not the engine internals.
+
+## Real objects and other people's models
+
+- `go-task room:setup` downloads real objects and a YOLO model from their makers into `artifacts/`, which
+  git ignores. Nothing of theirs is in a repository ([ADR 0009](decisions/0009-real-objects.md),
+  [ADR 0010](decisions/0010-outside-models.md)).
+- Objects are triangle meshes for cameras and the viewer, and convex pieces for physics.
+- A vision model runs on the real computer, but the robot gets each result only when its simulated
+  onboard computer would have finished it, and that computer heats up accordingly.
+- The viewer shows what the model sees, beside the distance sensors and the IMU.
