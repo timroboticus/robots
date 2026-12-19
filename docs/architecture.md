@@ -25,8 +25,8 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 | Module | Lang | Role |
 | --- | --- | --- |
-| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, visuals |
-| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computer, driver, motors, sensors, battery, regulators, caster) and materials |
+| [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
+| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computer, driver, motors, sensors, camera, headlight, battery, regulators, caster) and materials |
 | [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks) |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
 | [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) |
@@ -50,10 +50,19 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - While running, the battery drains through regulators into each part; unpowered parts stop.
   The controller (firmware) runs on the MCU at its loop rate and sees only what is wired to it.
 
+## Light and cameras
+
+- Arenas have light in real units: lamps (some flicker), sun, sky, windows, or almost nothing. The
+  viewer uses the same light.
+- Robot cameras are a ray tracer of our own on the graphics card, separate from the viewer. It computes
+  the pictures of all worlds in one job ([ADR 0008](decisions/0008-robot-cameras.md)).
+- A picture is recorded during physics and computed at the end of the step, so it includes motion blur
+  and rolling shutter, and reaches the onboard computer after a delay.
+
 ## Training
 
 - The policy stands in for the program on the robot's onboard computer. At 20 Hz it gets sensor
-  readings and odometry and sends throttle and steer to the microcontroller
+  readings, odometry and camera pictures, and sends throttle, steer and headlight to the microcontroller
   ([ADR 0005](decisions/0005-training-stack.md)).
 - The size of the network sets the computer's delay, power draw and heat
   ([ADR 0006](decisions/0006-onboard-computer.md)).
