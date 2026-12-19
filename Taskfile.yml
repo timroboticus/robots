@@ -19,6 +19,11 @@ tasks:
       - pre-commit run --all-files
       - task: modules:check
 
+  quick:
+    desc: "Test what changed since its last release, against the modules in this checkout: -- [module...]"
+    cmds:
+      - scripts/local.sh test {{.CLI_ARGS}}
+
   modules:check:
     internal: true
     cmds:
@@ -39,8 +44,7 @@ tasks:
     desc: Get real objects and a YOLO model, and build the viewer, all into artifacts/
     cmds:
       - task: room:objects
-      - uv venv --quiet --allow-existing --python 3.12 artifacts/venv
-      - uv pip install --python artifacts/venv --reinstall-package robots-gym --reinstall-package perception ./modules/robots-gym ./modules/perception
+      - scripts/local.sh install
       - task: room:model
 
   room:objects:

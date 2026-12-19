@@ -34,11 +34,30 @@ Modules that share a dependency must pin the same tag of it: Cargo treats two ta
 repo as two crates, and their types don't mix (e.g. `parts` and `framework` both use `engine`).
 Releasing `engine` therefore means releasing `parts` against it too.
 
-To try an unreleased change from a consumer, patch on the command line only, never in a committed
-file: `cargo test --config 'patch."<URL>".engine.path="../engine"'`.
+To try an unreleased change from a consumer, use the quick loop below. It patches the dependency on
+Cargo's command line; never do that in a committed file.
 
 Never use a path dependency to a sibling under `modules/`. If you need something the other module
 doesn't expose, change and release that module first.
+
+## The quick loop
+
+While you work, use these at the root. They build the modules as they are in this checkout, also
+uncommitted, so a change in `engine` shows up in `robots-gym` without a release:
+
+```sh
+go-task quick                          # test the modules that changed since their last tag
+go-task quick -- framework robots-gym  # test these against your changed engine
+go-task room:setup                     # put your changes in the furnished room, then room:play
+artifacts/venv/bin/python my_script.py # or use the simulator from Python
+```
+
+After the first build a change in `engine` takes seconds. They use Cargo's `dev` profile, which is
+optimized but not linked as one program; measure speed with a release build. `quick` skips formatting,
+lint and the released pins: `go-task check` in the module covers those before you commit.
+
+`modules/perception/examples/evaluate.py` tells whether the rover finds things better or worse. See the
+[perception README](../modules/perception/README.md).
 
 ## Releasing
 
@@ -49,11 +68,11 @@ go-task release BUMP=minor DRY=1   # what would be released
 go-task release BUMP=minor
 ```
 
-`scripts/release.sh` goes through the modules in dependency order. For each one that has commits
-since its last tag, or that pins an older sibling, it bumps the version, updates the pins and lock
-files, runs `go-task check`, pushes `main`, waits for CI and only then tags. For `robots-gym` it also
-publishes the wheel that CI built. At the end it updates the starter and commits the submodule
-pointers in the root, which you review and push.
+`scripts/release.sh` goes through the modules in dependency order; those that don't use each other go
+side by side. For each one that has commits since its last tag, or that pins an older sibling, it bumps
+the version, updates the pins and lock files, runs `go-task check`, pushes `main`, waits for CI and
+only then tags. For `robots-gym` it also publishes the wheel that CI built. At the end it updates the
+starter and commits the submodule pointers in the root, which you review and push.
 
 If something fails, fix it and run the same command again: finished modules are skipped. When an API
 change breaks a consumer, its check fails and the script stops there for you to adapt it.

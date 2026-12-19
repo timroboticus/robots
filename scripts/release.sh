@@ -8,7 +8,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
 
-ORDER=(engine parts objects framework robots-gym perception training)
+# Modules on one line don't use each other, so their CI runs at the same time.
+STAGES=(
+  "engine perception"
+  "parts objects"
+  "framework"
+  "robots-gym"
+  "training"
+)
 OWNER=timroboticus
 bump=${1:-}
 dry=${2:-}
@@ -87,8 +94,9 @@ publish_wheel() {
   rm -r "$dir"
 }
 
-release() {
-  local module=$1 old new id
+# Checks module $1 here and pushes it, which starts its CI.
+submit() {
+  local module=$1 old new
   [ -z "$(git status --porcelain)" ] || die "$module has uncommitted changes"
   [ "$(git branch --show-current)" = main ] || die "$module is not on main"
   git fetch -q origin main --tags
@@ -111,6 +119,14 @@ release() {
     git add -u
     git diff --cached --quiet || git commit -q -m "Release v$new"
     git push -q origin main
+    submitted[$module]=1
+  fi
+}
+
+# Tags module $1 once its CI is green.
+finish() {
+  local module=$1 new=${version[$1]} id
+  if [ -n "${submitted[$module]:-}" ]; then
     id=$(find_ci_run "$module")
     echo "$module: waiting for CI run $id"
     gh run watch "$id" -R "$OWNER/$module" --interval 15 --exit-status >/dev/null || die "$module: CI run $id failed"
@@ -118,25 +134,28 @@ release() {
     git push -q origin "v$new"
     echo "$module: released v$new"
   fi
-  if [ "$module" = robots-gym ]; then publish_wheel "$module" "v${version[$module]}"; fi
+  if [ "$module" = robots-gym ]; then publish_wheel "$module" "v$new"; fi
 }
 
-declare -A version=()
+declare -A version=() submitted=()
 
 if [ "$dry" = --dry-run ]; then
-  upstream=
-  for module in "${ORDER[@]}"; do
+  for module in ${STAGES[*]}; do
     cd "modules/$module"
     old=$(latest)
     commits=$(git rev-list --count HEAD ${old:+"^v$old"})
     dirty=$(git status --porcelain | wc -l)
-    if [ "$commits" = 0 ] && [ -z "$upstream" ]; then
+    follows=
+    for dep in "${!version[@]}"; do
+      if git grep -q "timroboticus/$dep[\"/.@]" -- '*.toml' '*.md'; then follows+=" $dep"; fi
+    done
+    if [ "$commits" = 0 ] && [ -z "$follows" ]; then
       echo "$module: v$old is up to date ($dirty uncommitted files)"
     else
       new=$(manifest_version)
       if [ "$new" = "$old" ]; then new=$(next_version "$old"); fi
-      echo "$module: v$old -> v$new ($commits commits${upstream:+, follows $upstream}; $dirty uncommitted files)"
-      upstream=$module
+      version[$module]=$new
+      echo "$module: v$old -> v$new ($commits commits${follows:+, follows$follows}; $dirty uncommitted files)"
     fi
     cd ../..
   done
@@ -144,10 +163,14 @@ if [ "$dry" = --dry-run ]; then
 fi
 
 [ -z "$(git status --porcelain -- . ':!modules' ':!examples/starter')" ] || die "commit the root's own changes first"
-for module in "${ORDER[@]}"; do
-  cd "modules/$module"
-  release "$module"
-  cd ../..
+for stage in "${STAGES[@]}"; do
+  for step in submit finish; do
+    for module in $stage; do
+      cd "modules/$module"
+      "$step" "$module"
+      cd ../..
+    done
+  done
 done
 
 for dep in "${!version[@]}"; do repin "$dep" "${version[$dep]}"; done

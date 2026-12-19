@@ -45,6 +45,7 @@ Taskwarrior.
 | Command | What it does |
 | --- | --- |
 | `go-task setup` | Install pre-commit and hooks, Rust components; init submodules (needs uv) |
+| `go-task quick` | Inner loop: test changed modules (or `-- name...`) against this checkout's siblings, unreleased |
 | `go-task check` | Root pre-commit, then `go-task check` in every module |
 | `go-task module:new NAME=x LANG=rust\|python` | Scaffold `modules/x` from a template as a new git repo |
 | `go-task module:add NAME=x URL=...` | Register `modules/x` as a submodule |
