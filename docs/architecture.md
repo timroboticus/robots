@@ -122,8 +122,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 ## Not simulated yet
 
-Heat other than in onboard computers, dust that settles on things, and shelter from the wind
-([ADR 0020](decisions/0020-wind-and-dust.md)). Impacts don't bounce as their materials would.
+Dust that settles on things, and shelter from the wind ([ADR 0020](decisions/0020-wind-and-dust.md)). Damage to anything but
+robots, limbs that come off, play in gears and worn tyres ([ADR 0026](decisions/0026-damage-and-heat.md)). Robots that practise on
+the graphics card don't know damage there. Impacts don't bounce as their materials would.
 
 ## Boundaries
 
