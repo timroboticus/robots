@@ -10,6 +10,10 @@ cd "$(dirname "$0")/.."
 root=$PWD
 venv=$root/artifacts/venv
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/target}
+if [ -n "${ROBOTS_CPU:-}" ] && command -v taskset >/dev/null; then
+  threads=$(($(nproc) * ${ROBOTS_CPU%\%} / 100))
+  taskset -cp "0-$((threads > 1 ? threads - 1 : 0))" $$ >/dev/null
+fi
 task=$(command -v go-task || command -v task)
 
 # Sets `args` to the Cargo options for the module whose lock file is $2.
