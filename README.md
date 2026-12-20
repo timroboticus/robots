@@ -77,7 +77,8 @@ wooden block and a depth camera on a post, by which it finds the block. It needs
 ```sh
 go-task arm:play            # you move it
 go-task arm:watch -- 5      # a script moves the block to the green dot, on table 5
-go-task arm:eval            # the same script on 50 tables
+go-task arm:watch -- 5 --learned   # a network that learned it, four times as fast
+go-task arm:eval            # the script on 50 tables; add --learned for the network
 go-task arm:watch -- --thing baseball   # a real object, after go-task room:setup
 ```
 

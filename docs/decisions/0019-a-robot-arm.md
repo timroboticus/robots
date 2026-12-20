@@ -81,4 +81,13 @@ With its own camera only:
 - Not modelled: 0.5 to 0.9° of play in the gears (up to 6 mm at the hand), the servos' dead zone and their protection, which after 2 s
   above 80 % torque cuts a servo to 20 %, and time on the bus. An adapter that is asked for more than 5 A only
   gives a warning when the robot is built; a real one switches off and on again.
-- Practice on the graphics card is prepared (`gpu/pick.py` in `training`), with arm, table and block exported from here, but nothing has been trained.
+- A network that practised on the graphics card for under an hour (`gpu/pick.py` in `training`, shipped as `pick.bin`) does it from the
+  same camera signals, on tables never used before:
+
+  | | Network | Rule |
+  | --- | --- | --- |
+  | Block, placed | 99 of 100, 1.7 s in the middle | 50 of 50, 7.6 s |
+  | Baseball, which it never practised with | 33 of 50, 4.7 s | 48 of 50, 8.5 s |
+
+  It first learned to hold the block over the goal for ever. What it took: rewards that don't drop on the way from holding to
+  letting go (lowering, opening the hand, taking it away), and less random movement.
