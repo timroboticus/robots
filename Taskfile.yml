@@ -121,6 +121,12 @@ tasks:
       - task: room:open
         vars: { MODE: course, ARGS: "{{.CLI_ARGS}}" }
 
+  room:goto:
+    desc: "Send the humanoid to an object that its camera finds: -- [object] [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: goto, ARGS: "{{.CLI_ARGS}}" }
+
   room:open:
     internal: true
     preconditions:
