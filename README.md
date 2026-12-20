@@ -72,12 +72,13 @@ keep the `CREDITS.txt` files with it, and YOLO is AGPL-3.0.
 ## Move a robot arm
 
 An [SO-101](https://github.com/TheRobotStudio/SO-ARM100), a small arm with a gripper that you can print and build, on a table with a
-wooden block. It needs only the simulator (`scripts/local.sh install`).
+wooden block and a depth camera on a post, by which it finds the block. It needs only the simulator (`scripts/local.sh install`).
 
 ```sh
 go-task arm:play            # you move it
 go-task arm:watch -- 5      # a script moves the block to the green dot, on table 5
 go-task arm:eval            # the same script on 50 tables
+go-task arm:watch -- --thing baseball   # a real object, after go-task room:setup
 ```
 
 `W`/`S`, `A`/`D` and `I`/`K` move the hand, the arrow keys tilt and roll it, `E` closes and `Q` opens the gripper. With `Tab`, the keys turn

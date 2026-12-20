@@ -95,7 +95,12 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   there at a speed that the servos can keep: `rust/src/arm.rs` in `robots-gym`. The table and what lies on it are in `table.rs`.
 - Shapes of fingers are marked `grips`, which makes the world's friction hold things without creep. Worlds without
   them are as before.
-- It doesn't see yet: where the thing on the table lies is only in `true_*` signals.
+- A depth camera on a post at the far edge of the table sees the thing. The arm's program works out from the distances
+  where it is and how large: `rust/src/look.rs`. It knows its own shapes, so it can tell them from the thing, and keeps
+  the last place while it hides a part of it.
+- Wall adapters feed arm and computer (`PowerSource::Mains` in the engine): they never run out.
+- Arm, table and block are exported for practice on the graphics card, like the humanoid. `gpu/pick.py` in `training` is
+  the exercise; no network has been trained yet.
 
 ## Not simulated yet
 

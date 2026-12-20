@@ -24,10 +24,18 @@ to simulate, and that can hold a thing without tricks.
   With MuJoCo's defaults, a held block creeps out at 0.2 mm/s. No glue, no hidden joint between finger and thing.
 - Inverse kinematics in `robots-gym` (`Arm::reach`) puts the hand's place first and its direction second, since five joints can't
   have both everywhere.
+- Wall adapters feed it: `PowerSource::Mains` holds its voltage and never runs out. A MEAN WELL GST60A12-P1J (12 V, 5 A) for the servos, as
+  the designers ask for, and a second one that stands in for the mini PC's own.
+- Its eye is a RealSense D435i on a 50 cm post at the edge of the table opposite the arm, looking down at 52°. Beside or above the arm
+  it would be in its way, or nearer than the 0.3 m from which it can measure. Others use webcams, but we have no depth from pictures.
+- The program finds the thing without a network: points above the table that aren't the arm, which it knows from its joints, grouped, over
+  up to five pictures. The top gives the middle, since the far side of round things can't be seen. While the arm hides a part of the thing,
+  it keeps the last place and says how old it is (`thing_seen_m`, `thing_seen_box`).
+- The scripted rule uses nothing else, turns the arm aside if it hides the thing, and tries again if the thing ends up in the wrong place.
 
 ## Consequences
 
-In our simulator, with the block's true place given to the script:
+In our simulator, with the block's true place given to the script (before it had a camera):
 
 | | |
 | --- | --- |
@@ -48,7 +56,6 @@ In our simulator, with the block's true place given to the script:
 - Estimated: the height of the bus adapter, 70 g of cables and screws that the arm doesn't weigh here, friction of the printed
   fingers (0.4, and 0.5 for wood, of which the higher counts) and how stiffly they grip. The stiffness was chosen so that nothing creeps, not measured.
 - Not modelled: 0.5 to 0.9° of play in the gears (up to 6 mm at the hand), the servos' dead zone and their protection, which after 2 s
-  above 80 % torque cuts a servo to 20 %, time on the bus, and a wall adapter: a battery and a converter stand in for it.
-- The arm doesn't see. Rule and exam know where the block is, so the exam says how well the arm moves and holds,
-  not how well it would do with a camera.
-- Not tried: grasps in another simulator or at another physics rate, other things than the block, and training.
+  above 80 % torque cuts a servo to 20 %, and time on the bus. An adapter that is asked for more than 5 A only
+  gives a warning when the robot is built; a real one switches off and on again.
+- Practice on the graphics card is prepared (`gpu/pick.py` in `training`), with arm, table and block exported from here, but nothing has been trained.
