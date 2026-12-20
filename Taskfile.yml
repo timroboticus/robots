@@ -189,6 +189,30 @@ tasks:
       - task: lekiwi:open
         vars: { MODE: eval }
 
+  lekiwi:fetch:
+    desc: "Let it find a thing with its own cameras and bring it back: -- [\"sports ball\"|apple] [room number]"
+    cmds:
+      - task: fetch:open
+        vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
+
+  lekiwi:exam:
+    desc: "The same in 30 rooms that it has never been in, without a window: -- [object] [--out FILE]"
+    cmds:
+      - task: fetch:open
+        vars: { MODE: exam, ARGS: "{{.CLI_ARGS}}" }
+
+  fetch:open:
+    internal: true
+    deps: [submodules]
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
+        msg: "Run go-task room:setup first"
+    env:
+      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    cmds:
+      - artifacts/venv/bin/python modules/perception/examples/fetch.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}
+
   lekiwi:open:
     internal: true
     deps: [submodules]

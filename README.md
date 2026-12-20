@@ -13,7 +13,7 @@ submodules under `modules/`.
 | Rover, two wheels | Drives to a goal; finds an object by name with its camera | `go-task room:watch -- vase` |
 | [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org) | Walks at 0.9 m/s, climbs steps of 12 cm, gets up, runs an agility course, goes to what you name | `go-task room:goto -- chair 5` |
 | [SO-101](https://github.com/TheRobotStudio/SO-ARM100) arm on a table | Finds a block with its camera, and learned to bring it to a goal in 2 s | `go-task arm:watch -- 5 --learned` |
-| [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi), the arm on three omni wheels | Drives in any direction and fetches a block | `go-task lekiwi:watch -- 5` |
+| [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi), the arm on three omni wheels | Drives in any direction; finds a ball with its cameras and brings it back, in 19 of 30 rooms | `go-task lekiwi:fetch -- "sports ball" 5` |
 | [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini), two legs, 2 kg | Walks and turns as you steer it | `go-task duck:walk -- 5` |
 
 All are made of parts that one can buy or print, down to bearings, cables and power. `go-task room:setup` once, and then
@@ -104,6 +104,8 @@ LeKiwi is the same arm on a base that drives in any direction. It needs the obje
 go-task room:lekiwi -- 5    # you drive it through room 5; Tab: the keys move its arm
 go-task lekiwi:watch -- 5   # a script fetches a block from the floor, knowing where everything is
 go-task lekiwi:eval         # the same script in 20 rooms
+go-task lekiwi:fetch -- "sports ball" 5   # it finds a ball with its own cameras and brings it back
+go-task lekiwi:exam -- apple              # the same in 30 rooms, without a window
 ```
 
 ## Build your own robot
