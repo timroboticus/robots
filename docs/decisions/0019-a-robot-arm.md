@@ -47,6 +47,29 @@ In our simulator, with the block's true place given to the script (before it had
 - A first exam had 36 of 50: the inverse kinematics wrongly held the first joint still while the hand pointed down. It was fixed on other
   tables, and the 50 above are new ones.
 
+With its own camera only:
+
+| What the camera sees, 50 tables, arm at rest | Place along the table: middle, worst | Height of its middle |
+| --- | --- | --- |
+| Block, 4 cm | 1.7 mm, 3.2 mm | 0.9 mm at most |
+| Baseball, 7.3 cm | 6.6 mm, 10.2 mm | 2.1 mm at most |
+| Alarm clock, 5.4 cm wide and 16 cm high | 2.1 mm, 8.7 mm | 20.6 mm at most |
+| Clock, 6.2 cm wide and 17 cm high | 6.2 mm, 14.0 mm | 4.1 mm at most |
+
+| Picked up, brought within 3 cm of the goal and let go, within 30 s, 50 tables never used before | | Time in the middle, at most |
+| --- | --- | --- |
+| Block | 50 | 7.6 s, 10.4 s |
+| Baseball, 145 g | 48 | 8.5 s, 19.4 s |
+| Alarm clock, 0.4 kg | 32 | 8.6 s, 27.9 s |
+| Clock, 0.3 kg | 26 | 7.5 s, 13.3 s |
+
+- In MuJoCo alone, at 240 Hz and with its own position servos, the same rule placed 20 of 20 blocks, 1.5 mm from the goal in the middle,
+  with both fingers on the block all the way. 16 of these movements replayed in MuJoCo Warp (on the processor) ended within 0.3 mm of that.
+- What the camera sees of round things is off towards the camera, because it can't see their far side.
+- On 17 of the 18 tables where it failed, the alarm clock had fallen over, mostly before it was in the hand. Lying down it is too wide for
+  the gripper. The hand can't point straight down above something this high.
+- Things higher than 6 cm don't start within reach of where the hand starts, or the arm would knock them over before it moves.
+
 - Worlds without `grips` and without bolted robots are the same to the last bit: rover in an arena and in a furnished room,
   humanoid walking and on a course, two seeds each.
 - The hand can point straight down on the table from 8 to 28 cm from the first joint. Higher up, the wrist reaches its end
