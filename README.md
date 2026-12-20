@@ -90,6 +90,8 @@ LeKiwi is the same arm on a base that drives in any direction. It needs the obje
 go-task room:lekiwi -- 5    # you drive it through room 5; Tab: the keys move its arm
 go-task lekiwi:watch -- 5   # a script fetches a block from the floor, knowing where everything is
 go-task lekiwi:eval         # the same script in 20 rooms
+go-task lekiwi:fetch -- "sports ball" 5   # it finds a ball with its own cameras and brings it back
+go-task lekiwi:exam -- apple              # the same in 30 rooms, without a window
 ```
 
 ## Build your own robot

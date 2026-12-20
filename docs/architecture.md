@@ -110,6 +110,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   out the speeds of the wheels: `rust/src/kiwi.rs` in `robots-gym`.
 - It has no IMU: its odometry comes from the wheels. It has two cameras, at its front and at its hand.
 - A script fetches a block from the floor of a furnished room. It knows from `true_*` signals where the block and the robot are.
+- It also fetches what is named, with its own senses ([ADR 0023](decisions/0023-fetching-what-is-named.md)). `FloorWatcher` in `perception`
+  turns its pictures into places on the floor, `FetchSeenRule` in `robots-gym` decides and moves, and `examples/fetch.py` in `perception`
+  connects the two, since neither may know the other.
 
 ## Not simulated yet
 
