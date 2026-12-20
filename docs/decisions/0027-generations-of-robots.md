@@ -42,7 +42,7 @@ only for better networks. It also asks what a robot can still do once something 
 - A search takes about 10 minutes on 16 threads. It tries what the plan lists, and the network or rule that drives stays the same.
 - Of a duck's 17 parts that can break alone, 8 don't stop it from walking: neck, head, the servos that turn its legs, foot switches. Without any of
   the others it falls if it tries, so it stands still.
-- An arm's network went on with a dead elbow and did about 800 times its usual damage to itself. It now holds still when a joint is silent.
+- An arm's network went on with a dead elbow and did about 800 times its usual damage to itself. It held still when a joint was silent, until its practice on the graphics card had joints fail too: now it goes on with what still works (a limp wrist or gripper: 89 to 100 % placed instead of 7 to 17 %).
 - An arm now learns to reach on the processor (97 % of 1000 unseen goals), as `ReachTask` pays for precision. A price on damage changed nothing
   there, because reaching hardly hurts an arm. Carefulness needs a task with contact, such as picking, whose practice runs on the graphics
   card and doesn't know damage yet.
