@@ -19,24 +19,27 @@ point, fast, without a fall or touch" is one clear score, and something that oth
 - The pilot for the course is a network of its own (`course.bin`). Roaming keeps its own.
 - Gaps are 0.8 to 1.2 m. We had planned 0.6 m, but standing straight the robot is 0.59 m wide.
 
+- On a course the camera takes a picture of 96 × 54 instead of 32 × 18. The pilot still gets 16 × 9 distances, and for each of them
+  the height of the tallest thing in that part of the picture. It can't get heights from its sense of up, which is off by
+  3 cm at 1.5 m while it walks, so it fits a plane to the floor that it sees. Other worlds keep the small picture, which
+  takes a third of the time to simulate.
+
 ## Consequences
 
 100 unseen slaloms and 100 unseen furnished rooms, at most 60 s each:
 
 | | Pilot | Simple rule (look for the post, walk to it, turn away from what is near) |
 | --- | --- | --- |
-| Slalom: clean, without a fall or touch | 84% | 1% |
-| ... falls, got there | 0, 99 | 5, 6 |
-| Furnished room: clean | 48% | 8% |
-| ... falls, got there | 13, 97 | 24, 50 |
-| ... time of clean runs, per metre of the way | 1.7 to 1.9 s | 3.4 to 6.3 s |
+| Slalom: clean, without a fall or touch | 94% | 1% |
+| ... falls, got there | 1, 100 | 5, 6 |
+| Furnished room: clean | 63% | 8% |
+| ... falls, got there | 1, 96 | 24, 50 |
+| ... time of clean runs, per metre of the way | 1.7 s | 3.4 to 6.3 s |
 
 - Our goal was 80% for slaloms and 70% for rooms. Rooms don't reach it, mostly because of small things on the floor, such as mugs and
-  balls: before the last 12 minutes of practice, which had more of those, 17 of 50 rooms were clean, and 33 without such
-  things, with 0 falls instead of 9.
-- That last practice was a trade: it made rooms better (36% before) and slaloms worse (93% before). We chose between the two by
-  these same courses, so the numbers may flatter it a little.
-
+  books. With 16 × 9 distances alone, a mug at 1.5 m was hit by a pixel only 23% of the time, and the pilot got 48% of the
+  rooms clean and fell 13 times in 200 runs. The sharper picture made that 63% and 2 falls.
+- The courses for this comparison were the same before and after, and none was used in practice.
 - Range, noise, delay and blur of reading tags are estimates from the camera's pixels. Bad light and wrong readings aren't modelled.
 - When something holds the robot back, it goes on counting the steps that it asked for. After a few seconds of that without
   seeing the post, it looks for it in the wrong place.
