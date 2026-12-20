@@ -58,6 +58,7 @@ go-task room:storm -- rover 5           # a dust storm: 12 m/s of wind, and one 
 go-task room:sandbox -- humanoid 5 --wind 8 --dust 5  # or weather of your own
 go-task room:roam -- 5                  # the same one, finding its own way
 go-task room:course -- 5                # an agility course; add --furnished for one in a room
+go-task room:goto -- chair 5            # the humanoid walks to the chair that its camera finds
 ```
 
 The humanoid is [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org), walking with its designers'
