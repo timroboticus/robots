@@ -18,6 +18,8 @@ only for better networks. It also asks what a robot can still do once something 
   same space, and the search throws those designs out.
 - Casters and rollers wear by load times distance, at the wear rate of dry plastic on steel (Archard's law), until 1 mm is gone. ADR 0026
   had measured their load as a share of the robot's own weight, so a heavier robot got a better caster for nothing.
+- Loads below a material's endurance limit cost a little (Haibach's rule). They cost nothing at first, and the search then found arms that
+  lasted for 83 000 hours by staying just below it.
 - `WorldConfig.broken_parts` names what is broken, to try each part in turn.
 - A robot says itself what it can do without. The design of a duck lists the joints without whose servo it walks on (`walks_without`).
 
@@ -30,8 +32,7 @@ only for better networks. It also asks what a robot can still do once something 
   the winner, as it is heavier. Wheels of 80 mm give 16 % more goals per charge. What is best depends on the score.
 - The SO-101 placing blocks (`arm-generations.toml`, 64 tables per design, 2 minutes) breaks its moving jaw first, after about 5800 blocks, because the
   jaw hits the block as it shuts. Shutting at half the speed makes that 115 000, as often and as quickly. Links of ABS instead of PLA help
-  too. Both together give tens of millions, which only says that no load is above the endurance limit of the model any more. Real plastics have
-  no such limit. The robot's file is unchanged, since its trained network learned with the fast gripper.
+  too. Both together give 5.7 million, with the gears of the gripper as the weakest part. The robot's file is unchanged, since its trained network learned with the fast gripper.
 - The same search with the old rule for casters praised an aluminium plate, only because it is heavy. With the new one it is gone from
   the best designs. A search finds every weak spot of a model, so ask of each winner why it is better.
 - The check for parts in the same space found mistakes of ours at once: in three rovers a tilted sensor or lamp was 1 to 2 mm inside the
@@ -40,3 +41,6 @@ only for better networks. It also asks what a robot can still do once something 
 - Of a duck's 17 parts that can break alone, 8 don't stop it from walking: neck, head, the servos that turn its legs, foot switches. Without any of
   the others it falls if it tries, so it stands still.
 - An arm's network went on with a dead elbow and did about 800 times its usual damage to itself. It now holds still when a joint is silent.
+- An arm now learns to reach on the processor (97 % of 1000 unseen goals), as `ReachTask` pays for precision. A price on damage changed nothing
+  there, because reaching hardly hurts an arm. Carefulness needs a task with contact, such as picking, whose practice runs on the graphics
+  card and doesn't know damage yet.
