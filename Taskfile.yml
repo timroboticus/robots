@@ -98,10 +98,16 @@ tasks:
         vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
 
   room:sandbox:
-    desc: "Play in a room without a goal, where nothing ends it: -- [rover|humanoid] [room number] [--stairs CM]"
+    desc: "Play in a room without a goal, where nothing ends it: -- [rover|humanoid] [room number] [--stairs CM] [--wind MPS] [--dust VISIBILITY_M]"
     cmds:
       - task: room:open
         vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}}" }
+
+  room:storm:
+    desc: "The sandbox in a dust storm: -- [rover|humanoid] [room number]"
+    cmds:
+      - task: room:open
+        vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}} --wind 12 --dust 8" }
 
   room:roam:
     desc: "Watch the humanoid find its own way through a room: -- [room number]"

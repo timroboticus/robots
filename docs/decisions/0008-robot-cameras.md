@@ -56,4 +56,4 @@ On a Ryzen 7 7800X3D and RTX 4070 Ti:
 - Detailed meshes will need an acceleration structure.
 - Pictures keep a little grain from the method itself, most in sunlight that a glossy floor reflects.
 - Not modelled: autofocus, HDR, the raw colour mosaic, video compression, lens ghosts, glass, mirrors,
-  smoke and dust. Nothing is compared with a physical camera of our own.
+  smoke and dust that settles (dust in the air since [ADR 0020](0020-wind-and-dust.md)). Nothing is compared with a physical camera of our own.
