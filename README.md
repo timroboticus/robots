@@ -69,6 +69,20 @@ The setup downloads the objects, the humanoid and the model from their makers an
 git ignores, so nothing of theirs is in this repository. If you pass that folder on, their terms apply:
 keep the `CREDITS.txt` files with it, and YOLO is AGPL-3.0.
 
+## Move a robot arm
+
+An [SO-101](https://github.com/TheRobotStudio/SO-ARM100), a small arm with a gripper that you can print and build, on a table with a
+wooden block. It needs only the simulator (`scripts/local.sh install`).
+
+```sh
+go-task arm:play            # you move it
+go-task arm:watch -- 5      # a script moves the block to the green dot, on table 5
+go-task arm:eval            # the same script on 50 tables
+```
+
+`W`/`S`, `A`/`D` and `I`/`K` move the hand, the arrow keys tilt and roll it, `E` closes and `Q` opens the gripper. With `Tab`, the keys turn
+single joints instead.
+
 ## Build your own robot
 
 [`examples/starter`](examples/starter) is a complete robot project with your own parts, wiring,

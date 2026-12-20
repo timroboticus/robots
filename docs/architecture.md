@@ -31,7 +31,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
 | [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computers, drivers, motors, sensors, camera, headlight, batteries, regulators, caster, CAN and USB adapters) and materials |
 | [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
-| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels or with limbs |
+| [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels, with limbs, or bolted down |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
 | [perception](https://github.com/timroboticus/perception) | Python | Runs vision models from ONNX files, and drives to an object by name |
 | [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) |
@@ -87,6 +87,15 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   simulator ([ADR 0013](decisions/0013-practice-on-the-graphics-card.md)).
 - A program ticks within the physics steps, so at its own rate (25 Hz here). Its angles reach the joint
   drives over CAN; each drive holds its joint like a spring with a damper, as far as motor and battery can.
+
+## Arms
+
+- An arm is a design for a body, like the humanoid, with its first link bolted down and a `hand`
+  ([ADR 0019](decisions/0019-a-robot-arm.md)). A policy says which angles its joints should have; a `Program` on its computer moves them
+  there at a speed that the servos can keep: `rust/src/arm.rs` in `robots-gym`. The table and what lies on it are in `table.rs`.
+- Shapes of fingers are marked `grips`, which makes the world's friction hold things without creep. Worlds without
+  them are as before.
+- It doesn't see yet: where the thing on the table lies is only in `true_*` signals.
 
 ## Not simulated yet
 
