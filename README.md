@@ -54,6 +54,8 @@ To just play, use the sandbox: there is no goal, and the room only changes when 
 go-task room:sandbox                    # the rover
 go-task room:sandbox -- humanoid 5      # a humanoid that walks, in room 5
 go-task room:sandbox -- humanoid 5 --stairs 10  # with steps of 10 cm up to a platform
+go-task room:storm -- rover 5           # a dust storm: 12 m/s of wind, and one sees 8 m far
+go-task room:sandbox -- humanoid 5 --wind 8 --dust 5  # or weather of your own
 go-task room:roam -- 5                  # the same one, finding its own way
 go-task room:course -- 5                # an agility course; add --furnished for one in a room
 ```

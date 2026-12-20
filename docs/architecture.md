@@ -90,7 +90,8 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 ## Not simulated yet
 
-Wind, dust, and heat other than in onboard computers. Impacts don't bounce as their materials would.
+Heat other than in onboard computers, dust that settles on things, and shelter from the wind
+([ADR 0020](decisions/0020-wind-and-dust.md)). Impacts don't bounce as their materials would.
 
 ## Boundaries
 

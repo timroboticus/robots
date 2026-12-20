@@ -1,8 +1,8 @@
 # robots — root
 
 A platform for training simulated robots in generated environments. A Rust + Bevy simulation engine
-models robots with moving parts and electrical components, materials and the heat of onboard
-computers (wind and dust are planned). A framework lets people bring their own robots. Python exposes
+models robots with moving parts and electrical components, materials, wind, dust and the heat of
+onboard computers. A framework lets people bring their own robots. Python exposes
 Gymnasium-style environments and trains policies with PyTorch (CUDA).
 
 Read `docs/vision.md` and `docs/architecture.md` before designing anything new.
