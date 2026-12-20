@@ -30,9 +30,11 @@ only for better networks. It also asks what a robot can still do once something 
   and succeeds as often (99.2 % and 99.6 %). Its battery lasts for 5 % fewer goals.
 - With three cells instead of two, a rover with that axle gets three times as far on a charge as the original, and still lasts for fewer goals than
   the winner, as it is heavier. Wheels of 80 mm give 16 % more goals per charge. What is best depends on the score.
-- The SO-101 placing blocks (`arm-generations.toml`, 64 tables per design, 2 minutes) breaks its moving jaw first, after about 5800 blocks, because the
-  jaw hits the block as it shuts. Shutting at half the speed makes that 115 000, as often and as quickly. Links of ABS instead of PLA help
-  too. Both together give 5.7 million, with the gears of the gripper as the weakest part. The robot's file is unchanged, since its trained network learned with the fast gripper.
+- The first search for an SO-101 that places blocks showed that its moving jaw breaks first, after about 5700 blocks, because it hits the block as it
+  shuts. That needed no new arm: `PickRule` now shuts the fingers at half the speed, and the same arm places about 30 times as many. It picks up
+  blocks, baseballs and mugs as often as before (100, 97.5 and 99 % of 200), within half a second of the time.
+- The speed limit in the robot's file stays, since its trained network picks up 22 % instead of 99 % of the blocks with half of it.
+- With that, links of ABS instead of PLA give tens of millions of blocks, or 80 000 hours. Read it as "something else will fail first".
 - The same search with the old rule for casters praised an aluminium plate, only because it is heavy. With the new one it is gone from
   the best designs. A search finds every weak spot of a model, so ask of each winner why it is better.
 - The check for parts in the same space found mistakes of ours at once: in three rovers a tilted sensor or lamp was 1 to 2 mm inside the
