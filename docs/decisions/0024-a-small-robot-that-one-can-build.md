@@ -40,7 +40,10 @@ and build at a table, and that walks with a network of ours from the first step.
   | ahead in a curve | 0.26 m/s, 0.52 rad/s | 1 |
   | ahead, stop, turn, again | | 1 |
 
-  That is 3 falls in 450 runs. After ten minutes of practice it already walked, with 11 falls. Nothing shoved it in this examination.
+  That is 3 falls in 450 runs, but these runs were lucky. In 300 others at full speed it fell 26 times, each time with the battery
+  below 56%, when the servos have less strength. Nothing shoved it.
+- At first its hips and half of its neck were only masses without any material: the joints hung in the air (ADR 0025). They have
+  their brackets and servos now, and it walks the same to the last bit.
 - Two full cells give its servos 8.4 V, and their datasheet ends at 7.4 V. Its designers build it so; the catalogue notes it.
 - Estimated: holder and protection board of the battery, error of the IMU's tilt, mass and thermal values of the Pi Zero 2 W, friction of the soles (0.6, from
   its designers' model). Its mass is that of the CAD model; we found no weighed robot.

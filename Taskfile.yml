@@ -66,6 +66,7 @@ tasks:
       - scripts/local.sh install
       - task: room:model
       - task: room:humanoid
+      - task: room:duck
 
   room:humanoid:
     internal: true
@@ -73,6 +74,13 @@ tasks:
       - test -f artifacts/robots/humanoid/CREDITS.txt
     cmds:
       - artifacts/venv/bin/python -m robots_gym.get humanoid --folder artifacts/robots/humanoid
+
+  room:duck:
+    internal: true
+    status:
+      - test -f artifacts/robots/open-duck-mini/CREDITS.txt
+    cmds:
+      - artifacts/venv/bin/python -m robots_gym.get open-duck-mini --folder artifacts/robots/open-duck-mini
 
   room:objects:
     internal: true
