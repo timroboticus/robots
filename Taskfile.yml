@@ -126,6 +126,33 @@ tasks:
     cmds:
       - artifacts/venv/bin/python modules/perception/examples/room.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}
 
+  arm:play:
+    desc: "Move a robot arm on a table yourself: -- [table number] [--thing none]"
+    cmds:
+      - task: arm:open
+        vars: { MODE: play, ARGS: "{{.CLI_ARGS}}" }
+
+  arm:watch:
+    desc: "Watch a scripted arm move a block: -- [table number]"
+    cmds:
+      - task: arm:open
+        vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
+
+  arm:eval:
+    desc: Let the scripted arm move a block on 50 tables, without a window
+    cmds:
+      - task: arm:open
+        vars: { MODE: eval }
+
+  arm:open:
+    internal: true
+    deps: [submodules]
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python
+        msg: "Install the simulator first: scripts/local.sh install"
+    cmds:
+      - artifacts/venv/bin/python modules/robots-gym/examples/arm.py {{.MODE}} {{.ARGS}}
+
   status:
     desc: Show submodule pointers and dirty state
     cmds:

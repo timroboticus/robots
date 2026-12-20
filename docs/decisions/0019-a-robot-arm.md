@@ -1,0 +1,54 @@
+# 0019: A robot arm on a table
+
+- Status: accepted
+- Date: 2026-12-20
+
+## Context
+
+Our robots drive and walk, but none handles things. We want an arm that people can build, whose parts are known well enough
+to simulate, and that can hold a thing without tricks.
+
+## Decision
+
+- SO-101 with 12 V servos: an open design (Apache-2.0), sold in many shops, with servos that others have measured. The 7.4 V
+  version can't hold 150 g stretched out. Koch v1.1 costs twice as much, and its simulation model is a sketch.
+- Its `body.ron` is in `robots-gym`, with credit, unlike the humanoid's: lengths, axes, limits and masses are facts from
+  an Apache-2.0 model, so tests and users need no download. The shapes are boxes of ours. Its meshes stay out
+  ([ADR 0010](0010-outside-models.md)).
+- An arm is a jointed design with `bolted: true` and a `hand`. Servos, wiring and encoders work as for the humanoid's head.
+- Servos hold with 18 N·m/rad and 1.2 N·m·s/rad, as measured on real ones at LeRobot's settings. The 998 N·m/rad in the
+  published models is 55 times too stiff.
+- An action is one absolute angle per joint. A program turns the joints there at a limited speed.
+- The table and a 4 cm wooden block are ours, so nothing has to be downloaded.
+- Shapes of fingers are marked `grips`: their contacts also resist twisting, and friction in such a world is stiffer.
+  With MuJoCo's defaults, a held block creeps out at 0.2 mm/s. No glue, no hidden joint between finger and thing.
+- Inverse kinematics in `robots-gym` (`Arm::reach`) puts the hand's place first and its direction second, since five joints can't
+  have both everywhere.
+
+## Consequences
+
+In our simulator, with the block's true place given to the script:
+
+| | |
+| --- | --- |
+| Block lifted 10 cm and held for 10 s, 20 tables: slip in the hand | 0.3 mm in the middle, 0.6 mm at most |
+| The same: tilt in the hand | 1.7° at most |
+| Picked up, brought within 3 cm of the goal and let go, 50 tables never used before | 50 |
+| Time for it | 6.8 s in the middle, 8.4 s at most |
+
+- A first exam had 36 of 50: the inverse kinematics wrongly held the first joint still while the hand pointed down. It was fixed on other
+  tables, and the 50 above are new ones.
+
+- Worlds without `grips` and without bolted robots are the same to the last bit: rover in an arena and in a furnished room,
+  humanoid walking and on a course, two seeds each.
+- The hand can point straight down on the table from 8 to 28 cm from the first joint. Higher up, the wrist reaches its end
+  and the hand tilts, about 12° at 13 cm, so things tilt when they are lifted.
+- The arm gives way under its own weight. The rule aims further until its encoders say that it is there; a learned policy has
+  to do the same.
+- Estimated: the height of the bus adapter, 70 g of cables and screws that the arm doesn't weigh here, friction of the printed
+  fingers (0.4, and 0.5 for wood, of which the higher counts) and how stiffly they grip. The stiffness was chosen so that nothing creeps, not measured.
+- Not modelled: 0.5 to 0.9° of play in the gears (up to 6 mm at the hand), the servos' dead zone and their protection, which after 2 s
+  above 80 % torque cuts a servo to 20 %, time on the bus, and a wall adapter: a battery and a converter stand in for it.
+- The arm doesn't see. Rule and exam know where the block is, so the exam says how well the arm moves and holds,
+  not how well it would do with a camera.
+- Not tried: grasps in another simulator or at another physics rate, other things than the block, and training.
