@@ -80,6 +80,9 @@ go-task arm:watch -- 5      # a script moves the block to the green dot, on tabl
 go-task arm:eval            # the same script on 50 tables
 ```
 
+`W`/`S`, `A`/`D` and `I`/`K` move the hand, the arrow keys tilt and roll it, `E` closes and `Q` opens the gripper. With `Tab`, the keys turn
+single joints instead.
+
 LeKiwi is the same arm on a base that drives in any direction. It needs the objects of `go-task room:setup`:
 
 ```sh
@@ -87,9 +90,6 @@ go-task room:lekiwi -- 5    # you drive it through room 5; Tab: the keys move it
 go-task lekiwi:watch -- 5   # a script fetches a block from the floor, knowing where everything is
 go-task lekiwi:eval         # the same script in 20 rooms
 ```
-
-`W`/`S`, `A`/`D` and `I`/`K` move the hand, the arrow keys tilt and roll it, `E` closes and `Q` opens the gripper. With `Tab`, the keys turn
-single joints instead.
 
 ## Build your own robot
 
