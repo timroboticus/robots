@@ -28,6 +28,10 @@ only for better networks. It also asks what a robot can still do once something 
   and succeeds as often (99.2 % and 99.6 %). Its battery lasts for 5 % fewer goals.
 - With three cells instead of two, a rover with that axle gets three times as far on a charge as the original, and still lasts for fewer goals than
   the winner, as it is heavier. Wheels of 80 mm give 16 % more goals per charge. What is best depends on the score.
+- The SO-101 placing blocks (`arm-generations.toml`, 64 tables per design, 2 minutes) breaks its moving jaw first, after about 5800 blocks, because the
+  jaw hits the block as it shuts. Shutting at half the speed makes that 115 000, as often and as quickly. Links of ABS instead of PLA help
+  too. Both together give tens of millions, which only says that no load is above the endurance limit of the model any more. Real plastics have
+  no such limit. The robot's file is unchanged, since its trained network learned with the fast gripper.
 - The same search with the old rule for casters praised an aluminium plate, only because it is heavy. With the new one it is gone from
   the best designs. A search finds every weak spot of a model, so ask of each winner why it is better.
 - The check for parts in the same space found mistakes of ours at once: in three rovers a tilted sensor or lamp was 1 to 2 mm inside the
