@@ -162,6 +162,36 @@ tasks:
       - task: arm:open
         vars: { MODE: eval, ARGS: "{{.CLI_ARGS}}" }
 
+  room:lekiwi:
+    desc: "Drive a robot with an arm through a room and move its arm yourself: -- [room number]"
+    cmds:
+      - task: lekiwi:open
+        vars: { MODE: play, ARGS: "{{.CLI_ARGS}}" }
+
+  lekiwi:watch:
+    desc: "Watch a script fetch a block, which knows where everything is: -- [room number]"
+    cmds:
+      - task: lekiwi:open
+        vars: { MODE: watch, ARGS: "{{.CLI_ARGS}}" }
+
+  lekiwi:eval:
+    desc: Let the same script fetch a block in 20 rooms, without a window
+    cmds:
+      - task: lekiwi:open
+        vars: { MODE: eval }
+
+  lekiwi:open:
+    internal: true
+    deps: [submodules]
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron
+        msg: "Run go-task room:setup first"
+    env:
+      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    cmds:
+      - artifacts/venv/bin/python modules/robots-gym/examples/lekiwi.py {{.MODE}} {{.ARGS}}
+
   arm:open:
     internal: true
     deps: [submodules]

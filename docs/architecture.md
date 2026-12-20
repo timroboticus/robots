@@ -29,7 +29,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | Module | Lang | Role |
 | --- | --- | --- |
 | [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
-| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computers, drivers, motors, sensors, camera, headlight, batteries, regulators, caster, CAN and USB adapters) and materials |
+| [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computers, drivers, motors, sensors, camera, headlight, batteries, regulators, caster, omni wheel, CAN and USB adapters) and materials |
 | [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
 | [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels, with limbs, or bolted down |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
@@ -101,6 +101,15 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - Wall adapters feed arm and computer (`PowerSource::Mains` in the engine): they never run out.
 - Arm, table and block are exported for practice on the graphics card, like the humanoid. `gpu/pick.py` in `training` is
   the exercise; no network has been trained yet.
+
+## An arm that drives
+
+- LeKiwi is the arm on a base with three omni wheels ([ADR 0022](decisions/0022-a-robot-that-drives-and-grabs.md)): again a design for a
+  body, whose wheels are joints without limits that turn by speed. Each roller of a wheel is a body on a free hinge.
+- A policy says how fast it should go ahead, sideways and turn, and where the arm's joints should be. A `Program` on its computer works
+  out the speeds of the wheels: `rust/src/kiwi.rs` in `robots-gym`.
+- It has no IMU: its odometry comes from the wheels. It has two cameras, at its front and at its hand.
+- A script fetches a block from the floor of a furnished room. It knows from `true_*` signals where the block and the robot are.
 
 ## Not simulated yet
 
