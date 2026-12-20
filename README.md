@@ -48,6 +48,7 @@ go-task room:sandbox                    # the rover
 go-task room:sandbox -- humanoid 5      # a humanoid that walks, in room 5
 go-task room:sandbox -- humanoid 5 --stairs 10  # with steps of 10 cm up to a platform
 go-task room:roam -- 5                  # the same one, finding its own way
+go-task room:course -- 5                # an agility course; add --furnished for one in a room
 ```
 
 The humanoid is [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org), walking with its designers'

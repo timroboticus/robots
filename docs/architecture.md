@@ -80,8 +80,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - The humanoid walks with a policy that its designers trained, as a `Program` on its onboard computer
   ([ADR 0012](decisions/0012-humanoid-with-an-outside-policy.md)). A policy of yours steers it, as a person
   would: `rust/src/walker.rs` in `robots-gym`.
-- Three networks of ours join it on that computer: one gets up after a fall, one climbs stairs, one steers by depth
-  pictures and turns the head ([ADR 0014](decisions/0014-a-head-that-turns.md),
+- Networks of ours join it on that computer: one corrects its walk ([0018](decisions/0018-our-legs-on-the-designers-policy.md)),
+  one gets up after a fall, one climbs stairs, and two steer by depth pictures and turn the head: one roams, one runs an
+  agility course ([0017](decisions/0017-an-agility-course.md)) ([ADR 0014](decisions/0014-a-head-that-turns.md),
   [0015](decisions/0015-climbing-stairs.md), [0016](decisions/0016-getting-up-where-it-fell.md)). They practise in MuJoCo Warp on the graphics card, on a model that our engine exports, and are judged in our own
   simulator ([ADR 0013](decisions/0013-practice-on-the-graphics-card.md)).
 - A program ticks within the physics steps, so at its own rate (25 Hz here). Its angles reach the joint

@@ -109,6 +109,12 @@ tasks:
       - task: room:open
         vars: { MODE: roam, ARGS: "{{.CLI_ARGS}}" }
 
+  room:course:
+    desc: "Watch the humanoid run an agility course, or run it yourself: -- [course number] [--furnished]"
+    cmds:
+      - task: room:open
+        vars: { MODE: course, ARGS: "{{.CLI_ARGS}}" }
+
   room:open:
     internal: true
     preconditions:
