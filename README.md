@@ -6,6 +6,19 @@ the onboard computer are simulated; if a wire is wrong or the battery is flat, t
 This repo holds the shared rules, docs, templates, examples and tooling. The code lives in git
 submodules under `modules/`.
 
+## The robots
+
+| | What it can do by itself | Try it |
+| --- | --- | --- |
+| Rover, two wheels | Drives to a goal; finds an object by name with its camera | `go-task room:watch -- vase` |
+| [Berkeley Humanoid Lite](https://lite.berkeley-humanoid.org) | Walks at 0.9 m/s, climbs steps of 12 cm, gets up, runs an agility course, goes to what you name | `go-task room:goto -- chair 5` |
+| [SO-101](https://github.com/TheRobotStudio/SO-ARM100) arm on a table | Finds a block with its camera, and learned to bring it to a goal in 2 s | `go-task arm:watch -- 5 --learned` |
+| [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi), the arm on three omni wheels | Drives in any direction and fetches a block | `go-task lekiwi:watch -- 5` |
+| [Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini), two legs, 2 kg | Walks and turns as you steer it | `go-task duck:walk -- 5` |
+
+All are made of parts that one can buy or print, down to bearings, cables and power. `go-task room:setup` once, and then
+`go-task demo` shows them one after the other.
+
 ## Watch a trained rover
 
 You need git, [uv](https://docs.astral.sh/uv/) and [go-task](https://taskfile.dev) (some systems call

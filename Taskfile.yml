@@ -109,6 +109,15 @@ tasks:
       - task: room:open
         vars: { MODE: sandbox, ARGS: "{{.CLI_ARGS}}" }
 
+  demo:
+    desc: "Show what each robot can do, 20 s each: -- [seconds]"
+    deps: [submodules]
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
+        msg: "Run go-task room:setup first"
+    cmds:
+      - scripts/demo.sh {{.CLI_ARGS}}
+
   room:storm:
     desc: "The sandbox in a dust storm: -- [rover|humanoid] [room number]"
     cmds:
