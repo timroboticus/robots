@@ -192,6 +192,18 @@ tasks:
     cmds:
       - artifacts/venv/bin/python modules/robots-gym/examples/lekiwi.py {{.MODE}} {{.ARGS}}
 
+  duck:walk:
+    desc: "Steer the Open Duck Mini, a small robot with two legs, through a room: -- [room number]"
+    deps: [submodules]
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron
+        msg: "Run go-task room:setup first"
+    env:
+      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    cmds:
+      - artifacts/venv/bin/python modules/robots-gym/examples/duck.py {{.CLI_ARGS}}
+
   arm:open:
     internal: true
     deps: [submodules]

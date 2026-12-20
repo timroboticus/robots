@@ -88,6 +88,12 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 - A program ticks within the physics steps, so at its own rate (25 Hz here). Its angles reach the joint
   drives over CAN; each drive holds its joint like a spring with a damper, as far as motor and battery can.
 
+## A small robot that one can build
+
+- The Open Duck Mini is a design for a body too ([ADR 0024](decisions/0024-a-small-robot-that-one-can-build.md)). One small network of ours moves
+  its legs 50 times per second: `rust/src/duck.rs` in `robots-gym`. Until it has practised (`gpu/duck.py` in `training`), it only stands.
+- A `Switch` in the engine closes while something presses on the body that it is built into. Sensors can be wired to a computer's own pins.
+
 ## Arms
 
 - An arm is a design for a body, like the humanoid, with its first link bolted down and a `hand`
