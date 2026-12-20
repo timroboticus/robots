@@ -30,16 +30,17 @@ point, fast, without a fall or touch" is one clear score, and something that oth
 
 | | Pilot | Simple rule (look for the post, walk to it, turn away from what is near) |
 | --- | --- | --- |
-| Slalom: clean, without a fall or touch | 94% | 1% |
-| ... falls, got there | 1, 100 | 5, 6 |
-| Furnished room: clean | 63% | 8% |
-| ... falls, got there | 1, 96 | 24, 50 |
-| ... time of clean runs, per metre of the way | 1.7 s | 3.4 to 6.3 s |
+| Slalom: clean, without a fall or touch | 97% | 1% |
+| ... falls, got there | 0, 100 | 5, 6 |
+| Furnished room: clean | 74% | 8% |
+| ... falls, got there | 1, 97 | 24, 50 |
+| ... time of clean runs, per metre of the way | 1.8 s | 3.4 to 6.3 s |
 
-- Our goal was 80% for slaloms and 70% for rooms. Rooms don't reach it, mostly because of small things on the floor, such as mugs and
-  books. With 16 × 9 distances alone, a mug at 1.5 m was hit by a pixel only 23% of the time, and the pilot got 48% of the
-  rooms clean and fell 13 times in 200 runs. The sharper picture made that 63% and 2 falls.
-- The courses for this comparison were the same before and after, and none was used in practice.
+- Our goal was 80% for slaloms and 70% for rooms. These courses weren't used in practice, but we chose between versions by them. On
+  50 of each that nobody had used before, the last version got 96% of the slaloms and 68% of the rooms clean, without a fall.
+- What made the difference in rooms was seeing small things on the floor, such as mugs and books. With 16 × 9 distances alone, a
+  pixel hit a mug at 1.5 m only 23% of the time, and 48% of the rooms were clean, with 13 falls in 200 runs. Heights from the
+  sharper picture made that 63% and 2 falls, and a last hour of practice with less random movement 74% and 1 fall.
 - Range, noise, delay and blur of reading tags are estimates from the camera's pixels. Bad light and wrong readings aren't modelled.
 - When something holds the robot back, it goes on counting the steps that it asked for. After a few seconds of that without
   seeing the post, it looks for it in the wrong place.
