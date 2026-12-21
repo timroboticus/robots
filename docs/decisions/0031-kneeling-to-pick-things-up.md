@@ -150,7 +150,8 @@ said:
   motor 37.8 °C (an elbow), no part broke. It still bows: the trunk goes down to 45.5 cm. Shipped as `kneel.bin`, as
   it beats the program, which falls every time.
 - `legs-arms-1` (45 min): the walking corrections with arms that others move and loads; see ADR 0018. With the
-  elbows at 45° or the forearms held in front, 0 of 20 fell instead of 3 and 14. Shipped as `legs.bin`.
+  elbows at 45° or the forearms held in front, 0 of 20 fell instead of 3 and 14. Shipped as `legs.bin`, then
+  taken back: it fell in the clean rooms with the arms hanging. `legs.bin` is the earlier network, always (ADR 0018).
 - `step-1` (60 min, `configs/humanoid-step.toml`, `gpu/step.py`, from scratch): from standing, the middle of the feet
   to a place 5 to 20 cm away, turned by up to 0.5 rad, while the arms are moved by others with up to 0.5 kg in each
   hand; the operator gives the place every step, as for kneeling.
@@ -160,13 +161,47 @@ said:
   0.02 rad off, none fell, 0.09 s of processor per simulated robot-second. In the first exam 12 of 50 fell within
   0.8 s of starting: the program had been told to stand while the robot was still settling after being put down, and
   held them leaning (trunk's up 0.93 to 0.99). Begun after 1 s of settling, none fell. Since then it only begins to
-  stand still once the trunk is upright and still (up above 0.995, turning slower than 0.3 rad/s); asked at once after
-  being put down, it then stepped within 2 cm 49 times of 50, within 1 cm 42, and none fell.
+  stand still once the trunk is upright and still (up above 0.97, turning slower than 0.3 rad/s; with `legs.bin` it
+  stands at about 0.99); asked at once after being put down, it then stepped within 2 cm 50 times of 50, within 1 cm
+  38, turns 0.01 rad off, and none fell.
 - `kneel-low-2` (45 min, `configs/humanoid-kneel-further.toml`, from `kneel-low-1`): things further away (0.15 to
   0.55 m ahead, 0.15 to 0.35 m aside). On the same 100 things as above, 34 instead of 45: not shipped.
 - The card stood idle for 40 minutes after it, as the processor's heat held the other teams back; after every run
   since, 30 minutes.
+  Driving it: the operator fixes the goal once on the floor plan (the soles' middle plus the step) and gives it
+  every step from the trunk as it is then; a goal given once in the trunk's frame runs away as the trunk leans, and
+  nothing else may write the numbers meanwhile (robots-gym's README has the steps). Exams so far are on a flat open
+  floor; rugs and furniture are untried.
+- `step-2` (30 min, `configs/humanoid-step-pushed.toml`, from `step-1`): beginning with the trunk moving. In practice
+  as good as `step-1`, but in our simulator all 50 fell while stepping: not shipped, and not understood yet.
 - `kneel-knee-1` (45 min, `configs/humanoid-kneel-knee.toml`, from `kneel-low-1`): bringing the hand nearer counts
   mostly with a knee pad down, and the hips' heat costs 1.0. In practice 35% of tries held the hand there on a knee,
   but most of those began kneeling; in our simulator, standing in front of 100 things, 11 reached, still bowing (45.2
   cm), none fell: not shipped. From standing it doesn't find the way down onto a knee.
+
+- `kneel-lunge-1b` (45 min, `configs/humanoid-kneel-lunge.toml`, from `kneel-knee-1`): a third of the tries begin in
+  the physicist's lunge. In our simulator it brings the hand within 3 cm of 73 of 100 things (2.6 cm median), but by
+  lying down: the trunk goes to 6.4 cm and all 100 fell, none stood again. Not shipped.
+
+Card time in all: about 476 minutes, 362 of them after the limit was lifted (logged per run in training's
+`runs/card-log.txt`).
+
+**Shipped on robots-gym's `clean` branch**: `kneel.bin` (`kneel-low-1`) and `step.bin` (`step-1`); the programs for
+standing, reaching and kneeling; `true_feet_m`. `legs.bin` and `getup-hands.bin` are unchanged.
+
+**In the integration engineer's clean rooms** (20 rooms, 87 tasks): 1 task done, 6 rooms fell (4 walking after
+kneeling or reaching, 1 kneeling, 1 reaching). The kneeling hand stops 6 to 7 cm above the floor when told to go to
+it (0 to 3 cm is needed); in the open, things 0 to 4 cm high, it came within 3.2 cm (median). Stepping as documented
+fell in 4 of 11 rooms, with a goal given once in 4 of 4.
+
+Open:
+
+- Kneeling: none of the networks goes down onto a knee from standing; they bow, and the hand stays a few cm above
+  the floor. Practice states along the physicist's way down (a movement search, ADR 0013) are the next try; the
+  program falls in the step back, as single support isn't balanced.
+- Stepping near furniture and on rugs: the exams are on an open, flat floor; practice needs furniture, rugs and
+  what the clean rule does around a step (arms over an edge, the hand's place in the same numbers).
+- Walking after kneeling or reaching: the hand-over back to walking should be examined (it fell in 4 rooms).
+- `step-2` fell in our simulator although it practised well; why is open.
+- Getting up with hands waits for the gripper's slip clutch on the humanoid (the engine has it).
+- A carrying network must beat `legs.bin` in the clean rule's situations before it is chosen (ADR 0018).
