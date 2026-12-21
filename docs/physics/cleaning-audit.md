@@ -26,7 +26,7 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 3b | Sinking in at impact | 30 mm for a baseball dropped from 1 m | < 1 mm | little | leave, design below |
 | 3c | Coming to rest after being put down | 0.18–0.23 s, < 0.3 mm from where it landed, then asleep | | | right |
 | 3d | A cup put into a bowl on a table | stays, 0.0 mm wander, both asleep | | | right |
-| 3e | Rolling | no rolling resistance: a ball at 1 m/s rolls 7 m in 10 s | C_rr 0.005 on hard floors, 0.01–0.03 on carpet | some: on rugs, balls and apples roll too far | leave until there are rugs, design below |
+| 3e | Rolling | no rolling resistance: a ball at 1 m/s rolls 7 m in 10 s | C_rr 0.005 on hard floors, 0.01–0.03 on carpet | some: on rugs, balls and apples roll too far | carpet resists rolling (section 11) |
 | 4 | Holding and reaching to the floor | numbers below | | yes | report |
 | 5 | Doors and drawers | no slide joint existed | | yes | `JointDef::Slide` added; numbers below |
 | 6 | Dirt | dust was only haze in the air | | yes | specks in the ECS, implemented |
@@ -36,6 +36,20 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 8a | Mug twisting out of a walking grip | the mug's line contact on a pad becomes one point | rubber pad: a 6 cm strip | yes | `patch_radius_m` from the pad's length; see section 8 |
 | 8b | Held things sliding while walking | 2.5–6 mm/s: friction stops a slide only at b·v, 10 ms | stops with μ·N at once | yes | pads' friction stops a slide within two steps: 1.2 mm in 10 s |
 | 9 | Blows on a pad | judged by the link's section; a pad did nothing | a pad spreads the blow | yes | cushions in engine health |
+| 10a | Bending of cloth | right where the grid resolves it (Peirce: 0.89–1.23 of B at 5 mm); garment grids of 5–10 cm are coarser than the bending length (1–2 cm) | | little | leave |
+| 10b | Stretch of cloth | a hanging 1 m strip stretches 1.4–4× too much on garment grids, 6–28× at 2 cm (4 XPBD iterations) | 0.1–0.6 mm | little: millimetres | leave |
+| 10c | Drape | fine grids: drape coefficient jersey 0.16 < terry 0.36 < denim 0.43; garment grids: negative, the cloth sinks around the table's rim | | some | for the cloth engineer |
+| 10d | Cloth on a rail or edge | a hand towel falls through a 2 cm rail unless a grid line lies on it (3 offsets of 4) | it hangs | yes | for the cloth engineer |
+| 10e | Lay-down | every garment starts asleep after 1.5 s, also while still sliding | | some | for the cloth engineer |
+| 10f | Friction cloth on pad and on cloth | cloth on a hard slope: right (slides from 31°); on a pad of 0.5: creeps 10 mm/s at 22–31°; on cloth (0.7): slides at 28° | sticks below 26.6° and 35° | yes: towels slip off towels and out of pads | for the cloth engineer |
+| 10g | Weight of resting cloth on bodies that may sleep | 13 % of its weight | all of it | some: scales, baskets on drawers | for the cloth engineer |
+| 10h | Pinch | the solver's normals on the two pads 4–8 and 12–14 N under a 10 N squeeze; a thin grasp squeezes out in 2 s | equal, 10 N | yes | for the cloth engineer |
+| 10i | Woken heaps | crumpled hand towels wander 0.25–0.7 m, blankets 0.1–0.4 m; crumpled bath towels lie under the floor (2 seeds of 3) or sink through it | still | yes | for the cloth engineer (self-contact) |
+| 11a | Built furniture | masses plausible (chest 52–68 kg, wardrobe 93–96 kg); drawers 6 kg of solid chipboard | | little | leave |
+| 11b | Catches, fridge seal, soft close | written down (`force_n`), not simulated: a fridge door opens with 0.08 N·m | 20–60 N | yes | for the room engineers |
+| 11c | Tipping | all built furniture is welded to the floor | free-standing chests tip with 15–22 kg on an open drawer, a bedside table with 3 kg | some | for the room engineers |
+| 11d | Things in a drawer that is shut hard | slide as Coulomb friction says | | | right |
+| 11e | Rugs | no rolling resistance; edges 0.5–1.5 cm | | yes | carpet rolls at 1 mm (C_rr 0.027 for a baseball); feet cross 1.5 and 2.5 cm edges |
 
 Every existing world is the same to the last bit with the changes of sections 1–6: all 343 signals of seven worlds (rover in an
 arena, in a furnished room and in a storm, humanoid, duck, arm, LeKiwi in a furnished room), 60 steps, three seeds,
@@ -472,6 +486,135 @@ What remains: a bare hard link that strikes a hard floor is still judged by its 
 the engine still forgives a bare PLA knee that would dent oak. Judging by contact pressure needs a stiffness for
 every material, which the catalog does not have yet.
 
+## 10. Cloth
+
+The cloth of ADR 0030 (cloth clone, engine `b07937c`): XPBD with one substep per MuJoCo step and 4 iterations,
+stretch and isometric bending, points against colliders, triangle samples against pads, and forces back into MuJoCo.
+Measured in a copy of that engine with `measure/rust/cloth_audit.rs` (sheets, strips, drape, slopes, a scale) and
+`measure/rust/cloth_audit_grip.rs` (a towel in the test hand, heaps, rugs). Nothing was changed in the cloth
+engineer's files: every finding below wants a design choice of theirs.
+
+**Bending (10a).** Peirce's cantilever: a strip pushed over an edge until its tip dips 41.5° has an overhang of twice
+its bending length c = (B/W)^⅓. On a 5 mm grid the solver gives B_sim/B = 0.94 (jersey), 1.23 (terry), 0.89 (denim).
+The 1.4–2.2× stiffness that the ADR expects from the discrete hinge does not show where the grid resolves the bend.
+But the bending lengths are 1.1 cm (jersey), 1.8 cm (terry) and 2.2 cm (denim), and garments are 5–10 cm grids, so a
+garment bends at its grid lines and its own stiffness hardly matters: terry over 10 cm dips 71° on a 5 cm grid
+against 80° fine. Leave it; it is the price of a garment that runs on a personal computer.
+
+**Stretch (10b).** A 1 m strip hanging by its top edge should stretch 0.56 mm (jersey), 0.31 (terry), 0.10 (denim).
+The solver: 0.81, 0.71, 0.43 mm on garment grids, 3.2, 3.0, 2.8 mm on a 2 cm grid. Four iterations do not converge a
+long chain. Millimetres; leave.
+
+**Drape (10c).** A square on a disk (Cusick; BS 5058, ISO 9073-9), DC = (shadow − disk)/(square − disk), 30 cm on an
+18 cm disk. On a 1 cm grid: jersey 0.155, terry 0.36, denim 0.43 (36 cm: 0.125, 0.195, 0.19); 1.5 cm is the same. The
+order is right (soft knit, then terry and denim). I found no published DC for these three fabrics to compare with, so
+these are what the solver does, not a check of it. On garment grids DC is negative (jersey −0.20, terry −0.07,
+denim −0.05): about four points lie on the disk and the cloth between them sags below its rim, because colliders
+other than pads touch the cloth's points only, not its triangles.
+
+**Rails and edges (10d).** The same cause: a hand towel (5 cm grid) laid across a 2 cm rail hangs when a grid line lies
+on the rail; with the rail 1.25, 2.5 or 3.75 cm off a grid line it falls through to the floor. Towels on rails, clothes
+over chair backs and anything on a thin edge need triangles (or edges) against colliders, as the pads already have.
+
+**Lay-down (10e).** A garment laid `Flat`, `Hung` or `Crumpled` is simulated for 1.5 s and then starts asleep
+(`sim.asleep = true` in `adopt`), whether or not it still moves. A towel laid on a 36° slope was still sliding
+(1.28 m in 1.5 s) and stopped there. Start it asleep only when it is slower than the sleep threshold, or go on.
+
+**Friction (10f).** A dish towel (fabric 0.6; on a board of 0.3 the higher counts), and a hand towel (terry, 0.7) on it,
+laid on slopes and kept awake by a breath of wind (1e-4 m/s):
+
+| Surface | 22° | 25° | 28° | 30–31° | 33–34° | 36–37° | Should slide from |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| board (0.6 counts) | | | 5 mm, stops | stops | slides 3.8 m | slides 8 m | 31° |
+| pad 0.5 | 27 mm in 3 s | 35 | 37 | 42 | | | 26.6° |
+| hand towel on the dish towel (0.7) | | | upper 131 mm | 159 | 193 | 242 | 35° |
+
+On the board it is right. On a pad it creeps about 10 mm/s at every angle and lies jittering by 1–3 mm on a flat pad.
+Cloth on cloth has no static friction: the point-against-triangle friction only resists this step's slip, capped by
+how far the push moved the point. Towels slip off towels in a stack, and a garment draped on another slides.
+
+**Forces back into MuJoCo (10g).** The force on a body is −normal · max(share · moved / h², squeezed) plus the
+friction taken, smoothed over 4 steps; the smoothing keeps the impulse (it only drops forces below 1e-4 N). But
+resting cloth (slower than 2 cm/s) pushes a body that may sleep only while it moves, and then the body sleeps: a
+dish towel (0.68 N) on a 1 kg plate on a spring read 0.088 N at rest, 13 % of its weight; the impulse over 6 s was
+0.54 N·s against 3.98. Robots never sleep and feel the whole weight; a basket on a drawer or a tray does not.
+
+**Pinch (10h).** The ADR says that with a jaw at its stop the cloth can be squeezed harder than the jaw squeezes. In
+the test hand (10 N a jaw) holding a hand towel still for 10 s, one jaw sits 2 mm past its stop and the solver's mean
+normal on the two pads is 4–8 N and 12–14 N; all of it from the compliance (`squeezed`), none from momentum. The two
+should be equal and 10 N each, since the towel is at rest; the friction cap of each pad is μ times its own number,
+so one pad holds 30 % more than the jaw squeezes. In a second grasp, closed on fewer layers, the free jaw closed
+from 27 mm to its stop in 1.5 s while the cloth was squeezed out from between the pads, and the towel fell, with
+the hand still. Real cloth stops being thinner at its solid thickness and the grasp holds.
+
+**Heaps that wake (10i).** A crumpled garment woken by a breath of wind (as a robot walking by wakes it) for 20 s:
+
+| Garment | Seeds 1, 2, 3: how far its middle moved |
+| --- | --- |
+| T-shirt, trousers, sock, dish towel | 0–56 mm, then still |
+| hand towel | 304, 250, 5 mm, wandering up to 683 mm |
+| blanket | 217, 412, 99 mm |
+| bath towel | lay-down ends under the floor (seeds 1, 2: lowest point −0.68 and −0.18 m); seed 3 sinks through it after 16 s |
+
+Without self-contact every heap lies still, so the energy comes from the point-against-triangle contacts within a
+garment. A crumpled bath towel that sinks through a 10 cm floor slab, and a few points of a crumpled T-shirt and
+towel that end under the top of a 5 mm rug, show the second half: a point pushed past the middle of a box is pushed
+out of its far side. Rooms use hand towels and blankets crumpled today, not bath towels.
+
+## 11. Generated rooms
+
+The rooms clone, objects `09c51b8`, ADR 0029. `measure/rust/tip.rs` builds the recipes' cabinets with
+`objects::Cabinet::build` and computes their masses and centres of mass with each part open; `measure/rust/slam.rs`
+shuts a drawer hard with something in it.
+
+**Masses and joints (11a, 11b).** Built furniture is solid panels: chipboard 650 kg/m³, 18 mm. A chest of drawers
+80 × 78–100 × 48 cm weighs 52–68 kg, a wardrobe 1.0–1.2 × 2.0–2.36 m 93–96 kg, a bedside table 11 kg, an office
+pedestal 32 kg: plausible for chipboard furniture. A drawer is 6.0 kg because its bottom and back are 18 mm too
+(real ones: 3 mm hardboard, 3–4 kg). Its runners: `frictionloss` = 0.2 · m · g, 11.8 N, the same full or empty;
+opening it takes 18–22 N (`force_n`). Doors turn on 0.08 N·m and 0.05 N·m·s. Catches, magnets and the fridge's
+seal (`catch_n`, 20–60 N for the fridge) only enter `force_n`, the number written down; in the simulation a fridge
+door opens and swings shut as freely as any. Soft close (`closes_by_itself`) is not simulated either. A catch is a
+force that holds within a few millimetres of shut; the engine has no such joint yet.
+
+**Tipping (11c).** Every built piece is welded to the floor (`JointDef::Fixed`), so none tips. If it stood free:
+
+| Piece | Mass | Centre behind the front edge, shut / all open | Pull at the top handle, open, that tips it | Load on an open drawer's front that tips it |
+| --- | --- | --- | --- | --- |
+| chest 80 × 78 cm, 4 drawers | 59 kg | 169 / 30 mm | 113 N | 19 kg |
+| chest 80 × 100 cm, 4 drawers | 68 kg | 169 / 29 mm | 96 N | 22 kg |
+| chest 80 × 78 cm, 3 drawers | 52 kg | 169 / 32 mm | 90 N | 15 kg |
+| wardrobe 1.0 × 2.36 m | 93 kg | 174 / 100 mm | 115 N | |
+| hall wardrobe 0.6 × 2.36 × 0.4 m | 50 kg | 98 / 50 mm | 45 N | |
+| bedside table | 11 kg | 142 / 88 mm | 50 N | 3 kg |
+| office pedestal | 32 kg | 228 / 84 mm | 102 N | 11 kg |
+| TV bench with drawers | 32 kg | 130 / 5 mm | 66 N | 5.5 kg |
+| sideboard | 40 kg | 142 / 37 mm | 73 N | 13 kg |
+
+ASTM F2057 (clothing storage over 27 in high) asks a chest to stand with a drawer open and 50 lb (22.7 kg) on it, and
+EN 14749 has a like test; most of these would fail free-standing, as many real ones do, which is why they are
+anchored to the wall. The robot pulls with 20–40 N and weighs 16 kg: it cannot pull a chest over, but leaning on an
+open drawer could, and a hand on an open bedside table's drawer would. Welding is right for anchored pieces. The
+light ones (bedside table, TV bench, pedestal) would be better free, as the office chair is, so that a policy learns
+not to lean on them.
+
+**Things in drawers (11d).** A 0.3 kg box in the top drawer of the chest, the drawer shut by a spring at 0.55–1.41 m/s:
+it slides 0–97 mm back in the drawer, less than v²/(2μg) because it already lags while the drawer speeds up. That is
+Coulomb friction doing what it should. Things on tops of welded furniture never move unless touched.
+
+**Rugs (11e).** Rugs are fixed boxes 5–15 mm thick, friction 0.8, marked `Carpet`. A ball rolled on them as on a hard
+floor (finding 3e). Now, in `engine` (branch `clean`, `f16b47a`): a geom's `rolling_m`, which `Carpet` sets to
+1 mm, gives its contacts MuJoCo's rolling friction (condim 6): a baseball (r 3.7 cm) rolls with C_rr 0.027 and stops
+2.6 m after 1 m/s; a toy car's wheels (r 1 cm) get 0.1, which is about right for small hard wheels in pile. Soft
+rolling friction is a damper that lets a ball creep down any slope at 0.6 of its free speed (`measure/carpet_roll.py`),
+so a world with rolling friction turns on the no-slip projection, as pads do (a pad already turns it on in every
+world with the robot). Test `a_ball_rolls_down_a_gentle_slope_but_not_on_carpet`: 0.21 m on a bare slope of 1.5 %,
+0.4 mm on carpet. All 343 signals of the seven worlds are the same to the bit.
+
+The humanoid walking with a mug (the hands' walker test) crossed the up and down edges of rugs 1.5 cm and 2.5 cm
+thick and walked on (`measure/rust/rug_edge_walker_snippet.rs`): its feet do not catch. What the rugs do not do:
+slide on the floor, curl at a corner or ruck up. A rug whose edge curls is the real trip hazard; that would need a
+cloth rug.
+
 ## What the hands, room and skills teams must know
 
 - **Hands**: a TPU sleeve on each shin, 5 mm, upper 6 cm (section 7). `patch_radius_m` as section 8 says.
@@ -487,3 +630,11 @@ every material, which the catalog does not have yet.
   bent (62 % of continuous torque for 0.5 kg per hand); at arm's length 0.5 kg needs more than the policy's 4 N·m. Pull
   doors and drawers with at most 20–40 N, or it tips over. A vacuum nozzle must be within about 1 cm of the floor; a
   cloth must be pressed (about 1 kPa takes 63 % of what it can) and emptied when full.
+- **Cloth** (section 10), in order of what it costs a cleaning policy: heaps that wake wander and bath towels sink
+  through the floor (self-contact, and points pushed out of the far side of thin boxes); cloth falls through rails and
+  edges between its points; a still pinch squeezes thin cloth out, and its two pads disagree on the pinch; no static
+  friction cloth on cloth, creep on pads; garments start asleep while still moving; resting cloth loses its weight on
+  bodies that may sleep. Bending, stretch and the impulse of the smoothing are fine.
+- **Room** (section 11): catches and the fridge seal are not simulated (needs a catch in the engine's joints); drawer
+  friction does not grow with what is in it; welded pieces never tip: free the light ones. Rugs roll now (engine
+  `f16b47a`), and the humanoid steps over their edges.
