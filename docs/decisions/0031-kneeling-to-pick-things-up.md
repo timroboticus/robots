@@ -150,7 +150,9 @@ said:
   motor 37.8 °C (an elbow), no part broke. It still bows: the trunk goes down to 45.5 cm. Shipped as `kneel.bin`, as
   it beats the program, which falls every time.
 - `legs-arms-1` (45 min): the walking corrections with arms that others move and loads; see ADR 0018. With the
-  elbows at 45° or the forearms held in front, 0 of 20 fell instead of 3 and 14. Shipped as `legs.bin`.
+  elbows at 45° or the forearms held in front, 0 of 20 fell instead of 3 and 14. Shipped as `legs.bin`, then
+  taken back: it fell in the clean rooms with the arms hanging. It is `legs-carry.bin`, used only while the arms are
+  held out.
 - `step-1` (60 min, `configs/humanoid-step.toml`, `gpu/step.py`, from scratch): from standing, the middle of the feet
   to a place 5 to 20 cm away, turned by up to 0.5 rad, while the arms are moved by others with up to 0.5 kg in each
   hand; the operator gives the place every step, as for kneeling.
