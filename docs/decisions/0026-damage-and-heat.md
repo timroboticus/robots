@@ -48,3 +48,24 @@ careful, and nothing told which of two designs lasts longer. Only onboard comput
 - Not modelled: limbs that come off, play in gears, worn tyres, fire, damage to what a robot hits, heat from link to link, and layers of a print
   that come apart. Practice on the graphics card doesn't know damage.
 - What is broken reads as NaN. Only the rover's task copes with that so far.
+
+## Amendment 2026-12-21: soft shapes take their own blows
+
+A shape made of a softer (lower tensile strength) and tougher (higher impact strength) material than its link, such as
+a TPU pad on a printed shin, now takes the blows that strike it: they count against its own impact strength over its
+face (its two longest sides), not against the link's section. Before, a pad changed nothing, while a bare PLA knee on
+oak sees 51–79 MPa by Hertz and a padded one 0.7–2.1 MPa (`docs/physics/cleaning-audit.md`, sections 7 and 9).
+
+Every motion of every existing world is the same to the last bit. Of 343 signals of seven worlds (60 steps, three
+seeds), four changed, all health signals of robots that have such shapes:
+
+| World | Signal | Largest change |
+| --- | --- | --- |
+| Rover in a furnished room (rubber wheels) | load | 0.023 → 0.0024 |
+| Open Duck Mini (TPU soles) | load | 0.19 → 0.028 |
+| Open Duck Mini | damage | 5.9e-5 → 6.3e-9 |
+| Open Duck Mini | harm | 2.0e-5 → 1.4e-9 |
+
+The duck's PLA foot took loads above PLA's endurance at each step while its TPU soles did the stepping, so the
+"feet, about 15 h" above was too short for the duck. The old numbers were wrong, so the change stays. A bare hard link
+on a hard floor is still judged by its section, not by contact pressure: that needs a stiffness for every material.
