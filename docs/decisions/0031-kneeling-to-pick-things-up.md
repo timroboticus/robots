@@ -159,7 +159,14 @@ said:
   walking wants): within 2 cm 50 of 50, within 1 cm 38, median 0.5 to 1.1 cm for 5 to 20 cm, turns of 0.3 rad
   0.02 rad off, none fell, 0.09 s of processor per simulated robot-second. In the first exam 12 of 50 fell within
   0.8 s of starting: the program had been told to stand while the robot was still settling after being put down, and
-  held them leaning (trunk's up 0.93 to 0.99). Begun after 1 s of settling, none fell.
+  held them leaning (trunk's up 0.93 to 0.99). Begun after 1 s of settling, none fell. Since then it only begins to
+  stand still once the trunk is upright and still (up above 0.995, turning slower than 0.3 rad/s); asked at once after
+  being put down, it then stepped within 2 cm 49 times of 50, within 1 cm 42, and none fell.
 - `kneel-low-2` (45 min, `configs/humanoid-kneel-further.toml`, from `kneel-low-1`): things further away (0.15 to
   0.55 m ahead, 0.15 to 0.35 m aside). On the same 100 things as above, 34 instead of 45: not shipped.
-- The card stood idle for 40 minutes after it, as the processor's heat held the other teams back.
+- The card stood idle for 40 minutes after it, as the processor's heat held the other teams back; after every run
+  since, 30 minutes.
+- `kneel-knee-1` (45 min, `configs/humanoid-kneel-knee.toml`, from `kneel-low-1`): bringing the hand nearer counts
+  mostly with a knee pad down, and the hips' heat costs 1.0. In practice 35% of tries held the hand there on a knee,
+  but most of those began kneeling; in our simulator, standing in front of 100 things, 11 reached, still bowing (45.2
+  cm), none fell: not shipped. From standing it doesn't find the way down onto a knee.
