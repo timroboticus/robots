@@ -107,13 +107,15 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
   and what it touches are awake, so a furnished room with the humanoid and five garments takes about 0.2 s plus 0.35 s per awake
   garment: real time on one core with one garment moving, and with two. All five awake at once (in wind, or a heap being stirred)
   is about 1.3 s of processor time per simulated second. The second figure of each range is from the last build (21 Dec,
-  processor capped at 70 °C): with sleep after 2 mm in 0.5 s, 5 garments laid down still and no wind leave one of them awake
-  10 s later, 230 ms per simulated second.
+  processor capped at 70 °C). Garments wake their neighbours only when a point strays 2 mm, not on their top speed, which a
+  resting fold trembling by tenths of a millimetre exceeds: two folded garments on a shelf had kept each other awake. With
+  that, of 10 garments laid down still, 9 sleep 10 s later (7 before); the bath towel hanging on its rail with a corner
+  against the wall keeps swaying by a few millimetres and costs about 0.9 s per simulated second on this loaded machine.
 - Without garments nothing of it runs and `qfrc_applied` isn't touched: the signals of rover, humanoid, duck, arm and LeKiwi are
   the same to the last bit (60 steps, seeds 1–3).
 - Tests (`cloth::tests`), most of them the checks of the physics audit (docs/physics/cleaning-audit.md, section 10): a parallel
   gripper (two printed fingers with rubber pads, μ 0.5, squeezed by 10 N) takes a hand towel off a rail, carries it 1.6 m high
-  (it hangs from a corner, 1.15 m) and drops it into a laundry basket; picks a T-shirt out of the middle of each of 10 crumpled heaps and carries it over the basket (9 of 10
+  and drops it into a laundry basket; picks a T-shirt out of the middle of each of 10 crumpled heaps and carries it over the basket (9 of 10
   carried, 3 of them let go into the basket); a towel hangs on a 2 cm rail at four offsets of its grid; woken heaps lie still;
   heaps stay on a 5 mm rug; cloth on a board (μ 0.3) stays at 28° and slides at 34°; a garment laid on a 36° slope is still
   awake when the world starts; a scale under a dish towel reads 0.681 N of 0.680 N; a crumpled garment rests and sleeps;
