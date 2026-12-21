@@ -1,0 +1,296 @@
+# Physics audit for cleaning a room
+
+2026-12-21. Does the simulation behave as a real room would when a humanoid picks things up, wipes, vacuums and
+opens doors and drawers? Each finding has a measurement, a published number to compare with, how much it matters
+for cleaning, and what was done.
+
+The measuring scripts are in [`measure/`](measure/). They use MuJoCo 3.17, the version our engine links, with the
+settings our engine compiles (`common.py`), or the models that the engine exports. Fixes are in `modules/engine`
+(branch `clean`) with tests, and in `modules/objects`.
+
+## Findings
+
+| # | What | Simulation | Real | Matters for cleaning | Done |
+| --- | --- | --- | --- | --- | --- |
+| 1a | Slip onset of a two-jaw grip | within 1 % of 2·μ·F | Coulomb: 2·μ·F | yes | right, nothing to do |
+| 1b | Which friction counts in a grip | the higher of jaw and thing: every room object is 0.5, so printed jaws grip at 0.5 | PLA on smooth things 0.12–0.4 | yes: up to 1.7× too much hold | `Pad`: the pad's friction counts alone |
+| 1c | Creep of a held thing | 0.3–1.4 mm in 10 s at half of the hold (0.1 mm/s for round things) | none below the slip limit | yes: a carried mug sinks cm per minute | `Pad` turns on MuJoCo's no-slip solver: 0.0–0.012 mm in 10 s |
+| 1d | Twisting in the grip | 0.07–0.35 N·m at 20 N (fixed 5 mm "patch") | hard jaws on round things ~0.005 N·m; a 20 mm flat pad ~0.12–0.15 N·m | yes: things held off their centre stay level in simulation and swing down in reality | `Pad { patch_radius_m }` |
+| 1e | Jaws sinking into a thing | 0.05–0.5 mm at 5–50 N | microns (hard), 0.3–0.5 mm (rubber pad) | no | leave |
+| 2a | Mass of the apple | 0.18 kg in 0.42 l, 0.43 kg/l | apples 0.80–0.85 kg/l, so 0.34 kg | yes (weight in the hand) | fixed in `objects` |
+| 2b | Inertia of hollow things (mugs, bowls) | 0.85–1.0 of a thin shell | a shell | little | leave: the convex pieces already leave most of the inside out |
+| 2c | Inertia of balls (football) | solid, 0.53–0.6 of a shell | a shell, 2/3·m·r² | little: a nudged football rolls 19 % faster | leave, see below |
+| 2d | Size of the American football | 45 × 26 cm | 28 × 17 cm (NFL) | look only | for the objects team |
+| 2e | Masses of the other 79 objects | within the published or plausible range | | | leave |
+| 3a | Bounce | none: restitution 0 for everything | baseball on wood 0.5–0.58, football ≥ 0.77 | little: dropped things stay where they fall | leave, design below |
+| 3b | Sinking in at impact | 30 mm for a baseball dropped from 1 m | < 1 mm | little | leave, design below |
+| 3c | Coming to rest after being put down | 0.18–0.23 s, < 0.3 mm from where it landed, then asleep | | | right |
+| 3d | A cup put into a bowl on a table | stays, 0.0 mm wander, both asleep | | | right |
+| 3e | Rolling | no rolling resistance: a ball at 1 m/s rolls 7 m in 10 s | C_rr 0.005 on hard floors, 0.01–0.03 on carpet | some: on rugs, balls and apples roll too far | leave until there are rugs, design below |
+| 4 | Holding and reaching to the floor | numbers below | | yes | report |
+| 5 | Doors and drawers | no slide joint existed | | yes | `JointDef::Slide` added; numbers below |
+| 6 | Dirt | dust was only haze in the air | | yes | specks in the ECS, implemented |
+
+Every existing world is the same to the last bit with these changes: all 343 signals of seven worlds (rover in an
+arena, in a furnished room and in a storm, humanoid, duck, arm, LeKiwi in a furnished room), 60 steps, three seeds,
+recorded with the released v0.7.0 simulator and with one built from this engine (`measure/record.py`). The apple's
+new mass applies once the objects are prepared again (`go-task objects:get`); rooms with an apple then differ.
+
+## 1. Grasping
+
+`measure/grasp.py`: two flat jaws of 20 × 20 mm on slides, squeezed by a known force, hold a thing against gravity
+while a pull on it grows by 1 N/s. Things: a mug (8 cm cylinder), an apple and a baseball (spheres), a book, a toy
+block.
+
+**Slip onset is right.** At 5, 10 and 20 N and μ of 0.3, 0.5 and 0.9 every thing starts to slide within 1 % of
+2·μ·F (`grips`, as today). Exceptions are not the grip's fault: a 0.35 kg mug at 5 N and μ 0.3 is too heavy to be held
+at all, and a sphere at 20 N, μ 0.9 slid off the 20 mm jaw before the limit, because it sagged 12 mm on the way.
+
+**But which μ.** MuJoCo takes the higher friction of two surfaces. Every room object has 0.5, so a printed jaw (PLA
+0.4 in the catalog) grips everything at 0.5, and a rubber pad (0.9) grips an apple at 0.9. Published:
+
+| Pair | μ static | Source |
+| --- | --- | --- |
+| PLA on PLA, printed | 0.12–0.38 | inclined plane, by filament direction ([2020 study](https://api.crossref.org/works/10.1177/1464420720978997)) |
+| Polystyrene on steel / on polystyrene | 0.3–0.35 / 0.5 | [Engineering ToolBox](https://www.engineeringtoolbox.com/friction-coefficients-d_778.html) |
+| Leather on wood / on metal (a baseball) | 0.3–0.4 / 0.6 | Engineering ToolBox |
+| Rubber on cardboard (a book cover) | 0.5–0.8 | Engineering ToolBox |
+| Apple on galvanised steel / plywood / rubber | 0.36 / 0.50 / 0.48 | friction angles 20° and 26.8° (apple cv. Golab), 0.475 on rubber for fruit |
+| Glass on glass (like a glazed mug) | 0.9–1.0 | Engineering ToolBox; for hard plastic on glaze expect PLA-like 0.3 |
+
+So for printed PLA/PETG jaws the simulation holds up to 1.7× too much, and a rubber pad on an apple 1.9× too much.
+
+**Creep.** Under a steady load at half of the hold, a held thing keeps sliding: 0.3 mm (book) to 1.4 mm (baseball)
+in 10 s, about 0.1 mm/s for round things, growing with the load (2.7 mm at 95 %). Real static friction doesn't creep.
+MuJoCo's soft friction always lets a little through. With MuJoCo's no-slip solver (5 iterations after each step) it is
+0.000–0.012 mm in 10 s, slip onset unchanged, about 15–20 % more time in this small rig.
+
+**Twisting.** Every geom has a torsional friction of 0.005 m. With `grips` (condim 4) a thing held between two jaws
+resists twisting about the line between them with 0.07–0.08 N·m (spheres) to 0.34 N·m (flat book) at 20 N. Real:
+for a contact patch of radius a under even pressure, τ = 2·(2/3)·μ·a·F. Hard printed jaws on a mug or apple touch in a
+patch of about 0.5 mm (Hertz, PLA E ≈ 3.5 GPa, 20 N, r = 4 cm): 0.005 N·m, 15× less. A flat 20 × 20 mm pad on a book:
+0.12–0.15 N·m, 2× less. A mug held at 0.14 N·m of gravity's twist stays level in simulation and swings down in
+reality.
+
+**Fix: `GeomDef.pad: Some(Pad { patch_radius_m })`** in the engine. A pad grips as `grips`, and also:
+its own material's friction counts alone (MuJoCo's contact priority, as the dusty floor of ADR 0020 does), so the hands
+team gives it the friction of pad against household things; it resists twisting as its patch does (2/3·μ·a); and a world
+with a pad uses the no-slip solver. Worlds without pads are unchanged. Tests: `tests/pads.rs`.
+
+What the hands team should use:
+
+- **Material: a rubber or TPU pad** (TPU 95A printed, or 1–2 mm of silicone/neoprene glued on): `Pad { patch_radius_m:
+  0.004 }` with friction **0.5** (the low end of rubber on household things: apple 0.48, cardboard 0.5). Bare PLA/PETG
+  jaws: friction **0.3** and `patch_radius_m: 0.0005`; they drop round things and let them swing.
+- **Grip force**: F ≥ SF·m·(g + a)/(2μ). For 0.5 kg, 3 m/s² of arm acceleration and a safety factor of 1.5: **10 N with
+  rubber pads, 16 N with bare PLA**. Up to 20 N the jaws sink in less than 0.2 mm.
+- Grip so that the line between the jaws passes over the centre of mass (a mug across its body, not by its rim).
+
+## 2. Masses, centres of mass and inertia of objects
+
+`measure/objects_inertia.py` reads every prepared object, weighs its convex pieces as the engine does (each by the
+box around it, each solid), and compares with the mesh as a thin shell and, where it is closed, as a solid.
+
+- The engine's rule is a fair one here: the convex decomposition (CoACD) leaves most of the inside of mugs and bowls
+  out, so their inertia is 0.85–1.0 of a shell. A mug's centre of mass is within 4 mm of the shell's.
+- **Apple: 0.18 kg is wrong.** Its mesh holds 0.42 l. Apples are 0.80–0.85 kg/l (they float; Mohsenin, Physical
+  properties of plant and animal materials). 0.34 kg now, in `tools/objects.toml`.
+- Balls are solid in the engine (2/5·m·r²); a football is a shell (2/3·m·r²). A nudged football rolls at 5/7 instead
+  of 3/5 of the push, 19 % faster. The baseball is close to solid and right. Leave: rolling resistance (3e) matters more.
+  A fix would be an `Inertial` from the objects module for things marked hollow.
+- The American football is 1.6× too large (45 cm; NFL balls are 28 cm). Its mass, 0.4 kg, is right.
+- The concrete cat is 9 kg in 3.3 l; concrete would give 7.7 kg. It stands still, so it doesn't matter.
+- Furniture stands still, so its inertia doesn't count yet. If chairs become movable: their pieces give 0.8–1.1 of a
+  shell's inertia and a centre of mass up to 6 cm off, acceptable for pushing a chair aside.
+- Every object has friction 0.5 against anything (an estimate in `objects`); against the floor (0.7) the floor's counts.
+  Ceramic or plastic on wood or vinyl is 0.3–0.6, so pushing things on a table is about right.
+
+## 3. Contact: dropping, putting down, stacking, rolling
+
+`measure/contact.py`: real objects (their convex pieces) dropped onto a wooden table from 2, 10 and 30 cm.
+
+- **No bounce at all**, from any height: MuJoCo's default contact is critically damped. Real: a baseball off wood
+  0.5–0.58 (the specification for league balls is 0.546 ± 0.032 at 58 mph); a football rebounds 60–83 % of the
+  height (FIFA test from 2 m: 120–165 cm). Mugs, apples and books bounce little and may tip.
+- **Things sink in at impact**: a baseball dropped from 1 m goes 30 mm into the floor before it stops (contact time
+  constant 0.02 s). Resting, they sink about 0.2 mm, which is fine.
+- Put down from 2 cm, things rest in 0.18–0.23 s within 0.3 mm of where they touched, and fall asleep. A cup placed
+  in a bowl on the table stays (0.0 mm in 3 s).
+- **No rolling resistance**: contacts have 3 dimensions, so the rolling friction is never used. A ball at 1 m/s still
+  rolls at 0.71 m/s after 10 s. On hard floors (C_rr about 0.005) that is nearly right; on carpet (0.01–0.03, about
+  three to six times a wooden floor's, classroom measurements) a ball stops after 1–2 m.
+
+Leave for now, because they barely change cleaning, and every world would change. When it matters (rugs, balls):
+
+- Bounce: per material, MuJoCo's `solref = (time constant, damping ratio)`. Measured with a baseball
+  (`contact.py` style): at a time constant of 5 ms, damping ratios 1.0, 0.5, 0.3 give restitution 0.10, 0.34, 0.59 and
+  4–5 mm of sinking at 4.4 m/s. Below 0.3 it gains energy at our step: don't. Map the catalog's `restitution` to a
+  damping ratio by such a table, opt-in per world.
+- Rolling: condim 6 for round things and rolling friction μ_r = C_rr·r per floor material (rugs 0.02·r).
+
+## 4. What the humanoid can hold and reach
+
+`measure/humanoid.py` on the body the engine exports (17.75 kg with two estimated grippers of 0.15 kg), standing
+still with both soles flat, centre of mass at least 10 mm inside the outline of the feet, nothing but the soles
+below 5 mm, and every torque within its drive's limit: the continuous 4 N·m (arms) and 6 N·m (legs) of the
+designers' policy, or the peaks of 12 N·m (6512 drives) and 8 N·m (5010 drives) that it uses to get up.
+
+| | Joint that limits | |
+| --- | --- | --- |
+| Empty arm stretched ahead (grip 42 cm ahead, 72 cm high) | shoulder pitch 3.3 N·m | 83 % of continuous |
+| 0.5 kg at arm's length | shoulder pitch 5.4 N·m | 135 % of continuous, 45 % of peak |
+| 1.0 kg in each hand at arm's length | shoulder pitch 7.5 N·m | 62 % of peak |
+| 0.5 kg in each hand, elbows at 90° (grip 27 cm ahead, 58 cm high) | shoulder 2.5, elbow 2.4 N·m | 62 % of continuous |
+| 1.0 kg in each hand, elbows at 90° | | 95 % of continuous |
+
+The 4 N·m is the policy's choice, not the motor's: 5.4 N·m on a 6512 drive is 7.3 A and 3.6 W of copper loss. Carry
+with bent elbows, or raise the arm limit for this work (the engine's heat model then says how long it can).
+
+**Picking from the floor**, the lowest grip point ahead of the toes:
+
+| | Within continuous torques | Within peak torques (seconds) |
+| --- | --- | --- |
+| Empty hands | 11.7 cm, deep squat (hip −1.89, knee 2.34, ankle −0.78), knee at 97 % | 4.8 cm, straight legs and bent at the hips, hip at 94 % of peak |
+| 0.5 kg in each hand | 11.7 cm, knee at 92 % | 10.1 cm, hip at 99 % of peak |
+
+The ankles (±45°) stop a deeper squat, the hips (−109°) a deeper bow. So, standing on both feet:
+
+- **Things lower than about 10 cm cannot be picked from the floor** while holding the pose, and things lower than
+  about 5 cm not at all. That is most of a cleaning job: toys, a lying mug (its middle is 4–5 cm up), books, apples,
+  balls (a baseball's middle is 3.7 cm up).
+- Upright bottles, a standing mug's upper half, a backpack's handle and things on tables (72–75 cm) are in reach.
+- What remains: **kneeling** (knees on the floor; its get-up policy already kneels) or a **longer gripper**. Every 5 cm
+  of gripper beyond the wrist adds about 0.25 N·m at the shoulder with the arm ahead. A grabber stick, a dustpan
+  and brush, or a vacuum wand that reaches the floor are the other way. Not analysed here: kneeling and one-legged poses.
+- Pulling a drawer or door: the robot tips backwards when the pull times its height exceeds its weight times the distance
+  of its centre of mass from the heels (about 9 cm): **about 39 N at 40 cm handle height, 22 N at 70 cm**, less in
+  motion. The shoulder holds 20 N at 30 cm of reach only at peak torque.
+
+## 5. Doors and drawers
+
+The engine had no slide joint, so drawers could not be built. It now has `JointDef::Slide { axis, damping,
+frictionloss, spring_n_per_m, limits_m, start_m }` and `Physics::slide`, with the same stiff dry friction as hinges
+(ADR 0011). Test: `tests/pads.rs`.
+
+| | Interior room door | Cabinet door | Drawer |
+| --- | --- | --- | --- |
+| Joint | `Hinge`, vertical axis at the hinge line | `Hinge` | `Slide` along its depth |
+| Mass | hollow core 80 × 200 cm: 12–15 kg; solid wood 25–40 kg | MDF 18 mm, 45 × 70 cm: 4.3 kg | 2–4 kg box plus contents |
+| `frictionloss` | 0.2 N·m (15 kg door: hinge pins of 3 mm and a washer of 6 mm, μ 0.15) | 0.05–0.1 N·m | μ·m·g: ball-bearing runners μ 0.05–0.08, plain roller runners 0.15–0.25 ([guide](https://www.firgelliauto.com/blogs/home-automation/how-to-size-an-actuator-for-automated-drawers-and-sliding-trays)); 6 kg: 3–5 N |
+| `damping` | 0.2–0.5 N·m·s/rad (air, grease) | 0.05 N·m·s/rad | 2–5 N·s/m |
+| `armature` | 0 (the door's own inertia, 3–4 kg·m², comes from its geoms) | 0 | 0 |
+| Limits | 0 to 1.6–1.75 rad, at a door stop | 0 to 1.92 rad (110° hinges) | 0 to its depth (full extension) |
+| Force to open | at most 22.2 N continuous at the handle ([ADA 404.2.9](https://www.access-board.gov/ada/guides/chapter-4-entrances-doors-and-gates/)); typical without a closer 2–10 N | 3–10 N at the knob (estimate) | breakaway about 1.3× running; self-closing runners 20–80 N in the last centimetres (heavy ones are sold with 75–85 N) |
+| Handles | operable with at most 22.2 N, without grasping tightly (ADA 309.4) | | |
+
+- **End stops** are joint limits. Drawer stops must hold at least 10 times the normal operating force (ANSI/BHMA
+  A156.9, as quoted in test reports). MuJoCo's default limit lets a drawer that hits its stop at 0.5 m/s go about 1 mm
+  past; leave it.
+- **Self-closing**: `spring_n_per_m` pulls a drawer back over its whole travel; real ones pull only in the last 30–50 mm.
+  For doors, the engine's `Hinge` has no spring yet. Leave self-closing out first.
+- **Soft-close** is a damper that the drawer or door meets in its last 10–30 mm or 10–20°. Build it as it is: a small
+  plunger body on a `Slide` in the cabinet (travel 20–30 mm, `damping` 50–100 N·s/m, `spring_n_per_m` 200–500 to push it
+  back out) that the drawer's back hits. Closing then takes 1–2 s, as real ones do.
+- **Latches**: leave room doors unlatched (ajar or open) first; a latch is a joint limit that a turned handle releases.
+- EN 14749 (domestic storage) and ANSI/BIFMA X5.9 (office storage) test strength, durability and that drawers don't come
+  out; their text is not free, and they set no opening forces that we could find.
+
+## 6. Dirt
+
+Implemented in `modules/engine/src/dirt.rs` (its own file; one line in `sim.rs` adds `sim/queries.rs`). Tests:
+`tests/dirt.rs`. Cost: `examples/dirt_cost.rs`.
+
+**Specks, not a grid of mass.** Each piece of dirt is an entity with a `Speck { kind, at, velocity, on }`, not a MuJoCo
+body, so it never pushes on bodies and the robot moves exactly as without dirt. A resting speck sits on what was below it
+(a static geom, the floor, or a body that moves, in whose frame it then rides) and is listed in a grid of 10 cm cells.
+It costs nothing until something comes near.
+
+**Kinds** (`DirtKind::presets()`), each with size, mass, fall speed, the air speed under a nozzle that lifts it, the wind
+that blows it, and the share a nozzle or a cloth takes per pass:
+
+| Kind | Size, mass | Falls at | Lifted by air at | Wind | Nozzle per pass | Cloth per pass |
+| --- | --- | --- | --- | --- | --- | --- |
+| sand | 0.3 mm quartz, 37 µg | 2.3 m/s | 4 m/s | 6 m/s | 0.9 | 0.7 |
+| crumb | 2 mm bread, 1 mg | 3.5 m/s | 3 m/s | 5 m/s | 0.95 | 0.6 |
+| dust | a parcel of 10 µm grains, 1 mg | 6 mm/s (Stokes) | 8 m/s | 15 m/s | 0.75 | 0.9 |
+| hair | 60 mm, 0.3 mg | 0.3 m/s | 6 m/s | 4 m/s | 0.7 | 0.8 |
+| fluff | a 20 mm dust bunny, 5 mg | 0.5 m/s | 2 m/s | 2 m/s | 0.95 | 0.8 |
+
+Fall speeds are from the drag of spheres. The rest are estimates, scaled to these anchors: sand starts to move at a
+friction velocity of about 0.25 m/s (Bagnold), which under a nozzle's lip is a gap speed about ten times higher; fine
+dust sticks harder; a vacuum cleaner sold in the EU must pick up at least 98 % of the test dust from a hard floor with a
+crevice and 75 % from carpet in five double strokes ([EU 666/2013, Annex I and II](https://legislation.gov.uk/eur/2013/666/annex/I/adopted/data.htm),
+measured by IEC 62885-2), which is at least 32 % per pass out of a crevice and 13 % per pass from carpet.
+
+**Tools**, components on a body entity, each a rectangle facing the body's local −Y:
+
+- `Nozzle { airflow_m3_s, width_m, depth_m }`: the air enters through the gap under its lips, so its speed is
+  airflow / (perimeter × gap), the gap being its height above the speck, at least 2 mm. A speck that this speed lifts is
+  taken with the kind's share per pass, a pass being its depth at the standard's stroke speed of 0.5 m/s; on `Carpet`
+  13 %. With 30 l/s (a household cleaner) and a 25 × 3 cm nozzle: 26 m/s at 2 mm, 5 m/s at 1 cm, 1.3 m/s at 4 cm, so
+  it must be held within about 1 cm of the floor for sand, a few mm for dust. Test: it takes 83 % of the sand under its
+  way in one pass at 3 mm, none at 4 cm.
+- `Wiper::new(at, width, length, capacity_kg)`, on a body of its own: pressure is the push on that body over its area.
+  Each speck under it is taken with the chance (distance moved / length) × share × (1 − e^(−p/1 kPa)) × room left
+  (1 − held/capacity); the rest is pushed ahead. On carpet a tenth. The 1 kPa and the shares are estimates: we found no
+  published single-pass removal against pressure for dry cloths. Test: a 2 kg pad (0.65 kPa) slid 17 cm, held 149 parcels of
+  dust and pushed the rest of the 475 in the middle of its way ahead of it.
+- `Plough::new(at, half_size)`: a foot or a wheel pushes what it meets ahead of it.
+- Whatever an edge pushes is limited to a pile of 0.1 kg per metre of edge; the rest passes under it. Without that a
+  cloth that is full pushes everything in the room in one pile, and costs as much.
+
+**Air and wind.** In `Weather::visibility_m`, dust settles onto the floor and what stands on it: mass in the air is
+σ / 0.6 m²/g (σ = 3.912 / visibility, as ADR 0020), falling at 6 mm/s. At 10 m of visibility that is 3.9 mg/m² per second,
+63 parcels per second on 16 m² (test). Indoor air (PM10 about 30 µg/m³) settles far less than an episode would show;
+the rate is right for dusty halls. Measured indoors: deposition loss rates of 0.1–0.3 h⁻¹ for 0.1–0.5 µm and 1–3 h⁻¹ for
+3–6 µm ([Thatcher et al., LBNL-51631](https://eta-publications.lbl.gov/sites/default/files/lbnl-51631.pdf)), which our
+fall speeds agree with for a room of 2.5 m height (6 mm/s ÷ 2.5 m ≈ 9 h⁻¹ at 10 µm, Stokes). Wind that lifts a kind blows
+every speck of it: it flies, relaxing exactly to falling at its own speed through the wind, and lands where a ray down
+meets something.
+
+**Cost**, processor time per simulated second, one thread, `taskset -c 0-3`, a floor of 4 × 4 m with a nozzle, a cloth
+and a plough sliding through it (the specks spread evenly):
+
+| Specks | Without dirt | With dirt | Of which dirt | Spawning |
+| --- | --- | --- | --- | --- |
+| 10⁴ | 4.5 ms | 4.8 ms | 0.3 ms | 3 ms |
+| 10⁵ | | 7.7 ms | 3.2 ms | 19 ms |
+| 10⁶ | | 43 ms | 39 ms | 0.18 s |
+
+Resting specks cost nothing: the cost is that of the specks under tools, so it grows with how densely the floor is
+covered where they work. 10⁶ specks on 16 m² is 62 500 per m², far dirtier than a home. The humanoid in a furnished room,
+without pictures, takes 285 ms per simulated second here (`taskset -c 0-3`), so 10⁵ specks add about 1 % and 10⁶ about
+14 %; both stay well within real time. The viewer and the cameras were not measured with dirt, since cameras don't draw
+specks yet. Suggested default:
+**10⁵ specks per room**: hard floors in homes hold a geometric mean of 0.31 g/m² of dust (95 % between 0.04 and 2.3
+g/m²; 488 homes in Syracuse, NY), carpets about 1.3 g/m² of loose fine dust and 66 g/m² deep in them (Roberts et al.,
+1999); 20 m² at 1 g/m² is 20 000 parcels of 1 mg, plus crumbs, sand and hair.
+
+**For the room engineers**: spawn lists of (kind, count, zone) go to `Dirt::scatter(kind, count, low_xz, high_xz)` after
+the room is spawned; mark carpets and rugs with `Carpet`. **For rewards**: `Dirt::count_in(zone)`, `Nozzle::collected_kg`,
+`Wiper::held_kg`.
+
+**Not done** (a design for the engine engineers):
+
+- **Cameras don't see specks yet.** In the ray tracer: specks larger than a pixel at their distance (crumbs, fluff, hair,
+  sand near the camera) as instanced spheres or short cylinders in the acceleration structure, rebuilt only for cells
+  that changed; smaller ones splatted: a surface hit looks up its cell's specks and darkens or tints its albedo by the
+  covered fraction Σ(πd²/4)/cell area, per kind's colour. The grid is already the index both need.
+- Specks on a thing that moves ride with it, but don't fall off when it tips.
+- Feet: the humanoid's soles as `Plough`s push dirt; real feet step on it and carry some. Wet dirt, spills and stains.
+- Specks pushed ahead of an edge land on what is ahead of its middle, so a pile pushed over a table's edge stays at the
+  table's height until something moves it again.
+
+## What the hands, room and skills teams must know
+
+- **Hands**: use `GeomDef.pad` on the jaws' contact faces: rubber/TPU pads, friction 0.5, `patch_radius_m` 0.004; squeeze
+  10 N for things up to 0.5 kg (16 N with bare PLA, friction 0.3, `patch_radius_m` 0.0005). Grip across the centre of
+  mass. A pad turns on the no-slip solver for the whole world, which costs time: measure it in the furnished room.
+- **Room**: drawers on `JointDef::Slide`, doors on `Hinge`, numbers in section 5. Dirt from spawn lists via
+  `Dirt::scatter`, carpets marked `Carpet`. Things on the floor may be too low to pick up (section 4): put some on low
+  tables, or let them be the skills team's hard cases.
+- **Skills**: standing, the humanoid reaches 11.7 cm above the floor for as long as it likes and 4.8 cm for seconds;
+  with 0.5 kg in each hand 11.7 and 10.1 cm. Lower things need kneeling, a longer gripper or a tool. Carry with elbows
+  bent (62 % of continuous torque for 0.5 kg per hand); at arm's length 0.5 kg needs more than the policy's 4 N·m. Pull
+  doors and drawers with at most 20–40 N, or it tips over. A vacuum nozzle must be within about 1 cm of the floor; a
+  cloth must be pressed (about 1 kPa takes 63 % of what it can) and emptied when full.
