@@ -125,7 +125,9 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
   and node buffers of their own, rebuilt from the garments as they are whenever a picture is taken and something moved (a small
   bounding-volume tree per garment, area-weighted normals), and only when there are garments. A test puts a red sheet in front
   of a grey card: the camera sees red there, and nothing of it from behind. Extra time per picture with 5 garments (about 1400
-  triangles), RTX 4070 Ti busy with training at 81 %, medians: 64 × 36 pixels 2.5 → 5.2 ms, 320 × 180 2.1 → 7.6 ms. Most of it is
+  triangles, all of them moving, so the trees are rebuilt for every picture), RTX 4070 Ti, medians: with the card idle between
+  training runs (21 Dec, 12:15), 64 × 36 pixels 0.26 → 1.9 ms, 320 × 180 0.41–0.46 → 2.0–2.2 ms, so about 1.7 ms more; with
+  the card busy with training at 81 %, 2.5 → 5.2 ms and 2.1 → 7.6 ms. Most of it is
   building and uploading the trees on the processor, every picture while a garment moves.
 - **Garments run in parallel** on Bevy's compute threads when more than one is awake: prediction and stretch, then finding
   cloth-on-cloth contacts (read-only, each garment its own list), then applying them in the order of the garments, then contacts
