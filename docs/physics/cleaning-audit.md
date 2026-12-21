@@ -722,6 +722,18 @@ mass of a body without shapes out of its XML; the horn now carries its 0.1 g in 
 So the exam's numbers of ADR 0028 are worth measuring again: the gears' 28 and 19 of 200 and the palms' 3 and 4
 include starts inside the floor.
 
+## 13. OPEN, must fix: the robot passes through a table
+
+Seen by the user on 2026-12-21 in `go-task room:clean -- kitchen 3 --operator human`, task "tidy up the room", at
+t = 51.5 s while walking: the humanoid's legs and the vacuum's wand stand inside a low wooden table. Solid things
+must never pass through each other, in any room, robot or task. This means the engine is not behaving correctly, and
+no cleaning result counts until it is found and fixed.
+
+To do: reproduce it from that room and seed. Find why the table and the robot don't collide (a contact filter such
+as `contype`/`conaffinity`, a furniture shape that is drawn but not solid, the vacuum tool's attachment, or contacts
+lost when bodies sleep). Fix it in the owning module, and add a test that fails whenever a robot's or a tool's shape
+overlaps furniture, across many rooms and seeds.
+
 ## What the hands, room and skills teams must know
 
 - **Hands**: a TPU sleeve on each shin, 5 mm, upper 6 cm (section 7). `patch_radius_m` as section 8 says.

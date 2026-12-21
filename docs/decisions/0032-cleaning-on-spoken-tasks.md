@@ -135,6 +135,9 @@ On this computer, without the graphics card.
 
 ## Consequences
 
+- **Must fix first:** the robot and the vacuum's wand walked through a kitchen table (kitchen 3, user, 2026-12-21).
+  This must never happen; the engine is not behaving correctly. See
+  [the cleaning audit, section 13](../physics/cleaning-audit.md).
 - The conversation, the room and the rule work together in `go-task room:clean`. Without a
   window, `examples/clean_room.py --exam 20` gives the numbers above.
 - The rule is a baseline, not a solution. What it needs next:
