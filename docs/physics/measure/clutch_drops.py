@@ -1,6 +1,7 @@
 """python clutch_drops.py ROBOT.ron FIRST_SEED COUNT SECONDS: the getting-up exam's falls with grippers (fallen_where=open,
 still), for a copy of humanoid.ron in robots_gym/robots, such as one with `clutch: Some((slip_nm: 1.5, life_turns: 2e7))`
-on the gripper joints. Prints what broke, the gripper gears' peak loads and the CPU time per simulated robot-second."""
+on the gripper joints, next to a link `ROBOT -> humanoid` to the folder of its policies, without which it doesn't
+get up. Prints what broke, the gripper gears' peak loads and the CPU time per simulated robot-second."""
 import sys, time, numpy as np
 from pathlib import Path
 import robots_gym
