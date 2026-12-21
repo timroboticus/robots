@@ -61,3 +61,12 @@ solver, which the card leaves out. A carrying network would need to beat `legs.b
 walking slowly, backing off, pushing with a forearm, 0.5 kg carried in front, 50 runs each) and be chosen only while
 a hand holds something. A legs network has to pass the old walking exams (10 s
 walks, rooms, course) and the clean rooms before it replaces `legs.bin`.
+
+## Amendment 2026-12-21: hard contacts
+
+The engine's contacts became hard (a time constant of 4 steps instead of MuJoCo's 20 ms; cleaning audit, section 13),
+and `legs.bin` fell in 10–20 % of fast or curved walks on them. It practised again: 45 minutes from `legs-4` on the body
+without hands (run `legs-hard`), then 45 with `configs/humanoid-legs-arms.toml` (run `legs-arms-hard`), both on the
+robot exported with hard contacts. That network is `legs.bin` now. In our simulator, with hands, 50 times each: 0 falls
+in any of the 9 walking wishes, and 0 in 10 s at 0.4 m/s and 5 s stopped with the arms hanging, at 45° or held in front.
+In the 20 rooms of the cleaning exam it fell in 7 (6 walking).

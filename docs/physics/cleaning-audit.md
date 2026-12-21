@@ -23,7 +23,7 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 2d | Size of the American football | 45 × 26 cm | 28 × 17 cm (NFL) | look only | for the objects team |
 | 2e | Masses of the other 79 objects | within the published or plausible range | | | leave |
 | 3a | Bounce | none: restitution 0 for everything | baseball on wood 0.5–0.58, football ≥ 0.77 | little: dropped things stay where they fall | leave, design below |
-| 3b | Sinking in at impact | 30 mm for a baseball dropped from 1 m | < 1 mm | little | leave, design below |
+| 3b | Sinking in at impact | 30 mm for a baseball dropped from 1 m | < 1 mm | yes: legs went 2–3 cm into furniture | hard contacts: 3 mm as it lands, under 0.5 mm at rest (section 13) |
 | 3c | Coming to rest after being put down | 0.18–0.23 s, < 0.3 mm from where it landed, then asleep | | | right |
 | 3d | A cup put into a bowl on a table | stays, 0.0 mm wander, both asleep | | | right |
 | 3e | Rolling | no rolling resistance: a ball at 1 m/s rolls 7 m in 10 s | C_rr 0.005 on hard floors, 0.01–0.03 on carpet | some: on rugs, balls and apples roll too far | carpet resists rolling (section 11) |
@@ -722,17 +722,38 @@ mass of a body without shapes out of its XML; the horn now carries its 0.1 g in 
 So the exam's numbers of ADR 0028 are worth measuring again: the gears' 28 and 19 of 200 and the palms' 3 and 4
 include starts inside the floor.
 
-## 13. OPEN, must fix: the robot passes through a table
+## 13. The robot passed through a table: soft contacts (fixed)
 
 Seen by the user on 2026-12-21 in `go-task room:clean -- kitchen 3 --operator human`, task "tidy up the room", at
-t = 51.5 s while walking: the humanoid's legs and the vacuum's wand stand inside a low wooden table. Solid things
-must never pass through each other, in any room, robot or task. This means the engine is not behaving correctly, and
-no cleaning result counts until it is found and fixed.
+t = 51.5 s while walking: the humanoid's legs and the vacuum's wand stood inside a low wooden table. Solid things
+must never pass through each other, in any room, robot or task.
 
-To do: reproduce it from that room and seed. Find why the table and the robot don't collide (a contact filter such
-as `contype`/`conaffinity`, a furniture shape that is drawn but not solid, the vacuum tool's attachment, or contacts
-lost when bodies sleep). Fix it in the owning module, and add a test that fails whenever a robot's or a tool's shape
-overlaps furniture, across many rooms and seeds.
+**Cause.** No contact was filtered out: `Physics::overlaps` (engine), which measures solid shapes inside each other
+whatever the filters say, found a MuJoCo contact for every overlap. The contacts were too soft. MuJoCo's default
+(time constant 20 ms, impedance 0.9–0.95) gives with the lighter body's mass, so a light link pushed hard sinks in:
+in 10 rooms of the scripted operator, legs, knee pads, jaws and the neck went 2–3.3 cm into furniture and doors, and
+cupboard doors into each other. Finding 3b (a baseball 30 mm into the floor) was the same thing.
+
+**Fix (engine).** Every shape now has a time constant of 4 steps (4.2 ms) and impedance 0.95–0.99; grips and pads
+too. A dropped baseball goes 3 mm in for a moment as it lands at 4.4 m/s and under 0.5 mm at rest. Two steps, MuJoCo's
+least, threw a tumbling box into the air. Things sleep below 0.1 mm/s instead of 1 mm/s: with hard contacts a ball
+let go on a 1.5 % slope fell asleep before it started to roll.
+
+**Rooms (objects).** `overlaps` also found rooms that started with things inside each other: a desk's pedestal around
+its legs, a knocked-over cushion (checked as 0.3 m tall) under a coffee table, things under tables in their legs, a
+free basket in a rug. Fixed, with a test over every recipe. Rooms to clean also keep a wall free for the tool
+bench (`FurnishConfig::wall_space`): without it 7 of 30 child rooms couldn't be made, so the exam couldn't run.
+
+**Walking (training).** The walking network had learned on soft contacts: on hard ones it fell in 10–20 % of fast or
+curved walks (the same build with soft contacts: none). It practised again on the graphics card, 45 minutes from
+`legs-4` (run `legs-hard`) and 45 with the arms moved and loads in the hands (`humanoid-legs-arms.toml`, run
+`legs-arms-hard`), and is the new `legs.bin`: 0 falls in 450 walks of every kind and in 150 walks carrying with the
+arms hanging, at 45° or held in front (before, on soft contacts: 1 of 100, and 1 and 20 of 25 carrying), at the same
+speeds.
+
+**Exam** (20 rooms, scripted operator, at most 900 s): no solid shapes more than 5 mm inside each other. It fell in 7
+rooms (6 walking, mostly in child rooms, 1 kneeling; ADR 0032 had 6), and with the old networks on hard contacts in
+14. A part broke completely in 4 rooms: blows are harder now, as they are in reality.
 
 ## What the hands, room and skills teams must know
 
