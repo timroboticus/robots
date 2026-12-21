@@ -1,0 +1,118 @@
+thing,rooms,coco_class,build_or_download,asset_id,real_size_w_d_h_m,license,notes
+toy box with hinged lid,child; living,,build,,0.70 x 0.42 x 0.45 (inner 0.66 x 0.38 x 0.40),,hinged lid with lid support (section 7.1); ph treasure_chest 0.96 x 0.52 x 0.62 looks similar but is a fixed mesh and too pirate-like
+toy bin (small),child,,download,gso Curver_Storage_Bin_Black_Small,0.29 x 0.19 x 0.13,CC-BY-4.0,open top; fits a 0.33 cube shelf
+toy bin (basket),child; living,,download,gso Target_Basket_Medium,0.27 x 0.27 x 0.22,CC-BY-4.0,open top
+toy bin (fabric),child; office,,download,gso Threshold_Basket_Natural_Finish_Fabric_Liner_Small,0.24 x 0.16 x 0.15,CC-BY-4.0,open top
+toy crate (large),child; hall,,download,ph plastic_crate_02,0.51 x 0.41 x 0.25,CC0,open top
+wicker basket,living; hall,,download,ph wicker_basket_02,0.37 x 0.27 x 0.22,CC0,blanket or toy basket (small)
+laundry basket,bedroom; child,,build,,0.43 x 0.35 x 0.58 (about 70 L),,open top or loose lid; nothing near this size in either source
+shoe rack (open 2-3 shelves),hall,,build,,0.80 x 0.30 x 0.50,,panels only; shelf heights 0.0 / 0.20 / 0.40
+shoe cabinet (tip-out),hall,,build,,0.80 x 0.24 x 1.05,,two tip-out flaps (section 7.1)
+bookshelf (tall),living; office,,download (static) or build,ph Shelf_01,1.00 x 0.26 x 2.08,CC0,check that shelves are flat and usable as places; build gives known shelf heights
+bookshelf (worn),living; office,,download (static),ph wooden_bookshelf_worn,1.37 x 0.58 x 2.06,CC0,deep and old-looking
+bookshelf (low),child; living,,download (static) or build,ph painted_wooden_shelves,0.51 x 0.37 x 1.13,CC0,
+display shelves,living,,download (static),ph wooden_display_shelves_01,1.08 x 0.37 x 1.56,CC0,
+cube shelf with bins,child,,build,,0.77 x 0.39 x 0.77 (2x2) or 1.47 x 0.39 x 0.77,,cubes 0.33 inside
+cupboard / sideboard,living; kitchen,,build,,1.20-1.80 x 0.45 x 0.75-0.85,,hinged doors; ph painted_wooden_cabinet 1.19 x 0.62 x 1.18 and modern_wooden_cabinet 2.44 x 0.52 x 0.68 are fixed look-alikes
+TV bench,living,,build,,1.20-1.80 x 0.40-0.50 x 0.40-0.60,,drawers or flap doors
+chest of drawers,bedroom; child,,build,,0.80 x 0.48 x 0.78-1.00,,3-6 drawers; ph drawer_cabinet 1.14 x 0.49 x 1.88 and GothicCommode_01 1.20 x 0.58 x 1.21 are fixed meshes
+nightstand,bedroom,,download (static) or build,ph painted_wooden_nightstand,0.50 x 0.51 x 0.62,CC0,build if the drawer must open
+nightstand (classic),bedroom,,download (static),ph ClassicNightstand_01,0.57 x 0.42 x 0.70,CC0,
+side table,living; bedroom,,download,ph side_table_01,0.55 x 0.45 x 0.55,CC0,
+side table (tall),living,,download,ph side_table_tall_01,0.38 x 0.38 x 0.76,CC0,
+wardrobe,bedroom; child; hall,,build,,1.00 x 0.58 x 2.01 (two 0.50 doors),,hinged or sliding doors; rail and shelf inside
+kitchen base cabinet run with worktop,kitchen,,build,,modules 0.30-0.80 x 0.60 x 0.90,,doors and drawers (section 7)
+kitchen wall cabinets,kitchen,,build,,0.40-0.80 x 0.35 x 0.70 (bottom at 1.45),,
+sink,kitchen,sink,build,,bowl 0.45 x 0.40 x 0.18 in a 0.60 base,,COCO knows sinks
+refrigerator,kitchen,refrigerator,build,,0.60 x 0.65 x 1.85,,door(s) with seal; COCO knows fridges
+cooker,kitchen,oven,download,ph electric_stove,0.50 x 0.65 x 0.86,CC0,rigged (oven door); COCO knows ovens
+dishwasher,kitchen,,build,,0.60 x 0.58 x 0.82,,drop-down door
+kitchen table,kitchen,dining table,download,ph round_wooden_table_02,0.80 x 0.80 x 0.75,CC0,2 seats; also have table and table_wood
+desk,office; child,dining table,download (static) or build,ph wooden_table_02,1.13 x 0.71 x 0.80,CC0,build if it has a drawer; ph metal_office_desk 2.00 x 0.95 x 0.79 is large
+school desk,child,dining table,download,ph SchoolDesk_01,0.71 x 0.55 x 0.88,CC0,
+desk lamp,office; child,,download,ph desk_lamp_arm_01,0.62 x 0.41 x 0.88,CC0,arm lamp (rigged); large
+stool,kitchen; child,,download,ph wooden_stool_01,0.43 x 0.44 x 0.44,CC0,
+room door with frame and handle,all,,build,,leaf 0.70-0.90 x 2.00-2.10 x 0.04,,section 1.3 and 7.1
+window and radiator,all,,build,,section 1.4,,fixed
+doormat,hall,,build,,0.60 x 0.90 x 0.01,,textured thin box
+rug,living; bedroom; child,,build,,1.6 x 2.3 / 2.0 x 3.0 / 1.2 x 1.8; 0.005-0.015 thick,,textured thin box; friction higher than floor
+coat hooks,hall,,build,,rail 0.60-1.20 wide at 1.60-1.80,,above robot reach
+shoe (running),hall; bedroom,,download,gso ASICS_GEL1140V_WhiteBlackSilver,0.11 x 0.28 x 0.12,CC-BY-4.0,single shoe; mirror for the pair
+shoe (trainer),hall; bedroom,,download,gso Reebok_VERSA_TRAIN,0.11 x 0.30 x 0.12,CC-BY-4.0,single
+shoe (sneaker),hall,,download,gso Mens_Striper_Sneaker_in_White_rnp8HUli59Y,0.10 x 0.29 x 0.10,CC-BY-4.0,single
+shoe (boat shoe),hall,,download,gso Timberland_Mens_Classic_2Eye_Boat_Shoe,0.11 x 0.28 x 0.09,CC-BY-4.0,single
+shoe (ballet flat),hall; bedroom,,download,gso Tieks_Ballet_Flats_Electric_Snake,0.08 x 0.24 x 0.09,CC-BY-4.0,single
+sandal,hall,,download,gso NAPA_VALLEY_NAVAJO_SANDAL,0.13 x 0.23 x 0.08,CC-BY-4.0,single
+boot (ankle),hall,,download,gso Womens_Betty_Chukka_Boot_in_Navy_aEE8OqvMII4,0.09 x 0.25 x 0.11,CC-BY-4.0,single
+boot (tall),hall,,download,gso UGG_Bailey_Button_Womens_Boots_Black_7,0.11 x 0.28 x 0.24,CC-BY-4.0,single
+boot (bootie),hall,,download,gso Rayna_BootieWP,0.09 x 0.24 x 0.20,CC-BY-4.0,single
+toy fire truck,child,truck,download,gso FIRE_TRUCK,0.07 x 0.12 x 0.10,CC-BY-4.0,
+toy car (ride-on style),child,car,download,gso Vtech_Cruise_Learn_Car_25_Years,0.36 x 0.17 x 0.12,CC-BY-4.0,
+toy train,child,train,download,gso CAR_CARRIER_TRAIN,0.04 x 0.22 x 0.05,CC-BY-4.0,
+toy train (sorting),child,train,download,gso SORTING_TRAIN,0.10 x 0.24 x 0.14,CC-BY-4.0,
+dinosaur figure,child,,download,gso Schleich_Spinosaurus_Action_Figure,0.08 x 0.26 x 0.13,CC-BY-4.0,
+dinosaur figure (small),child,,download,gso Great_Dinos_Triceratops_Toy,0.07 x 0.05 x 0.08,CC-BY-4.0,
+dinosaur (foam),child,,download,gso Animal_Planet_Foam_2Headed_Dragon,0.12 x 0.40 x 0.20,CC-BY-4.0,
+action figure,child,person (maybe),download,gso Nintendo_Mario_Action_Figure,0.06 x 0.05 x 0.10,CC-BY-4.0,
+action figure (large),child,person (maybe),download,gso SpiderMan_Titan_Hero_12Inch_Action_Figure_5Hnn4mtkFsP,0.09 x 0.14 x 0.29,CC-BY-4.0,
+doll family,child,,download,gso DOLL_FAMILY,0.23 x 0.09 x 0.13,CC-BY-4.0,
+farm animal,child,,download,gso FARM_ANIMAL,0.18 x 0.17 x 0.09,CC-BY-4.0,
+stacking rings,child,,download,gso STACKING_RING,0.08 x 0.08 x 0.19,CC-BY-4.0,
+stacking bear,child,,download,gso STACKING_BEAR,0.11 x 0.10 x 0.18,CC-BY-4.0,
+xylophone,child,,download,gso OVAL_XYLOPHONE,0.21 x 0.28 x 0.07,CC-BY-4.0,
+pull toy (bee),child,,download,gso Fisher_price_Classic_Toys_Buzzy_Bee,0.21 x 0.14 x 0.11,CC-BY-4.0,
+plush toy,child; bedroom,teddy bear (maybe),download,gso Little_Big_Planet_3_Plush_Edition,0.14 x 0.09 x 0.18,CC-BY-4.0,have teddy already
+puzzle board,child,,download,gso Melissa_Doug_Chunky_Puzzle_Vehicles,0.31 x 0.23 x 0.03,CC-BY-4.0,
+board game box,child; living,,download,gso Hasbro_Life_Board_Game,0.41 x 0.07 x 0.27,CC-BY-4.0,scanned standing; check
+blocks (set or box),child,,download,gso 50_BLOCKS,0.36 x 0.15 x 0.11,CC-BY-4.0,may be a box or tray of blocks; loose blocks: build cubes 0.03-0.05
+blocks (castle set),child,,download,gso CASTLE_BLOCKS,0.30 x 0.20 x 0.14,CC-BY-4.0,may be packaged; check
+duplo box,child,,download,gso LEGO_Duplo_Build_and_Play_Box_4629,0.44 x 0.24 x 0.22,CC-BY-4.0,packaged; check
+crayons,child,,download,gso Crayola_Crayons_24_count,0.07 x 0.03 x 0.12,CC-BY-4.0,box
+pencil case,child; office,,download,gso Big_Dot_Aqua_Pencil_Case,0.21 x 0.09 x 0.10,CC-BY-4.0,
+dinner plate (round),kitchen; living,,download,gso Threshold_Bistro_Ceramic_Dinner_Plate_Ruby_Ring,0.27 x 0.27 x 0.03,CC-BY-4.0,plates are not a COCO class
+dinner plate (square),kitchen,,download,gso Threshold_Dinner_Plate_Square_Rim_White_Porcelain,0.27 x 0.27 x 0.04,CC-BY-4.0,
+side plate,kitchen; living,,download,gso Room_Essentials_Salad_Plate_Turquoise,0.22 x 0.22 x 0.03,CC-BY-4.0,
+side plate (square),kitchen,,download,gso Threshold_Salad_Plate_Square_Rim_Porcelain,0.21 x 0.21 x 0.03,CC-BY-4.0,
+cereal bowl,kitchen,bowl,download,gso Threshold_Bead_Cereal_Bowl_White,0.17 x 0.17 x 0.07,CC-BY-4.0,
+knife,kitchen,knife,download,ph fish_knife,0.03 x 0.02 x 0.22,CC0,thin; hard for a block gripper
+spoon (wooden),kitchen,spoon,download,ph wooden_spoon,0.09 x 0.28 x 0.03,CC0,
+fork,kitchen,fork,build,,0.025 x 0.19 x 0.015,,none in either source
+drinking glass,kitchen; bedroom,wine glass (or cup),build,,dia 0.07-0.08 x 0.10-0.14,,none in either source; ph brass_goblets is a decorative pair
+frying pan,kitchen,,download,gso Chefmate_8_Frypan,0.36 x 0.20 x 0.06,CC-BY-4.0,
+cast iron pan,kitchen,,download,gso Calphalon_Kitchen_Essentials_12_Cast_Iron_Fry_Pan_Black,0.32 x 0.32 x 0.15,CC-BY-4.0,
+pot,kitchen,,download,ph pot_enamel_01,0.26 x 0.18 x 0.18,CC0,
+casserole dish,kitchen,,download,gso Corningware_CW_by_Corningware_3qt_Oblong_Casserole_Dish_Blue,0.37 x 0.22 x 0.07,CC-BY-4.0,
+cutting board,kitchen,,download,ph wooden_cutting_board,0.45 x 0.25 x 0.04,CC0,
+kettle,kitchen,,download,ph vintage_electric_kettle,0.32 x 0.25 x 0.30,CC0,
+coffee maker,kitchen,,download,gso Black_Decker_CM2035B_12Cup_Thermal_Coffeemaker,0.23 x 0.32 x 0.34,CC-BY-4.0,
+dish rack,kitchen,,download,gso Room_Essentials_Dish_Drainer_Collapsible_White,0.32 x 0.37 x 0.08,CC-BY-4.0,
+cereal box,kitchen,,download,gso Vans_Cereal_Honey_Nut_Crunch_11_oz_box,0.20 x 0.06 x 0.28,CC-BY-4.0,
+bread,kitchen,,download,ph hamburger_buns,0.40 x 0.11 x 0.06,CC0,
+lemon,kitchen,,download,ph lemon,0.07 x 0.07 x 0.10,CC0,
+croissant,kitchen; living,,download,ph croissant,0.20 x 0.08 x 0.06,CC0,
+dish towel (folded),kitchen,,download,gso Cole_Hardware_Dishtowel_Blue,0.17 x 0.23 x 0.03,CC-BY-4.0,folded; stands in for folded laundry
+bath towel (folded),bedroom,,download,gso Provence_Bath_Towel_Royal_Blue,0.26 x 0.36 x 0.09,CC-BY-4.0,folded
+hand towel (folded),bedroom,,download,gso Threshold_Hand_Towel_Blue_Medallion_16_x_27,0.18 x 0.21 x 0.05,CC-BY-4.0,folded
+clothes (shirt / trousers / socks / jacket),bedroom; child; hall,,build,,heap 0.20-0.45 across x 0.05-0.15 high; sock 0.10 x 0.25 x 0.02,,none in either source; cloth or rigid heap (open question)
+hat,hall,,download,gso DPC_Handmade_Hat_Brown,0.32 x 0.35 x 0.14,CC-BY-4.0,
+gloves (pair),hall,,download,gso DPC_Thinsulate_Isolate_Gloves_Brown,0.30 x 0.26 x 0.05,CC-BY-4.0,laid out as a pair
+cushions,living; bedroom,,download,ph throw_pillows_01,1.02 x 0.63 x 0.45 (whole set),CC0,a set; split into single cushions about 0.45 x 0.45 x 0.15
+blanket / duvet,living; bedroom,,build,,1.3 x 1.7 x 0.005 flat,,cloth
+remote control,living,remote,build,,0.045 x 0.17 x 0.02,,none in either source
+game controller,living,,download,ph gamepad,0.40 x 0.43 x 0.02 (listed),CC0,listed size too big for one controller; check
+cell phone,living; bedroom,cell phone,build,,0.075 x 0.15 x 0.008,,none in either source
+umbrella,hall,umbrella,build,,folded dia 0.06 x 0.90,,none in either source
+handbag,hall; bedroom,handbag,build,,0.30 x 0.12 x 0.25,,lunch bags exist (gso Digital_Camo_Double_Decker_Lunch_Bag 0.26 x 0.18 x 0.22) but are not handbags
+single book,living; bedroom; child; office,book,download or build,gso Eat_to_Live_The_Amazing_NutrientRich_Program_for_Fast_and_Sustained_Weight_Loss_Revised_Edition_Book,0.14 x 0.05 x 0.21,CC-BY-4.0,only one single book; build textured boxes 0.13-0.24 x 0.01-0.05 x 0.20-0.30 for more
+binder,office,,download,ph binder_notebook,0.58 x 0.20 x 0.03 (listed),CC0,listed size looks like several; check
+clipboard,office,,download,ph clipboard,0.23 x 0.34 x 0.04,CC0,
+papers,office; hall,,download or build,ph office_notepads,1.10 x 0.66 x 0.02 (a spread set),CC0,single sheets: build 0.21 x 0.30 x 0.001
+pens and supplies,office,,download,ph stationery_supplies,0.30 x 0.08 x 0.16,CC0,
+waste basket,office; kitchen,,download,gso Hefty_Waste_Basket_Decorative_Bronze_85_liter,0.27 x 0.20 x 0.30,CC-BY-4.0,
+bookend,office; living,,download,gso Victor_Reversible_Bookend,0.24 x 0.11 x 0.24,CC-BY-4.0,
+wall clock,living; kitchen,clock,download,ph wall_clock,0.32 x 0.05 x 0.32,CC0,on a wall
+picture frame (standing),living; bedroom,,download,ph standing_picture_frame_01,0.20 x 0.10 x 0.25,CC0,
+mirror,hall; bedroom,,download,ph ornate_mirror_01,0.49 x 0.03 x 0.74,CC0,wall
+dust pan and brush,kitchen; hall,,download,gso Ocedar_Snap_On_Dust_Pan_And_Brush_1_ct,0.23 x 0.33 x 0.10,CC-BY-4.0,a cleaning tool for the robot
+dustpan,kitchen; hall,,download,ph dustpan,0.33 x 0.37 x 0.10,CC0,
+broom,kitchen; hall,,download,ph plastic_broom,0.42 x 0.57 x 1.20,CC0,
