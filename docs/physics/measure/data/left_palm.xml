@@ -1,0 +1,25 @@
+<mujoco>
+<compiler angle="radian"/>
+<option timestep="0.00104167" impratio="10" integrator="implicitfast" cone="elliptic" noslip_iterations="5"/>
+<worldbody>
+<body name="hand_left_palm">
+<freejoint name="base"/>
+                    <geom name="hand_left_palm/hand_left_palm shape 0" size="0.019 0.0215 0.02" pos="0 0 0.056" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.021961"/>
+                    <geom name="hand_left_palm/hand_left_palm shape 1" size="0.02 0.016 0.025" pos="0 0 0.011" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.02016"/>
+                    <geom name="hand_left_palm/hand_left_palm shape 2" size="0.01 0.003 0.056" pos="0 0.016 -0.069" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.0084672"/>
+                    <geom name="hand_left_palm/hand_left_palm shape 3" size="0.01 0.001 0.03" pos="0 0.012 -0.085" type="box" condim="4" priority="2" friction="0.5 0.00133333" solmix="1000" solimp="0.998 0.998" rgba="0.6 0.6 0.6 1" mass="0.00312"/>
+                    <geom name="hand_left_palm/hand_left_palm shape 4" size="0.0015 0.05" pos="0.022 0 0.119" type="cylinder" contype="0" conaffinity="0" friction="0.5" rgba="0.6 0.6 0.6 1" mass="0.000975465"/>
+                    <geom name="hand_left_palm/hand_left_palm part 0" size="0.01235 0.0175 0.0226" pos="0 0 0.011" quat="0.707107 0 0 0.707107" type="box" friction="0.4" rgba="0.2 0.2 0.22 1" mass="0.055"/>
+                    <body name="hand_left_jaw">
+                      <joint name="hand_left_jaw" solreffriction="0.00208333" solimpfriction="0.9999 0.9999" range="-0.63 0.3" armature="0.028" frictionloss="0.22" axis="-1 0 0" limited="true"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 0" size="0.0015 0.008 0.02" pos="0.0245 0 -0.017" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.002016"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 1" size="0.0015 0.008 0.02" pos="-0.0235 0 -0.017" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.002016"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 2" size="0.0255 0.008 0.004" pos="0.0005 0 -0.03" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.00411264"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 3" size="0.01 0.035 0.004" pos="0 -0.041 -0.03" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.007056"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 4" size="0.01 0.003 0.043" pos="0 -0.075 -0.077" type="box" friction="0.4" rgba="0.6 0.6 0.6 1" mass="0.0065016"/>
+                      <geom name="hand_left_jaw/hand_left_jaw shape 5" size="0.01 0.001 0.03" pos="0 -0.071 -0.085" type="box" condim="4" priority="2" friction="0.5 0.00133333" solmix="1000" solimp="0.998 0.998" rgba="0.6 0.6 0.6 1" mass="0.00312"/>
+                      <geom name="hand_left_jaw/hand_left_jaw part 0" size="0.005 0.005 0.002" pos="-0.0235 0 0" quat="0.707107 0 -0.707107 0" type="box" friction="0.6" rgba="0.2 0.2 0.22 1" mass="0.0016"/>
+                    </body>
+                  </body>
+</worldbody>
+</mujoco>

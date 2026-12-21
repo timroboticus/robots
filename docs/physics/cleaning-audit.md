@@ -33,7 +33,8 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 7a | Kneeling | 91 poses hold, best at 62 % of continuous; down/up needs 150–165 % for 1–2 s | | yes | pose, sequence and reach below |
 | 7b | Knee on the floor | bare PLA knee: engine says 3e9 kneels | Hertz: 51–255 MPa, dents oak, tile and PLA | yes | TPU knee pad; touch down ≤ 0.2–0.3 m/s |
 | 7c | Cost of the no-slip solver | +16–27 % CPU in a furnished room, 4 threads (280 vs 240 ms per simulated s) | | yes | acceptable: well within real time |
-| 8 | Mug twisting out of a walking grip | the mug's line contact on a pad becomes one point | rubber pad: a 6 cm strip | yes | `patch_radius_m` from the pad's length; see section 8 |
+| 8a | Mug twisting out of a walking grip | the mug's line contact on a pad becomes one point | rubber pad: a 6 cm strip | yes | `patch_radius_m` from the pad's length; see section 8 |
+| 8b | Held things sliding while walking | 2.5–6 mm/s: friction stops a slide only at b·v, 10 ms | stops with μ·N at once | yes | pads' friction stops a slide within two steps: 1.2 mm in 10 s |
 | 9 | Blows on a pad | judged by the link's section; a pad did nothing | a pad spreads the blow | yes | cushions in engine health |
 
 Every existing world is the same to the last bit with the changes of sections 1–6: all 343 signals of seven worlds (rover in an
@@ -409,11 +410,48 @@ What is real and what is not:
   at the jaw**, or pads of μ ≥ 0.8 (silicone rubber on glazed ceramic), or **V-grooved jaws** (a 90° V wedges a
   cylinder with 1.41× the friction and holds it on four lines; it also centres the mug and stops the twist).
   Grip a mug with its middle at the middle of the pad, not at its tip end.
-- **Not explained: a steady slide while walking**, 2.5–6 mm/s along the fingers for 0.3 and 0.5 kg alike, about
-  25 mm in 10 s even when the grip holds, then almost none at rest. It shrinks with squeeze but does not vanish,
-  which Coulomb friction under the limit would not do. Likely numerical (the no-slip pass with a compliant, moving
-  arm); not fixed. Until it is, carry things for at most tens of seconds and re-grip, or put them down and pick
-  them up again.
+- **Artefact, fixed: the slide while walking.** A held thing slid down the fingers 2.5–6 mm/s while walking, for
+  0.3 and 0.5 kg alike, and almost not at rest.
+
+  The cause is MuJoCo's friction model. It does not stop a slide at once: it asks for a deceleration of b·v with
+  b = 2 / time constant, about 100/s with the default solref of 20 ms, and the no-slip pass keeps that target. Real
+  friction stops a slide with all of μ·N. So after every heel strike that makes the mug slip for a moment (the
+  hand's specific force peaks at 4 g, 39 m/s²; the jaw's contacts are at the friction limit for some ms), the mug
+  slides on for about 10 ms with friction well inside its limit. In the logged walk, three quarters of the slide
+  happened in steps where no contact was at its limit.
+
+  Shown on the jaws alone (`measure/shaken_grip.py`): the logged motion of the walking palm, 960 Hz, replayed on the
+  palm and jaw with a 0.3 kg mug. With pads as before it slides 5.5 mm in 9.6 s; at rest, nothing.
+  - Not the cause: the no-slip solver (0, 5 or 50 iterations give the same), the integrator (Euler, implicit or
+    implicitfast give the same in the engine), the shape (a box slides 4.5 mm), or contact points jumping (a box
+    face has four steady ones).
+  - The slide grows with the time constant: 12 mm at 50 ms, 2.7 at 10 ms, 0.25 mm at 2 ms.
+  - A block shoved across a pad at 1 cm/s slides 0.089 mm, ten times Coulomb's v²/2μg = 0.0085 mm.
+
+  **Fix in the engine:** a pad's contacts get a time constant of two physics steps (2.1 ms), with a damping ratio of
+  0.02 s / time constant (9.6), so that the push is as stiff as before: its stiffness goes as 1/(time constant ·
+  damping ratio)². Results:
+  - The shoved block now slides 0.003 mm.
+  - The mug on the shaken jaws slides 0.25 mm.
+  - In the engine's walking test, 0.3 kg slides **1.2 mm in 10 s, not 26**, and nothing in three minutes of standing.
+  - New test: `a_thing_that_slides_on_a_pad_stops_as_friction_stops_it` (86 µm before, under 25 µm now).
+  - Every existing world is the same to the last bit; none of them has pads.
+  - The no-slip pass is still needed: without it, the walking robot drops the mug.
+
+  Real vibration does make things slip when it takes the normal force away for moments (Hess and Soom, "Normal
+  vibrations and friction under harmonic loads", J. Tribology 113, 1991). Here only the slips at the heel strikes
+  remain, while demand is above μ·N.
+
+With the fix, in the engine's walking test:
+
+| Mug | Servo | `patch_radius_m` | Walking 10 s |
+| --- | --- | --- | --- |
+| 0.3 kg | 0.98 N·m | 0.004 | 1.2 mm, then 0.1 / 0 / 0 mm standing |
+| 0.5 kg | 0.98 N·m | 0.004 | falls out (twist) |
+| 0.5 kg | 0.98 N·m | 0.0225 | 26 mm: holds, slipping at heel strikes, which is real (4 g × 0.5 kg = 20 N against μ·N = 12 N) |
+| 0.5 kg | 1.47 N·m | 0.0225 | 1.1 mm |
+
+So for 0.5 kg while walking: `patch_radius_m` 0.0225, and a servo of 1.5 N·m (or μ ≥ 0.8 pads, or V-grooved jaws).
 
 ## 9. Blows on a pad
 
