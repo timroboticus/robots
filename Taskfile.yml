@@ -159,6 +159,16 @@ tasks:
           *) "{{.TASK_EXE}}" room:open MODE=make ARGS="{{.CLI_ARGS}}" ;;
         esac
 
+  room:clean:
+    desc: "Watch the humanoid clean a room as an operator asks: -- [living|kitchen|bedroom|child|hall|office] [room number] [--operator human|script]; -- --exam 20 for the numbers"
+    preconditions:
+      - sh: test -x artifacts/venv/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/robots/humanoid/CREDITS.txt
+        msg: "Run go-task room:setup first"
+    env:
+      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    cmds:
+      - artifacts/venv/bin/python modules/robots-gym/examples/clean_room.py {{.CLI_ARGS}}
   room:open:
     internal: true
     preconditions:
