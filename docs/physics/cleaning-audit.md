@@ -687,10 +687,10 @@ gears never see more than 1.5 N·m. So the clutch is what is left to do.
 
 | gripper joint | gears broken | jaws broken | palms broken | gears' peak load (median) | CPU-s per simulated robot-s |
 | --- | --- | --- | --- | --- | --- |
-| as now | 10 of 256 | 0 | 0 | 0.60 | 0.08–0.09 |
-| clutch 1.5 N·m | 0 | 2 (20076, 20101) | 0 | 0.41 | 0.18 |
-| clutch 3 N·m | 0 | 2 (20101, 20113) | 0 | 0.42 | 0.21 |
-| clutch 5 N·m | 0 | 1 (20113) | 0 | 0.51 | 0.18 |
+| as now | 10 of 256 | 0 | 0 | 0.60 | 0.134, 0.135 |
+| clutch 1.5 N·m | 0 | 2 (20076, 20101) | 0 | 0.46 | 0.146, 0.152 |
+| clutch 3 N·m | 0 | 2 (20101, 20113) | 0 | 0.46 | 0.146 |
+| clutch 5 N·m | 0 | 1 (20113) | 0 | 0.51 | 0.151 |
 
 (The gears' load of up to 1.04 with a clutch is not the gears: it is the same in every run with a clutch and leaves
 0.04 damage, which is the drive's current, not its teeth.)
@@ -706,10 +706,14 @@ and its stop must then take what the hand is landed on. For the hands engineer: 
 the exam's failures (10 of 256 to 0); the 1–2 jaws in 128 that then break want a stronger finger or a stop that
 gives (a rubber face on the stop; the engine would need a softer limit for that, which it doesn't offer yet).
 
-The clutch costs time: a clutched jaw is a light body between stiff constraints, and the exam took about twice the
-CPU time per simulated second (0.18 against 0.09 CPU-s per robot-s, measured while the processor was shared; in
-MuJoCo alone the model with clutches takes 0.154 against 0.133 CPU-s per simulated second, 13.4 solver iterations
-a step against 12.5).
+The clutch costs about a tenth more CPU time: 0.146–0.152 against 0.134–0.135 CPU-s per simulated robot-second,
+measured one after the other on the same processor (two more degrees of freedom and two friction rows; in MuJoCo
+alone 0.154 against 0.133). A first measurement said twice as much, but it was of copies of `humanoid.ron` under
+other names: robots-gym finds a robot's policies in the folder of the same name (`humanoid/getup-hands.bin`), so
+those robots had none, never got up and lay on the floor for 6 s, with twice the contacts (12 against 6 a step) and
+2.5 times the solver iterations. The breaks above were measured again with the policies (a link of the folder
+under each name) and are the same: they happen in the fall, before a robot tries to get up. Anyone comparing
+robot files under new names: link or copy the folder too, or the robot stands still.
 
 The exported model (`practice()["mjcf"]`) of a robot with a clutch did not load in MuJoCo, which leaves the explicit
 mass of a body without shapes out of its XML; the horn now carries its 0.1 g in a shape that touches nothing
