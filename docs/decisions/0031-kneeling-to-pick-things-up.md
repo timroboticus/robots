@@ -168,6 +168,10 @@ said:
   0.55 m ahead, 0.15 to 0.35 m aside). On the same 100 things as above, 34 instead of 45: not shipped.
 - The card stood idle for 40 minutes after it, as the processor's heat held the other teams back; after every run
   since, 30 minutes.
+  Driving it: the operator fixes the goal once on the floor plan (the soles' middle plus the step) and gives it
+  every step from the trunk as it is then; a goal given once in the trunk's frame runs away as the trunk leans, and
+  nothing else may write the numbers meanwhile (robots-gym's README has the steps). Exams so far are on a flat open
+  floor; rugs and furniture are untried.
 - `step-2` (30 min, `configs/humanoid-step-pushed.toml`, from `step-1`): beginning with the trunk moving. In practice
   as good as `step-1`, but in our simulator all 50 fell while stepping: not shipped, and not understood yet.
 - `kneel-knee-1` (45 min, `configs/humanoid-kneel-knee.toml`, from `kneel-low-1`): bringing the hand nearer counts
