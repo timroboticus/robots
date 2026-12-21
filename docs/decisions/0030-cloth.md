@@ -77,7 +77,8 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
   KES definitions from the NCSU textile protocols (KES-FB1 tensile, FB2 bending, FB3 compression). The bending of the discrete
   model is 1.4 to 2.2 times the given B depending on direction (tested against a bent plate).
 - **Laying down is simulated**, not drawn: `Lay::Flat`, `Folded(n)` (analytic folds, then settled), `Hung` (falls over what is
-  below), `Crumpled` (held by one random point of the seed, lowered in circles, let go). It runs against the geoms around it at the
+  below), `Crumpled` (held by one random point of the seed, lowered in circles, let go; the heap, which swings out on the way down by
+  up to 0.16 m, then goes as a whole to where it was put, at most 2.2 mm off). It runs against the geoms around it at the
   first update, before the world's first step, and its result is cached by garment, pose, seed and nearby geoms. Same seed, same
   heap, the same to the bit.
 - **Sleep.** A garment none of whose points has gone further than 2 mm in 0.5 s sleeps and costs nothing (a heap whose points
@@ -115,8 +116,8 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
   the same to the last bit (60 steps, seeds 1–3).
 - Tests (`cloth::tests`), most of them the checks of the physics audit (docs/physics/cleaning-audit.md, section 10): a parallel
   gripper (two printed fingers with rubber pads, μ 0.5, squeezed by 10 N) takes a hand towel off a rail, carries it 1.6 m high
-  and drops it into a laundry basket; picks a T-shirt out of the middle of each of 10 crumpled heaps and carries it over the basket (9 of 10
-  carried, 3 of them let go into the basket); a towel hangs on a 2 cm rail at four offsets of its grid; woken heaps lie still;
+  and drops it into a laundry basket; picks a T-shirt out of the middle of each of 10 crumpled heaps and carries it over the basket (7 of 10
+  carried, 2 of them let go into the basket; 9 and 3 before heaps were moved to their pose); a towel hangs on a 2 cm rail at four offsets of its grid; woken heaps lie still;
   heaps stay on a 5 mm rug; cloth on a board (μ 0.3) stays at 28° and slides at 34°; a garment laid on a 36° slope is still
   awake when the world starts; a scale under a dish towel reads 0.681 N of 0.680 N; a crumpled garment rests and sleeps;
   wind blows a hanging towel aside; garments move the same on any number of threads.
@@ -135,7 +136,7 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
 
 ## Open
 
-- **Letting go.** A T-shirt picked from the middle of its heap is carried in 9 of 10 seeds, but stays on the open fingers in 6:
+- **Letting go.** A T-shirt picked from the middle of its heap is carried in 7 of 10 seeds, but stays on the open fingers in 5:
   pressed in 4 cm to feel the heap, the fingers end up inside folds, and the shirt's own tension around them holds it by
   friction. The humanoid's gripper (ADR 0028), one fixed jaw and one moving, is worse at it: the towel from the rail stayed on
   its fixed finger after the hand had opened and backed off 5 cm; with two moving jaws it drops. A robot will have to shake or
