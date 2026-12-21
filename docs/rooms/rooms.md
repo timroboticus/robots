@@ -223,7 +223,7 @@ Doors and drawers are described in section 7.
 | Nightstand gap to bed side | 0.00–0.10 | est. |
 | Nightstand top | mattress top −0.10 to +0.10 | est. |
 | Nightstand back | against the head wall, 0–0.03 | est. |
-| Free beside a double bed (each side) | ≥ 0.70 (Neufert), ≥ 0.60 minimum; helper space 0.60 on the far side | [1], Boverket/SS 91 42 21 [6][9] |
+| Free beside a double bed (each side) | ≥ 0.70 (Neufert), ≥ 0.60 minimum; helper space 0.60 on the far side. The strip starts 0.50 from the head wall: the nightstand stands in the first 0.50 | [1], Boverket/SS 91 42 21 [6][9] |
 | Free at the foot | ≥ 0.70; ≥ 0.90 if a wardrobe or chest faces the bed | [1], est. |
 | Laundry basket | within 2.0 m of the wardrobe or the door | est. |
 
@@ -295,7 +295,7 @@ larger, use the human value: rooms must look real.
 | C3 | Turning space somewhere in the room | ⌀ 1.50 (ADA ⌀ 1.525) | ISO 21542 [4], ADA 304 [3] | ⌀ ≥ max(1.20, 2r + 0.6) in rooms ≥ 7 m² (est.) |
 | C4 | In front of a room door, both sides | 1.50 × 1.50 (accessible); 0.90 × leaf width + 0.30 normal | [4], est. | free rectangle: door width + 0.30 wide, 0.90 deep, both sides; on the swing side add the swing area |
 | C5 | In front of a drawer or furniture door | drawer travel + 0.50; leaf width + 0.30 | [1], est. | travel + 2r + 0.10 |
-| C6 | Beside a double bed (access side) | ≥ 0.70 (0.60 min) | [1], [6] | ≥ max(0.60, 2r + 0.10) |
+| C6 | Beside a double bed (access side), from 0.50 past the head wall to the foot | ≥ 0.70 (0.60 min) | [1], [6] | ≥ max(0.60, 2r + 0.10) |
 | C7 | Foot of a bed | ≥ 0.70 | [1] | ≥ max(0.70, 2r + 0.10) |
 | C8 | Behind dining chairs, no traffic | ≥ 0.81 | [5] | ≥ 0.81 |
 | C9 | Behind dining chairs, traffic | ≥ 1.12 | [5] | ≥ 1.12 |
@@ -537,7 +537,7 @@ object. Severity: **must** (reject the room) or **should** (count violations; re
 | P2 | Every floor object, every home (section 5) and every handle has a point within `reach` that the robot can stand on (`is_free(point, r)`), connected to the room door. | must |
 | P3 | In rooms ≥ 7 m², a free circle of diameter ≥ max(1.20, 2r + 0.60) exists. | should |
 | P4 | Clearances C5–C11 in section 4 hold for every piece of that kind. | must |
-| P5 | Gap between a piece and a wall is 0.00–0.03 or ≥ 2r + 0.05 (C14). Gap between two pieces is 0.00–0.03 or ≥ 2r + 0.05. | should |
+| P5 | Gap between a piece's back and its wall is 0.00–0.03 or ≥ 2r + 0.05 (C14). Gap between two pieces is 0.00–0.03 or ≥ 2r + 0.05. Exempt: pairs in a group (section 3: nightstand–bed, side table–sofa, coffee table–sofa, chair–table, pedestal–desk, waste basket–desk), pieces that do not stand on the floor, and pieces on legs with an under-gap ≥ 0.08. | should |
 | P6 | The robot can stand within 0.10 of every dirt zone it must clean, or the zone is under a piece whose under-gap is ≥ the vacuum head height. | must |
 
 ### Furniture and groups
@@ -549,10 +549,10 @@ object. Severity: **must** (reject the room) or **should** (count violations; re
 | F3 | Living room with sofa and TV: they face each other (180° ± 15°); TV-to-eye distance ∈ [1.2·d, 2.5·d]. | must |
 | F4 | Coffee table front edge 0.35–0.46 from the sofa's front edge; length 0.50–0.70 × sofa width; centred ± 0.10. | should |
 | F5 | A rug under a sofa group reaches ≥ 0.10 behind the sofa's front legs and ≥ 0.15 beyond the coffee table on every side; rug edges 0.20–0.60 from walls. | should |
-| F6 | Double bed: head to a wall, ≥ 0.60 free on both long sides, ≥ 0.70 at the foot (≥ 0.90 if a storage front faces the bed). | must |
+| F6 | Double bed: head to a wall, ≥ 0.60 free on both long sides (from 0.50 past the head wall), ≥ 0.70 at the foot (≥ 0.90 if a storage front faces the bed). | must |
 | F7 | Nightstands touch the head wall, ≤ 0.10 from the bed, top within ± 0.10 of the mattress top. | should |
 | F8 | Dining table: chairs are around it with ≥ 0.81 from the table edge to a wall behind each chair (1.12 if the path P1 runs there); 0.55–0.70 of edge per chair. | must |
-| F9 | Kitchen: sink, hob and fridge are in the run; triangle legs 1.22–2.74, sum ≤ 7.92 (skip for one-wall runs < 3.0 m); landing areas per 3.5; work aisle ≥ 1.07. | must |
+| F9 | Kitchen: sink, hob and fridge are in the run; triangle legs 1.22–2.74, sum ≤ 7.92 (skip for one-wall runs < 3.0 m); landing areas per 3.5 (for runs < 3.6 m only a should, with minimums sink 0.45 + 0.30, hob 0.30 + 0.30, fridge 0.30; the dishwasher's worktop counts as landing); work aisle ≥ 1.07. | must |
 | F10 | Desk: free chair zone ≥ 0.90 deep across the desk's knee space. | must |
 | F11 | Every home in section 5 that the room's mess needs is present in the room, or a "to the kitchen" spot is placed by the door. | must |
 
@@ -567,8 +567,8 @@ object. Severity: **must** (reject the room) or **should** (count violations; re
 | M5 | Each object's home exists (F11) and is reachable (P2); the object fits the home's opening (largest object side < opening diagonal − 0.02). | must |
 | M6 | Capacity: the summed bounding-box volume of things going to a container home ≤ 0.6 × the container's inner volume. | must |
 | M7 | Counts per room stay inside the ranges in mess.csv for the chosen mess level; a tidy room (level 0) has every object at its home and every door and drawer closed. | must |
-| M8 | Dirt amounts per zone are inside the ranges in 6.2; total dirt in the room ≤ 15 g × floor area / 10 m² (est.). | should |
-| M9 | A thing whose home is in another room (dishes in a bedroom) is ≤ 0.3 of the loose things, so most tasks finish in the room. | should |
+| M8 | Dirt amounts per zone are inside the ranges in 6.2; mean over the floor ≤ 1.5 g/m² in living rooms, bedrooms and offices, ≤ 3 g/m² in kitchens and children's rooms, ≤ 12 g/m² in halls (doormat included) (est.). | should |
+| M9 | A thing whose home is in another room (dishes in a bedroom) is ≤ 0.6 of the loose things (a living room's dishes are about half its mess); the "to the kitchen" tray (F11) keeps such tasks inside the room. | should |
 
 ### Robot-specific
 
