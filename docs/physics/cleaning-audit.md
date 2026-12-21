@@ -30,8 +30,13 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 4 | Holding and reaching to the floor | numbers below | | yes | report |
 | 5 | Doors and drawers | no slide joint existed | | yes | `JointDef::Slide` added; numbers below |
 | 6 | Dirt | dust was only haze in the air | | yes | specks in the ECS, implemented |
+| 7a | Kneeling | 91 poses hold, best at 62 % of continuous; down/up needs 150–165 % for 1–2 s | | yes | pose, sequence and reach below |
+| 7b | Knee on the floor | bare PLA knee: engine says 3e9 kneels | Hertz: 51–255 MPa, dents oak, tile and PLA | yes | TPU knee pad; touch down ≤ 0.2–0.3 m/s |
+| 7c | Cost of the no-slip solver | +16–27 % CPU in a furnished room, 4 threads (280 vs 240 ms per simulated s) | | yes | acceptable: well within real time |
+| 8 | Mug twisting out of a walking grip | the mug's line contact on a pad becomes one point | rubber pad: a 6 cm strip | yes | `patch_radius_m` from the pad's length; see section 8 |
+| 9 | Blows on a pad | judged by the link's section; a pad did nothing | a pad spreads the blow | yes | cushions in engine health |
 
-Every existing world is the same to the last bit with these changes: all 343 signals of seven worlds (rover in an
+Every existing world is the same to the last bit with the changes of sections 1–6: all 343 signals of seven worlds (rover in an
 arena, in a furnished room and in a storm, humanoid, duck, arm, LeKiwi in a furnished room), 60 steps, three seeds,
 recorded with the released v0.7.0 simulator and with one built from this engine (`measure/record.py`). The apple's
 new mass applies once the objects are prepared again (`go-task objects:get`); rooms with an apple then differ.
@@ -129,6 +134,9 @@ Leave for now, because they barely change cleaning, and every world would change
 - Rolling: condim 6 for round things and rolling friction μ_r = C_rr·r per floor material (rugs 0.02·r).
 
 ## 4. What the humanoid can hold and reach
+
+Superseded for the floor by section 7, which uses the hands team's real grippers: their grip point is 25 cm beyond
+the wrist link, not 15, and standing reaches 4.9 cm within continuous torque.
 
 `measure/humanoid.py` on the body the engine exports (17.75 kg with two estimated grippers of 0.15 kg), standing
 still with both soles flat, centre of mass at least 10 mm inside the outline of the feet, nothing but the soles
@@ -281,16 +289,163 @@ the room is spawned; mark carpets and rugs with `Carpet`. **For rewards**: `Dirt
 - Specks pushed ahead of an edge land on what is ahead of its middle, so a pile pushed over a table's edge stays at the
   table's height until something moves it again.
 
+## 7. Kneeling to pick things up
+
+The humanoid kneels on its left knee with the right foot flat ahead, and picks up with the right hand (mirror it for
+the left). Body as exported with the hands team's grippers (17.72 kg; the grip point between the pads is 25 cm
+beyond the wrist link). `measure/kneel.py` searches the poses, `measure/kneel_sequence.py` the way down and up and
+the heat, `measure/knee.py` the knee's contact. The torques come from a linear program that shares the weight among
+the contacts so that the most loaded drive is as far as possible from its limit; continuous limits as in section 4.
+
+**What touches.** The left shin's collision cylinder (r 4 cm, from 4 to 19 cm below the knee joint) touches with its
+upper end, plus the toes of the left sole and the whole right sole. The left knee lands 11–18 cm to the left of the
+middle of the right sole and 12–41 cm behind it. The joints that limit: the front knee at 2.44 rad and the front hip
+at −1.898 rad hold the front leg folded; the rear ankle must be bent 0.5–0.8 rad to put the toes down.
+
+**The pose.** 91 kneeling poses hold with both arms folded. The best: front leg hip −1.9, knee 2.44, ankle −0.39;
+rear leg knee 1.72, ankle 0.5, hip 0.24. 62 % of continuous torque (right knee), centre of mass 39 mm inside the
+outline of the three contacts, trunk leaning 9° back, base 0.28 m high.
+
+**What the hand reaches** (lowest grip point, fingers at least 30° down, 0.5 kg in the hand, within continuous
+torque; x to the right of the middle of the front sole, y ahead):
+
+| y \ x (m) | 0.05 | 0.10 | 0.15 | 0.20 | 0.25 | 0.30 | 0.35 | 0.40 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| +0.20 | 9.0 | 8.4 | 10.0 | 7.6 | 9.6 | 10.5 | | |
+| +0.10 | 8.4 | 5.5 | 4.2 | 4.8 | 4.1 | 6.2 | 6.0 | 8.6 |
+| 0.00 | | 5.0 | 3.8 | 4.0 | 5.4 | 5.7 | 4.5 | 4.9 |
+| −0.10 | 6.3 | 7.1 | 6.1 | 3.9 | 4.7 | | 5.2 | 4.3 |
+| −0.20 | 4.2 | 4.0 | 4.5 | | 6.6 | | 5.8 | 5.7 |
+| −0.30 | 4.4 | | | | | | | |
+
+The lowest is 3.5 cm, empty or with 0.5 kg; the gripper's own shape stops it there (fingers about 50° down, the
+palm's lower edge at the floor). So kneeling reaches **3.5–6 cm over a field of about 35 × 45 cm** beside and ahead
+of the front foot, at 62–69 % of continuous torque. Nothing on the other hand's side: kneel on the other knee.
+
+Standing, with the real gripper (it is longer than the 15 cm I estimated in section 4), a deep squat reaches **4.9 cm**
+within continuous torque, but with a knee at 88 % (hip at 93 % with 0.5 kg), and only straight ahead of the toes.
+Kneeling gains the field and the margin, not depth.
+
+**Down and up.** Keyframes: stand, top of the lunge (front hip, knee, ankle −0.4, 0.8, −0.3; rear 0.3, 0.5, 0),
+kneel (above); exact values in `kneel_sequence.py`. Joints interpolated, minimum-jerk in time:
+
+| Time down (or up) | Worst share of continuous | of peak | Knee speed in its last cm |
+| --- | --- | --- | --- |
+| 0.7 s | 222 % | 167 %: cannot | 0.19 m/s |
+| 1.0 s | 177 % | 97 % | 0.14 m/s |
+| 1.5 s | 165 % | 83 % | 0.09 m/s |
+| 2.0 s | 160 % | 80 % | 0.07 m/s |
+
+Even slowly, the middle of the way (base 0.31–0.35 m) needs 150 % of continuous on the front knee: the peak torques
+are needed for a second or two, as in getting up. The centre of mass stays at least 23 mm inside throughout. **Take
+1.5 s down and 1.5 s up.**
+
+**Heat** (two-lump winding model, `kneel_sequence.py`): picking something up every 30 s for half an hour heats the
+rear hip to 97 °C, the front knee to 93 °C (limit 120 °C). Kneeling still with 0.5 kg for half an hour: 84 °C. A
+pick every 60 s with the slower peaks of the old pose search reached 107–112 °C, so do not stay down for minutes
+between picks while also going up and down fast.
+
+**The knee's contact** (`knee.py`, a PLA shin on a free body):
+
+- It sinks 0.37 mm whatever the load: MuJoCo's soft contact. Fine.
+- It slides at the higher friction of shin and floor: 0.41/0.51/0.82 on floors of 0.3/0.5/0.8 (wood, laminate,
+  carpet: carpets are rougher than hard floors, Budinski). With a TPU pad (0.6): 0.61/0.62.
+- Creep at half the hold in 10 s: 18–26 mm with MuJoCo's default impratio 1 (the world of a robot without pads),
+  1.8–2.7 mm at impratio 10, none with the no-slip solver. MuJoCo's no-slip does nothing for a body that cannot move
+  in a contact's tangent directions (a body on slide joints only): test it on free bodies.
+
+**Damage.** A bare knee: 5 kg landing at 0.1/0.3 m/s presses a rigid PLA shin of 2 cm radius (Hertz) onto oak with
+51/79 MPa and onto tile with 164/255 MPa. Oak dents at about 35–40 MPa, PLA yields at 60–100 MPa, so a bare knee
+dents the floor and itself. Through 5 mm of TPU (E about 20 MPa, 9–67 MPa by grade: Ultimaker, Bambu, Polymaker
+datasheets) the pressure is 0.7–2.1 MPa at 0.1–0.3 m/s and 7 MPa at 1 m/s. The engine judges a blow by its energy
+against the impact strength of the link's section (ADR 0026); a bare shin then breaks after 3e9 kneels at 0.3 m/s,
+so it never punished kneeling, and did not know a pad. Changed: see section 9.
+
+**Knee pad, buildable.** A TPU 95A sleeve, 5 mm thick, around the upper 6 cm of each shin (where it touches), printed,
+about 25 g, held by two M3 screws into the shin shell or by a cable tie through two slots; in the body a
+`Cylinder { radius: 0.045, length: 0.06 }` made of `tpu`, friction 0.6. Touch down at **at most 0.2–0.3 m/s**
+(1.5 s down gives 0.09 m/s). With it, thousands of kneels a day leave both the shin and the floor unharmed.
+
+## 8. Holding a mug while walking
+
+The hands team's grippers (servo 0.98 N·m, about 11.5 N of squeeze, pads 2 × 6 cm, friction 0.5, `pad_m` 0.004) held
+0.3 kg but dropped 0.5 kg while walking, and their mug crept 0.25 mm/s at rest, where my rig of section 1 crept
+0–0.012 mm in 10 s. Reproduced with their `holds_a_mug_while_it_walks` and a copy of the engine that lists the
+contacts:
+
+- **The line contact becomes a point.** A mug's side lies along the pad, a line 6 cm long. MuJoCo gives one point
+  per pad (twice, at the same place), at the pad's end nearest the finger tips, as soon as the mug tilts by a hair.
+  In a still arm (`hmug.py`: the same robot with every joint but the jaw welded) there are two points per pad, at both
+  ends of the pad, and nothing creeps (0.0001 mm/s). A single point resists twisting about the line between the jaws
+  only by torsional friction, 2/3·μ·r·N = 0.015 N·m per pad with r = 4 mm. So the mug turns about that line, 10–12°
+  in 5 s, and slides out. That is the twist they saw, and the creep at rest: the mug rocks on one point at every
+  balance correction.
+- **What a real pad does**: rubber flattens along the whole line under 11.5 N. Pressure spread over a strip of length
+  L resists twisting with μ·N·L/4, 0.086 N·m per pad for L = 6 cm, which is torsional friction with r = 3L/8 =
+  2.25 cm.
+- Not the cause: more no-slip iterations (30: the same), softer contacts (worse), switching off multi-point contact
+  (worse).
+
+Their test, 0.5 kg unless said, walking 10 s then standing 3 minutes (slip of the mug in the palm):
+
+| Servo | Mug radius | `patch_radius_m` | Walking 10 s | Standing, minutes 1/2/3 |
+| --- | --- | --- | --- | --- |
+| 0.98 N·m | 40 mm | 0.004 | twists 10°, falls out at 6 s | |
+| 0.98 N·m | 40 mm | 0.01 / 0.0225 | falls out | |
+| 0.98 N·m, 0.3 kg | 40 mm | 0.0225 | 27 mm | 1.6 / 0.2 / 0.2 mm |
+| 0.98 N·m | 40.5 mm (two points per pad) | 0.004 | falls out | |
+| 1.47 N·m | 40 mm | 0.004 | falls out (126 mm) | |
+| 1.47 N·m | 40 mm | 0.01 | 32 mm | 0.4 / 0 / 0 mm |
+| 1.47 N·m | 40.5 mm | 0.004 / 0.008 | 24–25 mm | 1.4–1.7 / 0.1 / 0.1 mm |
+
+What is real and what is not:
+
+- **Artefact: the twist.** One contact point per pad at the pad's end, and 4 mm of torsional radius for what is
+  really a 6 cm strip. Set `patch_radius_m` for a jaw pad to about 3/8 of the pad's length that a round thing lies
+  along (0.0225 for 6 cm), and at least 0.01. This is the pad's parameter, not an engine change.
+- **Real: the squeeze is short.** 0.98 N·m gives about 11.5 N; with μ 0.5 on two pads that holds 2.3 g, and the
+  walking hand uses it up: sampled contacts reach 0.49 of push in friction, at the cone. Even with the line contact
+  right, 0.5 kg falls out at 0.98 N·m. With 1.47 N·m (17 N) it stays. So for 0.5 kg: **a servo of at least 1.5 N·m
+  at the jaw**, or pads of μ ≥ 0.8 (silicone rubber on glazed ceramic), or **V-grooved jaws** (a 90° V wedges a
+  cylinder with 1.41× the friction and holds it on four lines; it also centres the mug and stops the twist).
+  Grip a mug with its middle at the middle of the pad, not at its tip end.
+- **Not explained: a steady slide while walking**, 2.5–6 mm/s along the fingers for 0.3 and 0.5 kg alike, about
+  25 mm in 10 s even when the grip holds, then almost none at rest. It shrinks with squeeze but does not vanish,
+  which Coulomb friction under the limit would not do. Likely numerical (the no-slip pass with a compliant, moving
+  arm); not fixed. Until it is, carry things for at most tens of seconds and re-grip, or put them down and pick
+  them up again.
+
+## 9. Blows on a pad
+
+The engine (ADR 0026) adds up the energy of a blow at a contact, 1/2·F·v·dt, and compares it with the link's impact
+strength times the section of its largest shape. A pad of TPU on a PLA shin did nothing.
+
+Now, in `engine` health: a shape of a softer (lower tensile strength) and tougher (higher impact strength) material
+than its link is a cushion. A blow that strikes it counts against the cushion's own impact strength over its face
+(its two longest sides), where a blow on the link counts against a dent's worth of section. The test
+`a_padded_knee_takes_its_blows_on_the_pad`: a 0.6 kg PLA shin kneeling on oak at 0.2 m/s takes a load of 0.016
+bare and 0.0056 with 5 mm of TPU under it; its damage from blows is 6e-15 bare and 5e-21 padded per kneel.
+
+This changes two of the seven worlds, health signals only (the rover's rubber wheels and the duck's TPU soles are
+such cushions; every motion is the same to the bit): the duck's foot took loads up to 0.19, above PLA's endurance, and lost 6e-5 of its life in 60 control
+steps, while its TPU soles took the steps. Now 0.028 and 6e-9. The old numbers were wrong, so the change stays.
+
+What remains: a bare hard link that strikes a hard floor is still judged by its section, not by Hertz pressure, so
+the engine still forgives a bare PLA knee that would dent oak. Judging by contact pressure needs a stiffness for
+every material, which the catalog does not have yet.
+
 ## What the hands, room and skills teams must know
 
-- **Hands**: use `GeomDef.pad` on the jaws' contact faces: rubber/TPU pads, friction 0.5, `patch_radius_m` 0.004; squeeze
+- **Hands**: a TPU sleeve on each shin, 5 mm, upper 6 cm (section 7). `patch_radius_m` as section 8 says.
+  Use `GeomDef.pad` on the jaws' contact faces: rubber/TPU pads, friction 0.5, `patch_radius_m` 0.004; squeeze
   10 N for things up to 0.5 kg (16 N with bare PLA, friction 0.3, `patch_radius_m` 0.0005). Grip across the centre of
   mass. A pad turns on the no-slip solver for the whole world, which costs time: measure it in the furnished room.
 - **Room**: drawers on `JointDef::Slide`, doors on `Hinge`, numbers in section 5. Dirt from spawn lists via
   `Dirt::scatter`, carpets marked `Carpet`. Things on the floor may be too low to pick up (section 4): put some on low
   tables, or let them be the skills team's hard cases.
-- **Skills**: standing, the humanoid reaches 11.7 cm above the floor for as long as it likes and 4.8 cm for seconds;
-  with 0.5 kg in each hand 11.7 and 10.1 cm. Lower things need kneeling, a longer gripper or a tool. Carry with elbows
+- **Skills**: with the real grippers, standing reaches 4.9 cm above the floor (a knee at 88 %), straight ahead only.
+  Kneeling on one knee reaches 3.5–6 cm over 35 × 45 cm beside the front foot at 62–69 % (section 7). Go down and
+  up in 1.5 s each (150–165 % of continuous torque for those seconds), the knee touching at ≤ 0.2–0.3 m/s. Carry with elbows
   bent (62 % of continuous torque for 0.5 kg per hand); at arm's length 0.5 kg needs more than the policy's 4 N·m. Pull
   doors and drawers with at most 20–40 N, or it tips over. A vacuum nozzle must be within about 1 cm of the floor; a
   cloth must be pressed (about 1 kPa takes 63 % of what it can) and emptied when full.

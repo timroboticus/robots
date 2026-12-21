@@ -21,14 +21,20 @@ LIMITS = {j["name"]: (j["torque_limit_nm"], j["peak_torque_nm"]) for j in json.l
 
 
 def build(load_kg: float, both: bool) -> tuple[mj.MjModel, mj.MjData]:
+    """With the hands team's grippers if the body has them (`hands=True`), else with an estimated one."""
     spec = mj.MjSpec.from_string(open(XML).read())
     for side in ("left", "right"):
-        hand = spec.body(f"arm_{side}_hand_link")
-        g = hand.add_body(name=f"{side}_gripper", pos=[-0.015, 0, -0.10])
-        g.add_geom(type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.01, 0, 0], mass=GRIPPER_KG, contype=0, conaffinity=0)
-        hand.add_site(name=f"{side}_grip", pos=GRIP_AT)
+        if spec.body(f"hand_{side}_palm"):
+            hand = spec.body(f"hand_{side}_palm")
+            at = [0, 0.0195 if side == "right" else -0.0195, -0.085]  # between the pads
+        else:
+            hand = spec.body(f"arm_{side}_hand_link")
+            at = GRIP_AT
+            g = hand.add_body(name=f"{side}_gripper", pos=[-0.015, 0, -0.10])
+            g.add_geom(type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.01, 0, 0], mass=GRIPPER_KG, contype=0, conaffinity=0)
+        hand.add_site(name=f"{side}_grip", pos=at)
         if load_kg and (both or side == "right"):
-            p = hand.add_body(name=f"{side}_load", pos=GRIP_AT)
+            p = hand.add_body(name=f"{side}_load", pos=at)
             p.add_geom(type=mj.mjtGeom.mjGEOM_SPHERE, size=[0.01, 0, 0], mass=load_kg, contype=0, conaffinity=0)
     m = spec.compile()
     return m, mj.MjData(m)
@@ -112,12 +118,13 @@ def legs(h, k, a, s, e, roll=0.0):
 
 
 def above_floor(m, d) -> bool:
-    """Every shape but the soles at least 5 mm above the floor."""
+    """Every shape but the soles at least 5 mm above the floor, the grippers' not below it."""
     soles = feet(m)
     for g in range(m.ngeom):
         if g in soles or m.geom_bodyid[g] == 0 or m.geom_contype[g] == 0:
             continue
-        if corners(m, d, g)[:, 2].min() < 0.005:
+        gripper = m.body(m.geom_bodyid[g]).name.startswith("hand_")
+        if corners(m, d, g)[:, 2].min() < (-0.001 if gripper else 0.005):
             return False
     return True
 
