@@ -5,6 +5,7 @@
 #   scripts/local.sh test [module...]   # default: the modules that changed since their last tag
 #   scripts/local.sh install            # robots-gym and perception into artifacts/venv; robots-gym as
 #                                       # the released wheel if nothing under it changed
+#   scripts/local.sh rooms ARGS...      # the objects module's rooms example, release build
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -91,6 +92,12 @@ run_tests() {
 
 case ${1:-} in
   install) install ;;
+  rooms)
+    shift
+    use_siblings objects modules/objects/Cargo.lock
+    ROBOTS_OBJECTS=${ROBOTS_OBJECTS:-$root/artifacts/objects} \
+      cargo run --quiet --release --manifest-path modules/objects/Cargo.toml --example rooms "${args[@]}" -- "$@"
+    ;;
   test)
     shift
     if [ $# = 0 ]; then mapfile -t modules < <(changed); else modules=("$@"); fi
@@ -98,7 +105,7 @@ case ${1:-} in
     run_tests "${modules[@]}"
     ;;
   *)
-    sed -n '2,7s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,8s/^# \{0,1\}//p' "$0" >&2
     exit 1
     ;;
 esac
