@@ -34,25 +34,58 @@ An interior expert wrote down what real rooms are like (`docs/rooms/rooms.md`, `
 
 ## Consequences
 
-Measured on this computer. Generation: release build, 200 rooms per type, every room keeps every
-"must" rule. Simulation: the humanoid standing in a room of mess 2, 4 threads (`taskset -c 0-3`),
-3 rooms of 10 s each; "make" is generating and spawning, with laying down the cloth.
+Measured on this computer. Generation: release build, 200 rooms per type at mess 2, every room keeps
+every "must" rule. Simulation: the humanoid standing in a room of mess 2, 4 threads (`taskset -c
+0-3`), 3 rooms of 10 s each; "make" is generating and spawning, with laying down the cloth. The
+computer was shared with other jobs (load 17 to 23 on 16 cores), so the simulation's speeds are low
+and noisy.
 
-| Room | Make, mean (p95) | Tries | Furniture | Doors, drawers | Things | Clothes | Specks | Sim, no camera (worst) | Sim, camera 320×180 (worst) | Make in sim |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| living | 15 ms (57) | 1.8 | 5.2 | 0.7 | 6.6 | 0.4 | 15 700 | 10.1× (4.6×) | 3.0× (2.0×) | 0.3 s |
-| kitchen | 17 ms (53) | 3.9 | 10.9 | 13.4 | 7.2 | 0.3 | 20 500 | 4.4× (3.2×) | 2.4× (2.1×) | 1.3 s |
-| bedroom | 60 ms (175) | 20.3 | 3.5 | 3.1 | 2.3 | 2.2 | 11 100 | 4.3× (2.1×) | 3.6× (1.5×) | 4.7 s |
-| child | 8 ms (24) | 4.6 | 5.0 | 1.2 | 8.4 | 0.4 | 28 000 | 7.3× (6.1×) | 3.0× (2.7×) | 0.3 s |
-| hall | 1 ms (4) | 2.6 | 3.4 | 0.3 | 3.1 | 0.1 | 76 000 | 8.9× (8.1×) | 3.6× (3.1×) | 0.2 s |
-| office | 9 ms (29) | 4.8 | 5.5 | 1.0 | 10.4 | 0.0 | 11 400 | 6.5× (6.2×) | 3.2× (3.0×) | 0.2 s |
+| Room | Make, mean (p95) | Tries | Furniture | Doors, drawers | Things | Clothes | Specks | Sim (worst) | Make in sim |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| living | 113 ms (348) | 2.3 | 7.3 | 1.9 | 13.1 | 0.6 | 16 700 | 4.5× (2.4×) | 1.9 s |
+| kitchen | 29 ms (96) | 5.5 | 13.2 | 15.1 | 11.5 | 0.4 | 23 400 | 6.2× (2.4×) | 0.7 s |
+| bedroom | 23 ms (69) | 2.1 | 5.0 | 4.5 | 4.3 | 5.3 | 10 600 | 3.6× (2.3×) | 5.1 s |
+| child | 101 ms (252) | 1.4 | 6.0 | 2.8 | 27.8 | 2.2 | 29 500 | 3.2× (0.7×) | 2.8 s |
+| hall | 6 ms (18) | 1.4 | 4.2 | 0.7 | 9.1 | 0.4 | 76 400 | 6.7× (3.5×) | 0.2 s |
+| office | 21 ms (64) | 2.2 | 5.7 | 1.5 | 14.8 | 0.0 | 11 300 | 4.3× (3.4×) | 0.3 s |
 
-Every room runs faster than real time at 4 threads. Cloth that moves costs about 0.35 s per
-simulated second per garment (ADR 0030), so at most 5 garments per room by default.
+`rules.txt` (`go-task room:make -- --many 200 --mess 2`) also gives, per piece and per mess item,
+how often rooms hold it against the recipe; it should be at least 0.7 of it. After the interior
+expert's review the pieces are there (TV 0.84 of 0.95, wardrobe 0.86 of 0.85, nightstand 0.64 of
+0.85, kitchen table 0.52 of 0.70); what is short is mess on full surfaces (kitchen counters, the
+office desk) and items whose home is rare (hall wardrobe, umbrella stand).
+
+How the generator keeps rooms full:
+- A sofa and its TV bench are placed as a pair; if no wall across fits, the bench goes on a wall and
+  the sofa faces it, against the far wall or out in the room with a walkway behind.
+- An eat-in kitchen is decided first: larger, with its counters on one wall or in an L, and its
+  table against a wall. Counters run up to 5.5 m; gaps to a corner or wall are closed.
+- Items may have a second place (`or`), mirrors hang (`hung_m`), the wardrobe comes before the bed.
+- A piece is placed only where it leaves a person-wide path to every front and door (P1), where its
+  doors swing free (D7), and either touching or with room for the robot beside it (P5), except on
+  legs. Desks may stand over radiators.
+- A thing on the floor is placed only where the robot still reaches every place, thing and home it
+  reached before (P2), and not in front of what opens. A thing that doesn't fit is skipped, not the
+  rest of its item. Dirt the robot can't get to is left out.
+
+Physics of the pieces (the physicist's audit, section 11):
+- Magnet catches and the fridge's seal (20 to 40 N) are an engine `Catch` on the joint: it holds
+  with the full force when shut and lets go some 6 mm open.
+- Kitchen units and storage over 0.69 m are fixed, as if anchored to the wall as ASTM F2057 advises.
+  Low open storage stands free. Low storage with drawers or doors (bedside tables, TV benches,
+  pedestals) stands free with `free_storage`, off by default: free, a living room ran at half speed.
+- Drawer boxes have 3 mm hardboard bottoms and 8 mm backs: a drawer weighs about 3 kg, not 6.
+- Runner friction stays fixed: MuJoCo's `frictionloss` can't follow the load in the drawer, and
+  contacts between a drawer and its cabinet are excluded.
+
+Clothes: at most 8 per room. Cloth at rest costs nothing, but laying it down costs about 0.6 s a
+garment when the room is made, more among many things; 8 keeps a bedroom near 5 s. The spec's 12 to
+20 garments in a messy bedroom need a faster lay-down in the engine. Jackets and scarves are a
+T-shirt and a dish towel of heavier fabric (0.7 and 0.15 kg); towels are bath or dish towels.
 
 - Tests: same seed same room; 200 rooms per recipe keep every must rule; doors and drawers open to
-  their stops; `generate` unchanged.
+  their stops; cloth weighs what the room says; `generate` unchanged.
 - Open: door handles (0.95 to 1.05 m) are above the reach band, so doors are pushed by the leaf.
   The fridge's seal needs more than 22 N, so food goes to the cupboard. Soft-close and self-closing
-  hinges are not simulated. No sliding wardrobe doors. Toy counts are lower than `mess.csv`, for
-  speed. Halls have 2 to 3 doors, not 3 to 4: with more, nothing fits beside them.
+  hinges are not simulated. No sliding wardrobe doors. Kitchen counters hold too little mess:
+  plates and cups don't stack yet. Halls have 2 to 3 doors, not 3 to 4.
