@@ -40,8 +40,9 @@ With hands the operator moves the arms, and the designers' policy with these cor
 (ADR 0028). `configs/humanoid-legs-arms.toml` went on from this network for 45 minutes on the body with hands, with
 the arms of 70% of the robots moved by someone else at 2 rad/s (hanging, held in front as far as the operator likes,
 or anywhere), up to 0.5 kg pulling down on each hand; the network's own arm outputs are ignored there. It replaced
-`legs.bin` for a morning, and is now `legs-carry.bin`, used only with hands while the operator holds the arms more
-than 0.3 rad from hanging in any joint; `legs.bin` is the earlier network again. In our simulator, 10 s at 0.4 m/s and 5 s stopped, 20 times each, with hands:
+`legs.bin` for a morning; `legs.bin` is the earlier network again, always. For an hour it was `legs-carry.bin`, used
+while the operator held the arms more than 0.3 rad from hanging, but the clean rule raises its arms while walking
+(creeping up to furniture with a hand over an edge, backing off, pushing doors), and a kitchen fell as before. In our simulator, 10 s at 0.4 m/s and 5 s stopped, 20 times each, with hands:
 
 | Arms | Before: falls walking, stopping | Now |
 | --- | --- | --- |
@@ -56,6 +57,7 @@ As the only walking network it fell in the integration engineer's furnished clea
 20 rooms had falls, 5 while walking, and rooms 1, 5, 7 and 9 fell only with it. On the open floor, 10 s of each wish
 10 times with hands and the arms hanging, neither network fell (speeds within 0.06 m/s of each other), so what
 breaks it there isn't in these exams yet: the rooms' slow, stop-and-go walking near furniture, or the pads' no-slip
-solver, which the card leaves out. With the split, walking 10 s and stopping, 20 times, no robot fell with the arms
-hanging, the elbows at 45° or the forearms held in front. A legs network has to pass the old walking exams (10 s
+solver, which the card leaves out. A carrying network would need to beat `legs.bin` in those situations (an arm raised forward over an edge while
+walking slowly, backing off, pushing with a forearm, 0.5 kg carried in front, 50 runs each) and be chosen only while
+a hand holds something. A legs network has to pass the old walking exams (10 s
 walks, rooms, course) and the clean rooms before it replaces `legs.bin`.
