@@ -99,3 +99,67 @@ Next:
 - A higher rule that walks to the thing, kneels, closes the gripper when `true_hands_m`-like perception says the
   hand is there, and stands; then carrying with arms hanging.
 - The viewer has no key for kneeling yet.
+
+## Programs for kneeling, standing and stepping (2026-12-21, morning)
+
+The user lifted the card's limit; the processor must stay under 70 °C, so programs ran under a watchdog that caps
+their share. Times below are processor time per simulated robot-second.
+
+**A program for kneeling** (`rust/src/kneel.rs` in robots-gym), the physicist's kneel: shift onto the front foot,
+step the other back, lower onto its knee pad along his path (front hip -1.9, knee 2.44, ankle -0.39; rear knee 1.72,
+ankle 0.5), reach with the arm by inverse kinematics, and stand up again, each part a minimum-jerk move. It runs for
+`mode` 4 when there is no `kneel.bin`. It doesn't work: it falls in the step back, every time. Standing on one foot
+the stance hip's roll reaches its stop (0.17 rad of adduction) and needs about 11 N·m of the 12 N·m peak, the hip's
+yaw 7 to 9 N·m, and the trunk spins. A scripted step needs a better single-support balance than gravity feed-forward
+and feedback on the ankles and hips, which is all these programs have; that is what the card is for.
+
+**Standing** is `mode` 5, with 2 more numbers in the action (25 with hands): number 24 above 0 makes it stand still
+on both feet, balanced by a program (`rust/src/stance.rs`). It knows the body's masses (`rust/src/skeleton.rs`):
+each step it works out the torque gravity asks of each joint with the weight on the soles, feeds it forward, and adds
+feedback on the ankles (where the mass centre is against the plan) and the hips (the trunk's tilt), with a little
+integral. Above 0.5 the hand goes to the place in the kneeling numbers, gripper pointing down: the arm is solved
+every step from where the trunk is, starting from the last solution so it doesn't jump between ways of reaching, and
+from three arms held out when a new place comes. At 1 it may also bend its knees (up to 6 cm), lean (up to 0.4 rad)
+and turn its trunk (up to 0.2 rad) toward the place, choosing the posture whose legs' torques stay under 70% of
+what their motors bear for long and whose hand misses least. Number 25 asks for a step (5 to 20 cm, or a turn): it
+falls, as the kneel does.
+
+`humanoid reach` in training: 40 places 0.3 to 0.7 m ahead of the trunk, 0.45 to 0.9 m high and 0.15 m to either
+side, held 6 s, on the milled-jaw body (17.94 kg):
+
+| | Within 2 cm | Within 5 cm | Fell | Trunk moved |
+| --- | --- | --- | --- | --- |
+| Upright (24 at 0.75) | 12 of 40 | 19 | 0 | 2 cm at most |
+| Leaning (24 at 1) | 16 of 40 | 24 | 0 | 3 cm at most |
+
+Best at 0.4 to 0.5 m ahead (1 cm at every height); 0.3 m is too near for a hand pointing down (5 to 16 cm), and at
+0.7 m it falls short by 12 to 20 cm. Leaning gains most low and near (0.3 m ahead, 0.45 m high: 7/5 to 5/2 cm; 0.9 m
+high: 10/10 to 4/1). It took 0.1 s of processor per simulated robot-second. Earlier versions leant up to 0.6 rad and
+fell in 8 of 40; limiting the legs' steady torque and keeping the place fixed while the trunk moved (the operator
+re-measures it every step) fixed that.
+
+**On the card** (one job at a time, logged in training's `runs/card-log.txt`), all on the milled-jaw body unless
+said:
+
+- `getup-hands-2` (45 min, STS3250 body): getting up again with a price on the grippers touching the floor. Not
+  examined or shipped: the hands changed again since, and a slip clutch for the gripper servo is coming, so getting
+  up with hands is trained last, on the final body.
+- `kneel-low-1` (45 min, `configs/humanoid-kneel-low.toml`, from scratch): things 0 to 4 cm high, 0.15 to 0.4 m ahead
+  and 0.15 to 0.3 m aside, knees landing at most 0.25 m/s, a price on the hips' heat. In our simulator, 100 things
+  with damage on: the hand within 3 cm for 0.5 s for 45, nearest 3.2 cm (median), none fell, all stood again, hottest
+  motor 37.8 °C (an elbow), no part broke. It still bows: the trunk goes down to 45.5 cm. Shipped as `kneel.bin`, as
+  it beats the program, which falls every time.
+- `legs-arms-1` (45 min): the walking corrections with arms that others move and loads; see ADR 0018. With the
+  elbows at 45° or the forearms held in front, 0 of 20 fell instead of 3 and 14. Shipped as `legs.bin`.
+- `step-1` (60 min, `configs/humanoid-step.toml`, `gpu/step.py`, from scratch): from standing, the middle of the feet
+  to a place 5 to 20 cm away, turned by up to 0.5 rad, while the arms are moved by others with up to 0.5 kg in each
+  hand; the operator gives the place every step, as for kneeling.
+  Shipped as `step.bin`: while number 25 is above 0 it drives the legs and the program stands aside; then the
+  program holds it again. In our simulator (`humanoid step`, 50 times, 4 s to step, 2 s to stand still, arms as
+  walking wants): within 2 cm 50 of 50, within 1 cm 38, median 0.5 to 1.1 cm for 5 to 20 cm, turns of 0.3 rad
+  0.02 rad off, none fell, 0.09 s of processor per simulated robot-second. In the first exam 12 of 50 fell within
+  0.8 s of starting: the program had been told to stand while the robot was still settling after being put down, and
+  held them leaning (trunk's up 0.93 to 0.99). Begun after 1 s of settling, none fell.
+- `kneel-low-2` (45 min, `configs/humanoid-kneel-further.toml`, from `kneel-low-1`): things further away (0.15 to
+  0.55 m ahead, 0.15 to 0.35 m aside). On the same 100 things as above, 34 instead of 45: not shipped.
+- The card stood idle for 40 minutes after it, as the processor's heat held the other teams back.
