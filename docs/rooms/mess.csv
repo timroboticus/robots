@@ -1,0 +1,72 @@
+room,item,coco_class,where_it_lies,p_present_messy,count_messy,how_it_lies,home,how_it_goes_home,asset,source
+living,cup or mug,cup,coffee table 0.5; side table 0.2; TV bench 0.1; floor by sofa 0.1; windowsill 0.1,0.9,1-4,upright 0.8 tipped 0.2; may hold liquid 0.3,kitchen sink (or to-kitchen tray),carry,have (mug*),est.
+living,plate,,coffee table 0.6; sofa seat 0.1; floor by sofa 0.2; side table 0.1,0.6,1-3,flat; crumbs 0.1-1 g around it,kitchen sink (or to-kitchen tray),carry,gso Threshold_Bistro_Ceramic_Dinner_Plate_Ruby_Ring,est.
+living,bowl (snacks),bowl,coffee table 0.6; sofa seat 0.2; floor 0.2,0.5,1-2,upright; crumbs around,kitchen sink (or to-kitchen tray),carry,have (bowl*),est.
+living,bottle,bottle,coffee table 0.5; floor by sofa 0.5,0.3,1-2,upright 0.6 lying 0.4,kitchen counter (recycling),carry,have (bottle*),est.
+living,remote control,remote,sofa seat 0.4; armchair 0.2; coffee table 0.3; floor 0.1,0.9,1-2,flat,TV bench top or tray on coffee table,carry,build,est.
+living,game controller,,coffee table 0.4; sofa 0.4; floor 0.2,0.3,1-2,flat,TV bench top,carry,ph gamepad (check size),est.
+living,book or magazine,book,sofa seat 0.3; coffee table 0.4; floor by sofa 0.3,0.7,1-5,flat 0.6; open face-down 0.2; standing 0.2,bookshelf,carry; stand upright,gso Eat_to_Live_..._Book; build,est.
+living,cushion,,floor in front of sofa 0.6; armchair 0.2; other end of sofa 0.2,0.6,1-3,flat or on edge,sofa back corners,carry; place upright,ph throw_pillows_01 (split),est.
+living,blanket / throw,,sofa seat crumpled 0.6; floor 0.4,0.5,1,crumpled heap 0.4-0.6 across,folded over sofa arm or in a basket,fold (v2) or carry,build (cloth),est.
+living,toys (family with child),various,floor near sofa and rug 0.8; sofa 0.2,0.4,2-10,random yaw; clusters of 2-5,toy basket or child's toy box,carry,gso toys (assets.csv),est.
+living,socks / shoes,,floor by sofa 0.8; under coffee table 0.2,0.3,1-2 pairs or 2-4 socks,split pairs,hall shoe rack / laundry basket,carry,gso shoes; build socks,est.
+living,laptop / phone,laptop / cell phone,sofa 0.5; coffee table 0.4; floor 0.1,0.5,1-2,flat closed,desk or charging spot on sideboard,carry,have laptop; build phone,est.
+living,newspaper / papers,,coffee table 0.5; floor 0.3; sofa 0.2,0.4,1-5,flat or loosely folded,paper basket / recycling,carry,ph office_notepads; build,est.
+living,bag,backpack / handbag,floor by sofa or door 0.8; armchair 0.2,0.3,1,upright 0.6 on its side 0.4,hall hook or bench,carry,have backpack*,est.
+living,chairs and doors,,dining chairs pulled out; TV bench door or drawer open,0.5,1-2,ajar 5-30 deg or fully open,closed / pushed in,push,—,est.
+kitchen,dirty plate,,counter by sink 0.5; table 0.4; on hob 0.1,0.9,2-6,stacked 2-4 (0.5) or single,sink or dishwasher,carry; stack,gso plates,est.
+kitchen,cup or mug,cup,counter 0.5; table 0.4; windowsill 0.1,0.9,2-5,upright 0.9,sink or dishwasher,carry,have,est.
+kitchen,glass,wine glass,counter 0.5; table 0.5,0.6,1-4,upright,sink or dishwasher,carry,build,est.
+kitchen,bowl,bowl,table 0.5; counter 0.5,0.8,1-4,upright; may be stacked,sink or dishwasher,carry,have,est.
+kitchen,cutlery,fork / knife / spoon,table 0.4; counter 0.4; in plates 0.2,0.8,3-10,flat,sink or dishwasher basket; clean ones to cutlery drawer,carry,ph fish_knife / wooden_spoon; fork missing,est.
+kitchen,pan or pot,,on hob 0.7; counter 0.3,0.6,1-2,upright; handle sticking out 0.05-0.15 over the front,sink,carry,gso Chefmate_8_Frypan; ph pot_enamel_01,est.
+kitchen,cutting board,,counter 1.0,0.5,1,flat,upright at back of counter or in drawer,carry,ph wooden_cutting_board,est.
+kitchen,food package (cereal / bread / milk),,counter 0.6; table 0.4,0.6,1-4,upright 0.7,cupboard or fridge,carry; open door,gso Vans_Cereal_Honey_Nut_Crunch_11_oz_box; ph hamburger_buns,est.
+kitchen,fruit,apple / banana / orange,counter 0.5; table 0.5,0.4,1-4,loose,fruit bowl on counter,carry,have apple / bananas; ph lemon,est.
+kitchen,bottle,bottle,counter 0.6; table 0.4,0.5,1-3,upright,fridge or recycling,carry,have,est.
+kitchen,dish towel,,floor 0.3; chair back 0.3; counter 0.4,0.4,1,crumpled or over an edge,hook or oven handle,carry; hang (v2),gso Cole_Hardware_Dishtowel_Blue,est.
+kitchen,food bits on floor,,floor in front of hob and sink; under table,0.7,5-30,single pieces 5-30 mm,waste bin or vacuum,pick / vacuum,build (small rigid bits),est.
+kitchen,doors and drawers,,a base cabinet door or drawer left open,0.4,1-2,ajar 10-40 deg or 0.05-0.30 out,closed,push,—,est.
+kitchen,chairs,,pulled out from table,0.7,1-4,0.20-0.45 out; yaw +-20 deg,pushed in,push,have,est.
+bedroom,clothes on bed,,bed top 1.0,0.8,2-6,crumpled heaps or flat,laundry basket 0.6; wardrobe or drawer 0.4,carry,build (cloth or rigid heap),est.
+bedroom,clothes on floor,,floor beside bed 0.5; in front of wardrobe 0.3; by laundry basket 0.2,0.7,2-8,crumpled 0.20-0.45 across,laundry basket,carry,build,est.
+bedroom,clothes on chair,,chair seat and back 1.0,0.5,2-5,over the back or heaped,wardrobe 0.5 / laundry 0.5,carry,build,est.
+bedroom,socks,,floor by bed 0.6; floor anywhere 0.4,0.6,2-6,single,laundry basket,carry,build,est.
+bedroom,shoes,,floor by bed 0.5; by door 0.5,0.4,1-2 pairs,split pairs,hall shoe rack or wardrobe floor,carry,gso shoes,est.
+bedroom,cup or glass,cup / wine glass,nightstand 0.7; floor by bed 0.3,0.6,1-2,upright,kitchen sink (or to-kitchen tray),carry,have,est.
+bedroom,book,book,nightstand 0.5; bed 0.3; floor 0.2,0.6,1-3,flat or open face-down,nightstand top or bookshelf,carry,build,est.
+bedroom,towel,,bed 0.5; floor 0.3; chair 0.2,0.3,1,crumpled,laundry basket or hook,carry,gso Provence_Bath_Towel_Royal_Blue (folded),est.
+bedroom,pillow,,floor beside bed 1.0,0.3,1-2,flat,head of bed,carry,ph throw_pillows_01 (split),est.
+bedroom,bag,backpack / handbag,floor 0.7; bed 0.3,0.3,1,upright or on its side,wardrobe floor or hall hook,carry,have,est.
+bedroom,wardrobe door or drawer open,,wardrobe or chest,0.5,1-2,ajar 5-30 deg or fully open; drawer 0.05-0.30 out,closed,push,—,est.
+child,small toys (figures / cars / animals),various (car / truck / horse / elephant / dog / bird),floor within 1.5 m of rug or storage 0.6; anywhere 0.3; on or under bed 0.1,0.95,10-30,random yaw; clusters of 3-15 with 0.05-0.40 spacing,toy bins or toy box,carry,gso toys,est.
+child,building blocks,,floor on rug 0.8; elsewhere 0.2,0.5,10-30,one cluster 0.3-0.8 across; 0.2 stacked 2-4 high,toy bin (blocks),carry or sweep into bin,gso 50_BLOCKS / build cubes 0.03-0.05,est.
+child,plush toys,teddy bear,floor 0.5; bed 0.5,0.8,2-6,on side or back,on the bed by the pillow or toy box,carry,have teddy; gso Little_Big_Planet_3_Plush_Edition,est.
+child,balls,sports ball,floor anywhere 0.7; under bed or furniture 0.3,0.5,1-3,rolled to a wall or into a corner,toy box,carry,have (football / baseball),est.
+child,books,book,floor 0.6; bed 0.3; table 0.1,0.7,2-8,flat or open,bookshelf,carry; stand upright,build,est.
+child,crayons / pencils,,table 0.6; floor 0.4,0.5,5-20 (or 1-2 boxes),loose,pencil case or box on table/desk,carry,gso Crayola_Crayons_24_count; Big_Dot_Aqua_Pencil_Case,est.
+child,puzzle or board game pieces,,floor on rug 0.8; table 0.2,0.4,5-20,flat,game box on shelf,carry,gso Melissa_Doug_Chunky_Puzzle_Vehicles,est.
+child,clothes,,floor 0.7; bed 0.3,0.7,2-8,crumpled,laundry basket,carry,build,est.
+child,shoes,,floor by door 0.6; anywhere 0.4,0.3,1-2 pairs,split pairs,hall shoe rack,carry,gso shoes (small),est.
+child,backpack,backpack,floor 0.8; bed 0.2,0.5,1,upright or on its side,hook or chair,carry,have backpack_kids,est.
+child,cup / plate,cup,table 0.6; floor 0.4,0.3,1-2,upright,kitchen sink (or to-kitchen tray),carry,have,est.
+child,toy box lid / bins,,toy box lid left open; bins pulled out,0.5,1,lid open 90 deg; bin 0.1-0.3 out of its cube,lid closed; bin pushed in,push,—,est.
+hall,shoes,,floor within 1.0 m of front door 0.7; by shoe rack 0.3,0.95,2-8 pairs,split pairs; 0.2 on their side; yaw random,shoe rack (pairs side by side toes to the wall),carry; pair,gso shoes,est.
+hall,boots,,floor by door 0.8; on doormat 0.2,0.5,1-2 pairs,upright 0.7 fallen 0.3,shoe rack bottom shelf or tray,carry,have boots; gso UGG_Bailey_Button_Womens_Boots_Black_7,est.
+hall,bag,backpack / handbag,floor 0.7; bench 0.3,0.7,1-3,upright or on its side,hook or bench,carry; hang (v2),have backpack,est.
+hall,jacket / scarf / hat,,floor 0.4; bench 0.6,0.5,1-3,crumpled or draped,coat hook,carry; hang (v2),gso DPC_Handmade_Hat_Brown; build jacket,est.
+hall,umbrella,umbrella,floor 0.7; leaning on wall 0.3,0.3,1,lying or leaning,umbrella stand,carry,build,est.
+hall,mail / papers,,floor within 0.8 m of door 0.7; table 0.3,0.5,1-5,flat,hall table or basket,carry,build (thin box),est.
+hall,keys,,floor 0.3; bench 0.3; table 0.4,0.4,1,flat,bowl on hall table,carry,build,est.
+hall,grocery bag,,floor by door 1.0,0.3,1-2,upright,kitchen counter,carry,build,est.
+hall,toys / balls,sports ball,floor 1.0,0.3,1-3,random,child's toy box,carry,have,est.
+office,papers,,desk 0.6; floor round chair 0.3; chair 0.1,0.9,5-30 sheets (in 1-5 piles),flat; piles of 1-20,stack on desk corner / tray / pedestal drawer,carry; stack,build (thin boxes),est.
+office,cup or mug,cup,desk 0.8; shelf 0.1; floor 0.1,0.8,1-4,upright,kitchen sink (or to-kitchen tray),carry,have,est.
+office,books,book,desk 0.5; floor 0.3; chair 0.2,0.6,2-6,flat or open,bookshelf,carry,build,est.
+office,pens,,desk 1.0,0.7,2-8,loose,pen cup or pedestal drawer,carry,ph stationery_supplies,est.
+office,paper balls / wrappers,,floor round waste basket 0.7; desk 0.3,0.4,1-5,loose,waste basket,carry,build,est.
+office,plate / bowl,bowl,desk 1.0,0.3,1-2,upright,kitchen sink (or to-kitchen tray),carry,have,est.
+office,bottle,bottle,desk 0.6; floor 0.4,0.4,1-2,upright,kitchen or recycling,carry,have,est.
+office,bag,backpack,floor 1.0,0.4,1,upright,hall hook,carry,have,est.
+office,office chair,chair,pulled out and turned,0.8,1,0.30-0.60 out; yaw +-45 deg,pushed under desk,push,ph modern_arm_chair_01 / SchoolChair_01,est.
+office,pedestal drawer open,,pedestal,0.3,1,0.05-0.30 out,closed,push,—,est.

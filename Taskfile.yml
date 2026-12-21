@@ -150,6 +150,15 @@ tasks:
       - task: room:open
         vars: { MODE: goto, ARGS: "{{.CLI_ARGS}}" }
 
+  room:make:
+    desc: "Walk the humanoid through a room from a recipe: -- [living|kitchen|bedroom|child|hall|office] [room number] [--mess 0-3]; or -- --many N [--out DIR] for a contact sheet and the rules' pass rates"
+    cmds:
+      - |
+        case " {{.CLI_ARGS}} " in
+          *" --many "*) scripts/local.sh rooms {{.CLI_ARGS}} ;;
+          *) "{{.TASK_EXE}}" room:open MODE=make ARGS="{{.CLI_ARGS}}" ;;
+        esac
+
   room:open:
     internal: true
     preconditions:
