@@ -178,3 +178,30 @@ said:
   mostly with a knee pad down, and the hips' heat costs 1.0. In practice 35% of tries held the hand there on a knee,
   but most of those began kneeling; in our simulator, standing in front of 100 things, 11 reached, still bowing (45.2
   cm), none fell: not shipped. From standing it doesn't find the way down onto a knee.
+
+- `kneel-lunge-1b` (45 min, `configs/humanoid-kneel-lunge.toml`, from `kneel-knee-1`): a third of the tries begin in
+  the physicist's lunge. In our simulator it brings the hand within 3 cm of 73 of 100 things (2.6 cm median), but by
+  lying down: the trunk goes to 6.4 cm and all 100 fell, none stood again. Not shipped.
+
+Card time in all: about 476 minutes, 362 of them after the limit was lifted (logged per run in training's
+`runs/card-log.txt`).
+
+**Shipped on robots-gym's `clean` branch**: `kneel.bin` (`kneel-low-1`) and `step.bin` (`step-1`); the programs for
+standing, reaching and kneeling; `true_feet_m`. `legs.bin` and `getup-hands.bin` are unchanged.
+
+**In the integration engineer's clean rooms** (20 rooms, 87 tasks): 1 task done, 6 rooms fell (4 walking after
+kneeling or reaching, 1 kneeling, 1 reaching). The kneeling hand stops 6 to 7 cm above the floor when told to go to
+it (0 to 3 cm is needed); in the open, things 0 to 4 cm high, it came within 3.2 cm (median). Stepping as documented
+fell in 4 of 11 rooms, with a goal given once in 4 of 4.
+
+Open:
+
+- Kneeling: none of the networks goes down onto a knee from standing; they bow, and the hand stays a few cm above
+  the floor. Practice states along the physicist's way down (a movement search, ADR 0013) are the next try; the
+  program falls in the step back, as single support isn't balanced.
+- Stepping near furniture and on rugs: the exams are on an open, flat floor; practice needs furniture, rugs and
+  what the clean rule does around a step (arms over an edge, the hand's place in the same numbers).
+- Walking after kneeling or reaching: the hand-over back to walking should be examined (it fell in 4 rooms).
+- `step-2` fell in our simulator although it practised well; why is open.
+- Getting up with hands waits for the gripper's slip clutch on the humanoid (the engine has it).
+- A carrying network must beat `legs.bin` in the clean rule's situations before it is chosen (ADR 0018).
