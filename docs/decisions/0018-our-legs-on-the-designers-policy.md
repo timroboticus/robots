@@ -70,3 +70,14 @@ without hands (run `legs-hard`), then 45 with `configs/humanoid-legs-arms.toml` 
 robot exported with hard contacts. That network is `legs.bin` now. In our simulator, with hands, 50 times each: 0 falls
 in any of the 9 walking wishes, and 0 in 10 s at 0.4 m/s and 5 s stopped with the arms hanging, at 45° or held in front.
 In the 20 rooms of the cleaning exam it fell in 7 (6 walking).
+
+## Amendment 2026-12-21: short turns that stick, slow walks
+
+Driven by its camera alone, the robot turned 60 to 75 % of a short turn and turned part of it back once stopped, and
+walking at 0.1 m/s took it 0.12 m in 3 s instead of 0.3. The reward for the turn and the speed forgave that much. It
+practised 45 minutes more (`configs/humanoid-legs-precise.toml`, run `legs-precise`, from `legs-arms-hard`, on the head of
+ADR 0033): rewards for a narrower match, and a price on how far it is from where the wish since it was made would have
+taken it, ahead, aside and turned; wishes that change 0.4 to 1.5 times a second; straight walks from 0.1 m/s. That
+network is `legs.bin` now. On the spot, 16 robots each: asked 0.15 to 1.2 rad in 0.5 or 1 s it turns 87 to 97 % of it
+and turns back no more than 0.06 rad; in 3 s at 0.1, 0.15, 0.25 and 0.4 m/s it goes 0.29, 0.43, 0.70 and 1.14 m. With
+hands, 50 times each, 0 falls in any of the 9 walking wishes, at the same speeds, and in the three ways of carrying.
