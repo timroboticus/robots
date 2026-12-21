@@ -117,7 +117,7 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
 - Tests (`cloth::tests`), most of them the checks of the physics audit (docs/physics/cleaning-audit.md, section 10): a parallel
   gripper (two printed fingers with rubber pads, μ 0.5, squeezed by 10 N) takes a hand towel off a rail, carries it 1.6 m high
   and drops it into a laundry basket; picks a T-shirt out of the middle of each of 10 crumpled heaps and carries it over the basket (7 of 10
-  carried, 2 of them let go into the basket; 9 and 3 before heaps were moved to their pose); a towel hangs on a 2 cm rail at four offsets of its grid; woken heaps lie still;
+  carried, 5 of them let go into the basket); a towel hangs on a 2 cm rail at four offsets of its grid; woken heaps lie still;
   heaps stay on a 5 mm rug; cloth on a board (μ 0.3) stays at 28° and slides at 34°; a garment laid on a 36° slope is still
   awake when the world starts; a scale under a dish towel reads 0.681 N of 0.680 N; a crumpled garment rests and sleeps;
   wind blows a hanging towel aside; garments move the same on any number of threads.
@@ -138,7 +138,7 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
 
 ## Open
 
-- **Letting go.** A T-shirt picked from the middle of its heap is carried in 7 of 10 seeds, but stays on the open fingers in 5:
+- **Letting go.** A T-shirt picked from the middle of its heap is carried in 7 of 10 seeds, but stays on the open fingers in 2:
   pressed in 4 cm to feel the heap, the fingers end up inside folds, and the shirt's own tension around them holds it by
   friction. The humanoid's gripper (ADR 0028), one fixed jaw and one moving, is worse at it: the towel from the rail stayed on
   its fixed finger after the hand had opened and backed off 5 cm; with two moving jaws it drops. A robot will have to shake or
@@ -146,7 +146,9 @@ and bending isn't supported with our `implicitfast` integrator. Five garments wo
 - **Static friction against fingers and cloth.** Points resist only the slip of the step, so cloth creeps where it should stick:
   on a rubber pad (μ 0.5) at 22° 3.9 mm in 4 s (40.6 mm before the pinch change), towel on towel at 28° 36 mm (should hold below
   35°). On a board (μ 0.3) it holds at 28° and slides at 34°, as it should.
-- The test gripper's jaws close until the pads touch and push into that limit, which MuJoCo makes soft: with nothing between
-  them they go a little past it (the audit measured 2 mm). With cloth between, the cloth stops them.
+- The test gripper's jaws stop 0.5 mm before the middle, as real parallel grippers do. When the pads could close until they
+  touched, they met through the towel and the hold rested on MuJoCo's pad-on-pad contact; once pads stopped slipping within
+  two steps (sim.rs, pads), the towel was squeezed out. The limit is soft: a jaw goes a little past it (the audit measured
+  2 mm).
 - Awake garments run on the compute threads but, with about 0.1 ms of work per garment and step, don't gain yet on a loaded
   machine; whole steps of a garment per task should.
