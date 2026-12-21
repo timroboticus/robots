@@ -116,9 +116,11 @@ A slip clutch on the horn would save them; the engine has no clutch yet.
 ## Consequences
 
 - Policies can hold light things and steer the arms; old networks and worlds are untouched.
-- With hands it gets up with its own network, `getup-hands.bin` (ADR 0031), trained on the printed jaw; the
-  milled one weighs 59 g more.
-- The designers' policy falls when the forearms are held ahead, and in 1 of 20 walks with the elbows at 45°.
+- With hands it gets up with its own network, `getup-hands.bin` ([ADR 0031](0031-kneeling-to-pick-things-up.md)),
+  trained with the knee pads on the printed jaw: 195 of 200 falls in the open, with the jaws shut. The milled jaw
+  weighs 59 g more.
+- The designers' policy falls when the forearms are held ahead, and in 1 of 20 walks with the elbows at 45°
+  (3 of 20 with the printed jaw).
   Carrying in front needs a walking policy trained with arms that others move.
 - With the elbows bent it must not stop; lower the arms first, or train a walking policy with arms that others
   move.
