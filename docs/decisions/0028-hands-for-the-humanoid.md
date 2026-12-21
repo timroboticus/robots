@@ -147,7 +147,8 @@ side it lands on), with the corrected starts:
 | Now, with the clutch (chosen) | 376 | 0, 0 | 0 | 0 |
 
 With the clutch the jaws reach at most 93 % of what breaks them, the palms 95 %; lying still after the same falls
-(no network) nothing breaks either. The gears' load of up to 1.2 is the drive's current, not its teeth (audit
+(no network) nothing breaks either. The exam as `training humanoid getup --hands` runs it (200 falls, 50 from each
+side): 98 % stand up within 10 s, and nothing of the hands or knees breaks; the jaws reach 81 %. The gears' load of up to 1.2 is the drive's current, not its teeth (audit
 12d). The palm that broke without the clutch did so before the robot began to get up.
 
 The clutch costs little time: four robots walking in furnished rooms on 4 threads, without a camera, take
