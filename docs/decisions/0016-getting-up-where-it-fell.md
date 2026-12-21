@@ -35,3 +35,6 @@ movements hit something.
 - What helps beside things is mostly trying again, not another way. Really different movements need a search for each kind
   of place, as was done for the open floor, and the network would have to be rewarded for keeping them apart.
 - Narrow gaps and low tables remain unsolved.
+- With grippers and knee pads (`hands=True`, ADR 0028) it has a network of its own, `getup-hands.bin`, trained the
+  same way for 30 minutes from this one: 195 of 200 on open floor, and 37, 35, 43, 6 and 2 of 50 beside a wall, in a
+  corner, on steps, under a table and between two objects ([ADR 0031](0031-kneeling-to-pick-things-up.md)).
