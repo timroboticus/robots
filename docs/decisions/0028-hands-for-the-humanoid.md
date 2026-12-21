@@ -84,8 +84,8 @@ furnished room on 4 threads, without a camera, a simulated second takes 89 ms wi
 ## Consequences
 
 - Policies can hold light things and steer the arms; old networks and worlds are untouched.
-- With hands it can't get up after a fall until `getup.bin` is trained again with them
-  and the knee pads.
+- With hands it gets up with `getup-hands.bin`, trained with them and the knee pads: 195 of 200 falls in the open,
+  with the jaws shut. Its jaws break in about a third of falls ([ADR 0031](0031-kneeling-to-pick-things-up.md)).
 - The designers' policy falls when the forearms are held ahead, and in 3 of 20 walks with the elbows at 45°.
   Carrying in front needs a walking policy trained with arms that others move.
 - With the elbows bent it must not stop; lower the arms first, or train a walking policy with arms that others
