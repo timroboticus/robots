@@ -69,3 +69,25 @@ seeds), four changed, all health signals of robots that have such shapes:
 The duck's PLA foot took loads above PLA's endurance at each step while its TPU soles did the stepping, so the
 "feet, about 15 h" above was too short for the duck. The old numbers were wrong, so the change stays. A bare hard link
 on a hard floor is still judged by its section, not by contact pressure: that needs a stiffness for every material.
+
+## Amendment 2026-12-21: clutches, and parts that a link carries
+
+From the hands engineer's fall study (ADR 0028) and `docs/physics/cleaning-audit.md`, section 12.
+
+- **Clutch.** A drive may have a slip clutch between its gears and its joint (`JointControl.clutch`, framework
+  `clutch` on a joint): the motor turns a horn of its own, which turns the joint through dry friction up to
+  `slip_nm`. Its gears are loaded with what the clutch passes on, not with the motor's inertia times what a blow
+  does to the joint. Slipping warms the motor by torque × slip speed and wears it by the turns slipped over
+  `life_turns`, a figure that makers give (a Polyclutch: 20–30 million turns at its rated heat). The encoder is on
+  the horn, so a slip shifts the joint against its command.
+- **Carried parts.** The section rule judged a link by the shape nearest its joint, which could be a part that it
+  carries: the gripper's jaw was judged as a beam of steel, its bearing. A shape may now be `carried` (framework:
+  `carried: true` on a link's part), and the rule takes the link's other solid shapes. Not the default, since a
+  servo's case is often what holds a printed arm together.
+
+- **Starts that are not falls.** Broken palms and jaws in the getting-up exam with grippers came from the start, not
+  the fall: a random posture put a gripper into the floor or into the robot's own legs, and MuJoCo pushed it out
+  with hundreds of newtons. Those starts are drawn again or lifted now (robots-gym). Damage needs a world that
+  begins at rest, without shapes inside each other.
+
+Both rules are opt-in: every signal of the seven worlds is the same to the last bit (`measure/record.py`).

@@ -50,6 +50,10 @@ settings our engine compiles (`common.py`), or the models that the engine export
 | 11c | Tipping | all built furniture is welded to the floor | free-standing chests tip with 15–22 kg on an open drawer, a bedside table with 3 kg | some | for the room engineers |
 | 11d | Things in a drawer that is shut hard | slide as Coulomb friction says | | | right |
 | 11e | Rugs | no rolling resistance; edges 0.5–1.5 cm | | yes | carpet rolls at 1 mm (C_rr 0.027 for a baseball); feet cross 1.5 and 2.5 cm edges |
+| 12a | Blows that turn a gripper's jaw | reach the gears through the motor's inertia: about 1 fall in 8 breaks them | a slip clutch passes only its slip torque | yes | `Clutch` in engine (opt-in) |
+| 12b | A bearing at a hinge | judged as a beam of steel 6 × 19 mm | passes the load into the link | yes | `carried` shapes and parts (opt-in); the humanoid's bearings have it |
+| 12c | MuJoCo's warnings, broken palms and gears at the start | 12 % of fallen starts put a gripper up to 0.2 m into the floor, 5 % into its own legs | | yes | robots-gym draws again while a gripper is inside the robot, and lifts the start clear of the floor |
+| 12d | A clutch in the exam's falls | gears: 10 of 256 broken | none; 1–2 jaws in 128 break at their stop instead | partly | a stronger finger or a stop that gives (hands engineer) |
 
 Every existing world is the same to the last bit with the changes of sections 1–6: all 343 signals of seven worlds (rover in an
 arena, in a furnished room and in a storm, humanoid, duck, arm, LeKiwi in a furnished room), 60 steps, three seeds,
@@ -615,6 +619,105 @@ thick and walked on (`measure/rust/rug_edge_walker_snippet.rs`): its feet do not
 slide on the floor, curl at a corner or ruck up. A rug whose edge curls is the real trip hazard; that would need a
 cloth rug.
 
+## 12. Falls with hands: a clutch, bearings and the start in the air
+
+The hands engineer's fall study (ADR 0028, "Falls"): with milled jaws on bearings the jaws survive, but the gripper
+servos' gears broke in about one fall in eight, the palms broke in 3 and 4 of 200 falls, and MuJoCo warned in some.
+
+**A slip clutch (12a).** A blow that turns the jaw must turn the servo's motor through its gears: the gears see the
+reflected inertia of the motor (0.028 kg·m² at the STS3250's output) times the jaw's angular acceleration, 9.8 N·m
+(twice stall, the engine's breaking torque) at 350 rad/s². Small friction clutches exist for this: Huco/Vari-Tork
+friction clutches of 53 N·cm with 6 and 8 mm bores (RS 890-3036, 748-601), Dynatect's Polyclutch from 0.5 lb·in
+(0.06 N·m) in a size of 3/4 in (19 mm) up, Misumi's MSC miniature slip clutches from 0.01 N·m, all adjustable; a
+Polyclutch lasts 20–30 million turns slipping at its rated heat, and heat is what limits it (W = N·m × rad/s). A
+clutch horn for a servo would be one of these between the horn and the jaw.
+
+Now in `engine` (branch `clean`): `JointControl.clutch: Option<Clutch { slip_nm, life_turns }>`. The motor turns a
+horn of its own, a body on the same axis that carries the motor's reflected inertia, friction and damping, and the
+horn turns the joint through a MuJoCo tendon (joint minus horn) whose dry friction is `slip_nm`, as stiff as the
+engine's other dry friction (`solreffriction` of two steps). The gears are loaded with what the tendon passes on,
+never more than about the slip torque; while it slips, torque × slip speed warms the motor's case and the turns
+slipped over `life_turns` wear the motor's item. The encoder sits on the horn, so a slip shifts the jaw against its
+command, as on a real clutch. Test `a_servo_holds_a_load_until_it_is_too_heavy`: 0.49 N·m on a joint; a 1 N·m
+clutch holds it as the gears did (the arm within 0.01 rad of the servo), a 0.2 N·m clutch lets the arm swing down
+while the servo holds its horn at 0, its gears loaded to at most 0.067 of what breaks them, and it wears.
+A clutch is opt-in: without one, the model is the same to the bit. In MuJoCo alone (`measure/clutch.py`) such a
+tendon holds 0.3 and 0.45 N·m against a 0.5 N·m clutch (a creep of 0.0002 rad in 1 s) and slips above at 0.52–0.55 N·m.
+
+For the gripper: the jaw needs 0.8 N·m for a 10 N squeeze at its 8 cm pad and the STS3250 is rated for 1.57 N·m; a
+clutch above about 1.6 N·m passes every grasp. What it should be is in 12d.
+
+**Bearings are not beams (12b).** The engine judged a link by the section of its shape nearest the hinge. Parts that a
+link carries (`parts` in a design) become shapes with their mass, so the jaw was judged by its SKF 626 bearing as a
+beam of steel 6 × 19 mm, half filled. That is wrong in kind: a bearing passes the load into the link and is rated by
+its static load (950 N for a 626), and the link's own plates are what bend. Now `GeomDef.carried` marks such shapes,
+and health judges a body by its other solid shapes (their section and material), unless it has nothing else. Test
+`a_bearing_at_the_hinge_is_not_the_links_section`. In a design, a link's part with `carried: true` (framework) is such
+a shape; the humanoid's four bearings have it. It is not the default, because a part can be structure: the SO-101's
+links are bolted to its servos' cases, through which the load goes. A bearing's own static rating is not judged yet.
+
+**MuJoCo's warnings and the broken palms (12c).** Not the floor in a fall: the start. The getting-up exam starts a
+robot in the air (`fallen`), its trunk at 0.6 m turned any way and its legs and arms at any angle. With grippers the
+arm reaches 0.75 m from the trunk, and in 12 % of 2000 random postures (MuJoCo alone, `measure/fall_start.py`) a
+gripper starts below the floor, up to 0.2 m deep; MuJoCo pushes it out at once with more than 300 N. The same starts can put a gripper into the robot's own knee,
+hip or ankle: in MuJoCo alone 14 of 300 tosses had a gripper's box reach into another link's
+(`measure/fall_overlap.py`), and 8 of those 14 pushed it out with more than 300 N within 50 ms; of the other 286,
+none did. In the hands clone's simulator, of 256 starts (seeds 10000–10255, `measure/fall_first_step.py`), 3 had a
+broken jaw or palm after the first 50 ms (seed 10019: palm and jaw at once, the jaw at 4.4 times what breaks it;
+10103 a jaw; 10112 a palm). That is most of the palms in the exam.
+
+Now in `robots-gym` (branch `clean`): a fallen start with grippers draws its posture again (up to 50 times) while a
+shape of a gripper reaches into a shape of another link (framework's new `JointedBuild::overlaps`, boxes around the
+shapes, separating axes), and, if it would start in the floor, lifts it until its lowest point is 1 cm above
+(`FALL_CLEAR_M`, framework's `JointedBuild::lowest`). Robots without grippers draw as before; of the plain humanoid's
+starts, 0.2 % reached up to 1.5 cm into the floor and are now lifted, the others are as they were. In MuJoCo alone, 300 tosses lifted: none starts in the floor (36
+did), no contact on the floor passes 300 N in the first 50 ms (7 did). In the simulator, the same 256 starts: no
+broken jaw or palm at 50 ms (3 before).
+
+Six of the 256 still break a gripper's gears in the first 50 ms (1.2–2.6 times what breaks them; five before, the same
+kind). Those are real: in seed 10072 the gripper starts 6 cm above the floor, the arm's motors swing
+it down, and the jaw hits the floor at 40 ms; its palm takes a third of what breaks it. Any blow on a jaw is a blow
+on the servo's gears, as in a fall. In MuJoCo alone (`measure/clutch_fall.py`, 24 tosses, 1 s each), the peak of
+the motor's inertia times the jaw's acceleration is 22 N·m in the median fall and above the 9.8 N·m that breaks the
+gears in 15 of 24 (the engine smooths it over 10 ms, which is why it breaks less often); with a 1.5 N·m clutch the
+gears never see more than 1.5 N·m. So the clutch is what is left to do.
+
+**The clutch in the simulator (12d).** The getting-up exam's falls with grippers, 128 robots, seeds 20000–20127,
+6 s each, lying still (`measure/clutch_drops.py`):
+
+| gripper joint | gears broken | jaws broken | palms broken | gears' peak load (median) | CPU-s per simulated robot-s |
+| --- | --- | --- | --- | --- | --- |
+| as now | 10 of 256 | 0 | 0 | 0.60 | 0.08–0.09 |
+| clutch 1.5 N·m | 0 | 2 (20076, 20101) | 0 | 0.41 | 0.18 |
+| clutch 3 N·m | 0 | 2 (20101, 20113) | 0 | 0.42 | 0.21 |
+| clutch 5 N·m | 0 | 1 (20113) | 0 | 0.51 | 0.18 |
+
+(The gears' load of up to 1.04 with a clutch is not the gears: it is the same in every run with a clutch and leaves
+0.04 damage, which is the drive's current, not its teeth.)
+So the clutch does what it should for the gears, and moves the weak point to the jaw: when the robot lands on its
+hand, a slipping clutch lets the jaw turn to its stop, and then the stop and the jaw's own aluminium carry the
+robot's weight, where before the gears held the jaw. Seed 20076 at 1.5 N·m: the jaw's load is 1.5–2.6 times what
+breaks it for 0.35 s while the robot lies on that hand; with a clutch of 100 N·m (no slip) the gears break instead,
+with 5 N·m nothing breaks. In seeds 20101 and 20113 nothing broke without a clutch: the motor's inertia, through
+the gears, kept the jaw from swinging into its stop, which a slipping clutch lets it do. The stop is a joint limit,
+as hard as MuJoCo makes it. Judging the jaw by its bearings or not (12b) makes no difference here: the
+same section of the jaw is the worst either way. A real clutch horn is the same: it saves the servo, and the finger
+and its stop must then take what the hand is landed on. For the hands engineer: a 1.6–2 N·m clutch horn takes the gears out of
+the exam's failures (10 of 256 to 0); the 1–2 jaws in 128 that then break want a stronger finger or a stop that
+gives (a rubber face on the stop; the engine would need a softer limit for that, which it doesn't offer yet).
+
+The clutch costs time: a clutched jaw is a light body between stiff constraints, and the exam took about twice the
+CPU time per simulated second (0.18 against 0.09 CPU-s per robot-s, measured while the processor was shared; in
+MuJoCo alone the model with clutches takes 0.154 against 0.133 CPU-s per simulated second, 13.4 solver iterations
+a step against 12.5).
+
+The exported model (`practice()["mjcf"]`) of a robot with a clutch did not load in MuJoCo, which leaves the explicit
+mass of a body without shapes out of its XML; the horn now carries its 0.1 g in a shape that touches nothing
+(engine `39e61d9`).
+
+So the exam's numbers of ADR 0028 are worth measuring again: the gears' 28 and 19 of 200 and the palms' 3 and 4
+include starts inside the floor.
+
 ## What the hands, room and skills teams must know
 
 - **Hands**: a TPU sleeve on each shin, 5 mm, upper 6 cm (section 7). `patch_radius_m` as section 8 says.
@@ -638,3 +741,7 @@ cloth rug.
 - **Room** (section 11): catches and the fridge seal are not simulated (needs a catch in the engine's joints); drawer
   friction does not grow with what is in it; welded pieces never tip: free the light ones. Rugs roll now (engine
   `f16b47a`), and the humanoid steps over their edges.
+- **Hands** (section 12): put a clutch on each gripper's joint, `clutch: Some((slip_nm: 1.8, life_turns: ...))`, 1.6–2 N·m,
+  with the maker's life of the clutch you buy. Then 1–2 jaws in 128 falls break at their stop: make the finger
+  stronger. Measure the exam's broken gears and palms again: starts inside the floor and the robot's legs were part
+  of them, and the palms' share is gone.
