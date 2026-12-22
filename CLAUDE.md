@@ -18,8 +18,10 @@ Read `docs/vision.md` and `docs/architecture.md` before designing anything new.
 - `.devcontainer/` defines the one image with every tool at its pinned version (cpu and gpu variants),
   published as `ghcr.io/timroboticus/robots-dev`. Modules only name it at a tag; checks and CI run in it.
   Tool versions on the host are not supported. See `.devcontainer/README.md`.
-- `.github/workflows/rust-module.yml` and `python-module.yml` are every module's CI; a module's `ci.yml`
-  calls one at a tag. `go-task release` tags the root when these or the image change, and pins the tag.
+- `.devcontainer/tasks/` holds the go-task tasks that modules of one language share (`check`, `lint`, `test`,
+  ...), in the image at `$ROBOTS_TASKS`; a module's Taskfile includes them. Change them there, not in a module.
+- `.github/workflows/module.yml` is every module's CI; a module's `ci.yml` calls it at a tag, with the go-task
+  tasks to run side by side. `go-task release` tags the root when it or the image changes, and pins the tag.
 
 ## Outside-in rule
 

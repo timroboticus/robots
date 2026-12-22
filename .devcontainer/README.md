@@ -14,6 +14,7 @@ with whatever versions the host has; that is not supported.
 | --- | --- |
 | `Dockerfile` | The image. Target `cpu`, and `gpu`, which only adds the NVIDIA variables. Its `devcontainer.metadata` label holds the user, the cache volumes, the setup commands and the VS Code extensions |
 | `pre-commit.yaml` | The git hooks of every module, in the image at `$ROBOTS_HOOKS` |
+| `tasks/rust.yml`, `python.yml` | The go-task tasks that modules of one language share (`setup`, `check`, `fmt`, ...), in the image at `$ROBOTS_TASKS`. A module's Taskfile includes one and adds its own |
 | `uv` | A wrapper that puts each project's environment on the container's own disk |
 | `cpu/`, `gpu/devcontainer.json` | Which image to start, at a pinned tag. Every module and `examples/starter` have the same two files |
 

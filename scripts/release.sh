@@ -92,7 +92,7 @@ repin_tools() {
     -e "s#(ghcr\.io/timroboticus/robots-dev:)[0-9]+\.[0-9]+\.[0-9]+#\1$1#"
 }
 
-TOOLS=(.devcontainer .github/workflows/rust-module.yml .github/workflows/python-module.yml .github/workflows/image.yml)
+TOOLS=(.devcontainer .github/workflows/module.yml .github/workflows/image.yml)
 
 # Tags the root as tools version $tools if its shared files changed, and waits for the image that the tag builds.
 # Only the tag is pushed: the root's commit is still for you to review and push.
@@ -117,13 +117,21 @@ release_tools() {
   passed robots "$id" || die "tools: image run $id failed"
 }
 
-# robots-gym's CI builds a wheel, so nobody has to compile the simulator to install it.
-publish_wheel() {
+# What a release carries besides its code. robots-gym: the wheel that its CI built, so nobody has to compile the
+# simulator to install it. objects: the prepared objects, which take a quarter of an hour to make from their
+# downloads, so CI gets them from here; they are only made again when their sources changed.
+publish() {
   local module=$1 tag=$2 dir
+  case $module in robots-gym | objects) ;; *) return ;; esac
   if gh release view "$tag" -R "$OWNER/$module" >/dev/null 2>&1; then return; fi
   dir=$(mktemp -d)
-  gh run download "$(find_ci_run "$module")" -R "$OWNER/$module" -n wheel -D "$dir"
-  gh release create "$tag" -R "$OWNER/$module" --verify-tag --title "$tag" --generate-notes "$dir"/*.whl
+  if [ "$module" = objects ]; then
+    (cd ../.. && "$task" room:objects)
+    tar -czf "$dir/objects.tar.gz" -C ../../artifacts/objects --exclude made-from.sha256 .
+  else
+    gh run download "$(find_ci_run "$module")" -R "$OWNER/$module" -n dist -D "$dir"
+  fi
+  gh release create "$tag" -R "$OWNER/$module" --verify-tag --title "$tag" --generate-notes "$dir"/*
   rm -r "$dir"
 }
 
@@ -168,7 +176,7 @@ finish() {
     git push -q origin "v$new"
     echo "$module: released v$new"
   fi
-  if [ "$module" = robots-gym ]; then publish_wheel "$module" "v$new"; fi
+  publish "$module" "v$new"
 }
 
 declare -A version=() submitted=()

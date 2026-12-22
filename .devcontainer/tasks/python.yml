@@ -1,0 +1,24 @@
+version: "3"
+
+# What every Python module does the same way, in the image at $ROBOTS_TASKS. A module's Taskfile includes it,
+# and has its own `sync`. Its SYNC is what `check` installs besides the locked packages (such as `--extra cpu`),
+# its RUN what runs its tools, if not `uv run`.
+tasks:
+  setup:
+    desc: Install dependencies, install the git hooks
+    cmds:
+      - task: sync
+      - pre-commit install --config "$ROBOTS_HOOKS"
+
+  check:
+    desc: The git hooks on every file (lint, format, types), then the tests
+    cmds:
+      - uv sync --locked --inexact {{.SYNC}}
+      - pre-commit run --all-files --config "$ROBOTS_HOOKS"
+      - uv run --no-sync pytest -q
+
+  fmt:
+    desc: Format and autofix
+    cmds:
+      - '{{.RUN | default "uv run"}} ruff format .'
+      - '{{.RUN | default "uv run"}} ruff check --fix .'

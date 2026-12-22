@@ -1,0 +1,98 @@
+name: module
+
+# A module's CI: its go-task tasks in the devcontainer image, each task a job of its own, side by side. Modules call
+# it at a tag of this repository, which scripts/release.sh pins, together with the image's tag below.
+on:
+  workflow_call:
+    inputs:
+      tasks:
+        description: The module's go-task tasks, as a JSON list; each entry is one job
+        type: string
+        default: '["check"]'
+      rust:
+        description: Folder of the module's Rust crate, `.` or such as `rust`; empty if it has none
+        type: string
+        default: ""
+      assets:
+        description: Fetch the robots' bodies and the objects, for the tests that need them
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  task:
+    name: ${{ matrix.task }}
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(inputs.tasks) }}
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/timroboticus/robots-dev:0.1.3-cpu
+      options: --user root
+    # A second push waits for the first, so it can use its cache.
+    concurrency:
+      group: ci-${{ github.repository }}-${{ github.ref }}-${{ matrix.task }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      RUSTC_WRAPPER: ""
+      UV_CACHE_DIR: /github/home/.cache/uv
+    steps:
+      - uses: actions/checkout@v7
+      # Each job compiles with other settings (lints, tests, the extension), so each keeps its own build, and only
+      # main saves it: a branch reads main's.
+      - if: inputs.rust != ''
+        run: echo "CARGO_TARGET_DIR=$PWD/${{ inputs.rust }}/target" >> "$GITHUB_ENV"
+      - if: inputs.rust != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.rust }}
+          key: ${{ matrix.task }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: hashFiles('uv.lock') != ''
+        uses: actions/cache@v6
+        with:
+          path: /github/home/.cache/uv
+          key: uv-${{ matrix.task }}-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-${{ matrix.task }}-
+
+      # The objects are prepared once per release of the objects module, by scripts/release.sh.
+      - name: The objects
+        if: inputs.assets
+        run: |
+          tag=$(git grep -hoE 'timroboticus/objects", tag = "v[0-9.]+' -- '*.toml' | head -1 | sed 's/.*"v/v/')
+          mkdir -p /github/home/assets/objects
+          curl -fsSL "https://github.com/timroboticus/objects/releases/download/$tag/objects.tar.gz" |
+            tar -xz -C /github/home/assets/objects
+          echo "ROBOTS_OBJECTS=/github/home/assets/objects" >> "$GITHUB_ENV"
+          echo "ROBOTS_BODIES=/github/home/assets/robots" >> "$GITHUB_ENV"
+      - if: inputs.assets
+        id: bodies
+        uses: actions/cache@v6
+        with:
+          path: /github/home/assets/robots
+          key: bodies-${{ hashFiles('src/*/get.py') }}
+      # As a script, with its own two dependencies, so the module's extension isn't built for it. Without its own
+      # folder on Python's path, where the package's operator.py would hide Python's.
+      - name: The robots' bodies
+        if: inputs.assets && steps.bodies.outputs.cache-hit != 'true'
+        env:
+          PYTHONSAFEPATH: 1
+        run: |
+          for robot in humanoid open-duck-mini; do
+            uv run --script src/*/get.py "$robot" --folder "$ROBOTS_BODIES/$robot"
+          done
+
+      - run: go-task ${{ matrix.task }}
+
+      # What a task leaves in dist/ (robots-gym's wheel), scripts/release.sh attaches to the release.
+      - if: hashFiles('dist/*') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/*
+      # Wheels that were only downloaded come as fast from their index as from the cache.
+      - if: hashFiles('uv.lock') != ''
+        run: uv cache prune --ci

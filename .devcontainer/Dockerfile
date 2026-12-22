@@ -3,13 +3,14 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04 AS cpu
 # Links the published package to the public repository.
 LABEL org.opencontainers.image.source=https://github.com/timroboticus/robots
 
-# libgl1 and libglib2.0 are for OpenCV, which YOLO's export in `room:setup` loads.
+# libgl1 and libglib2.0 are for OpenCV, which YOLO's export in `room:setup` loads. zstd is what CI packs its
+# caches with; without it, it falls back to gzip, which is several times slower.
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && apt-get install -y --no-install-recommends \
         pkg-config clang mold \
         libwayland-dev libxkbcommon-dev libx11-dev \
         libvulkan1 mesa-vulkan-drivers vulkan-tools \
-        libgl1 libglib2.0-0t64 \
+        libgl1 libglib2.0-0t64 zstd \
     && rm -rf /var/lib/apt/lists/*
 
 RUN sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin v3.55.0 \
@@ -48,6 +49,9 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile min
 # Every module's git hooks: `pre-commit install --config $ROBOTS_HOOKS`, which their `go-task setup` does.
 COPY pre-commit.yaml /usr/local/share/robots/pre-commit.yaml
 
+# The tasks that modules of one language share, which each module's Taskfile includes from $ROBOTS_TASKS.
+COPY tasks /usr/local/share/robots/tasks
+
 # The workspace's owner differs between hosts, and submodules keep their git folder in the root's.
 RUN git config --system --add safe.directory '*'
 
@@ -66,7 +70,8 @@ ENV RUSTC_WRAPPER=sccache \
     UV_CACHE_DIR=/home/vscode/.cache/uv \
     UV_LINK_MODE=copy \
     ROBOTS_VENV=/home/vscode/.venvs/artifacts \
-    ROBOTS_HOOKS=/usr/local/share/robots/pre-commit.yaml
+    ROBOTS_HOOKS=/usr/local/share/robots/pre-commit.yaml \
+    ROBOTS_TASKS=/usr/local/share/robots/tasks
 
 # What a devcontainer.json would otherwise repeat in every repository. The devcontainer CLI and VS Code read it.
 LABEL devcontainer.metadata='[{ \
