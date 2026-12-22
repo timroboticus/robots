@@ -1,0 +1,94 @@
+name: python-module
+
+# A Python module's CI: its `go-task check`, in the devcontainer image. Modules call it at a tag of this repository,
+# which scripts/release.sh pins, together with the image's tag below.
+on:
+  workflow_call:
+    inputs:
+      rust:
+        description: Folder of a Rust crate that the package builds, such as `rust`
+        type: string
+        default: ""
+      assets:
+        description: Fetch the robots' bodies and the objects, for the tests that need them
+        type: boolean
+        default: false
+      tasks:
+        description: The module's go-task tasks to run
+        type: string
+        default: check
+      wheel:
+        description: Build a wheel and keep it as the artifact `wheel`, which scripts/release.sh attaches to the release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/timroboticus/robots-dev:0.1.0-cpu
+      options: --user root
+    # A second push waits for the first, so it can use its cache.
+    concurrency:
+      group: ci-${{ github.repository }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      RUSTC_WRAPPER: ""
+      UV_CACHE_DIR: /github/home/.cache/uv
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.rust != ''
+        run: echo "CARGO_TARGET_DIR=$PWD/${{ inputs.rust }}/target" >> "$GITHUB_ENV"
+      - if: inputs.rust != ''
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.rust }}
+      - uses: actions/cache@v6
+        with:
+          path: /github/home/.cache/uv
+          key: uv-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-
+
+      # The objects are made from about 350 MB of downloads, once per release of the objects module.
+      - name: Which assets
+        if: inputs.assets
+        id: assets
+        run: |
+          tag=$(git grep -hoE 'timroboticus/objects", tag = "v[0-9.]+' -- '*.toml' | head -1 | sed 's/.*"v/v/')
+          echo "objects=$tag" >> "$GITHUB_OUTPUT"
+          echo "ROBOTS_OBJECTS=/github/home/assets/objects" >> "$GITHUB_ENV"
+          echo "ROBOTS_BODIES=/github/home/assets/robots" >> "$GITHUB_ENV"
+      - if: inputs.assets
+        id: objects
+        uses: actions/cache@v6
+        with:
+          path: /github/home/assets/objects
+          key: objects-${{ steps.assets.outputs.objects }}
+      - if: inputs.assets && steps.objects.outputs.cache-hit != 'true'
+        env:
+          TAG: ${{ steps.assets.outputs.objects }}
+        run: |
+          curl -fsSL "https://github.com/timroboticus/objects/archive/refs/tags/$TAG.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          uv run "$RUNNER_TEMP/objects-${TAG#v}/tools/pack.py" build "$RUNNER_TEMP/downloads" "$ROBOTS_OBJECTS"
+      - if: inputs.assets
+        id: bodies
+        uses: actions/cache@v6
+        with:
+          path: /github/home/assets/robots
+          key: bodies-${{ hashFiles('src/*/get.py', 'uv.lock') }}
+      - if: inputs.assets && steps.bodies.outputs.cache-hit != 'true'
+        run: |
+          uv run python -m robots_gym.get humanoid --folder "$ROBOTS_BODIES/humanoid"
+          uv run python -m robots_gym.get open-duck-mini --folder "$ROBOTS_BODIES/open-duck-mini"
+
+      - run: go-task ${{ inputs.tasks }}
+      - if: inputs.wheel
+        run: uv build --wheel
+      - if: inputs.wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: wheel
+          path: dist/*.whl

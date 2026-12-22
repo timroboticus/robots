@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Releases every module that has commits since its last tag, and the modules that depend on it.
+# Releases the root's shared tools (the devcontainer image, the CI workflows and the git hooks) if they changed,
+# then every module that has commits since its last tag, and the modules that depend on it.
 # A module is tagged only after its CI is green. After a failure, fix it and run this again:
 # modules that are already released are skipped.
 #
@@ -8,14 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
 
-# Modules on one line don't use each other, so their CI runs at the same time.
-STAGES=(
-  "engine perception"
-  "parts objects"
-  "framework"
-  "robots-gym"
-  "training"
-)
+source scripts/modules.sh
 OWNER=timroboticus
 bump=${1:-}
 dry=${2:-}
@@ -74,7 +68,7 @@ update_locks() {
 find_ci_run() {
   local id
   for _ in $(seq 40); do
-    id=$(gh run list -R "$OWNER/$1" --commit "$(git rev-parse HEAD)" --json databaseId -q '.[0].databaseId // ""')
+    id=$(gh run list -R "$OWNER/$1" --commit "$(git rev-parse HEAD)" ${2:+--workflow "$2"} --json databaseId -q '.[0].databaseId // ""')
     if [ -n "$id" ]; then
       echo "$id"
       return
@@ -82,6 +76,38 @@ find_ci_run() {
     sleep 3
   done
   die "$1: no CI run for this commit"
+}
+
+# Points the shared workflows and the image in this repo's tracked files at tools version $1.
+repin_tools() {
+  git ls-files -z -- '*.yml' '*.json' | xargs -0 -r sed -i -E \
+    -e "s#(timroboticus/robots/\.github/workflows/[a-z-]+\.yml@v)[0-9]+\.[0-9]+\.[0-9]+#\1$1#" \
+    -e "s#(ghcr\.io/timroboticus/robots-dev:)[0-9]+\.[0-9]+\.[0-9]+#\1$1#"
+}
+
+TOOLS=(.devcontainer .github/workflows/rust-module.yml .github/workflows/python-module.yml .github/workflows/image.yml)
+
+# Tags the root as tools version $tools if its shared files changed, and waits for the image that the tag builds.
+# Only the tag is pushed: the root's commit is still for you to review and push.
+release_tools() {
+  local old
+  old=$(latest)
+  if [ -n "$old" ] && git diff --quiet "v$old" HEAD -- "${TOOLS[@]}"; then
+    tools=$old
+    echo "tools: v$old is up to date"
+    return
+  fi
+  tools=$(next_version "${old:-0.0.0}")
+  echo "tools: ${old:+v$old }-> v$tools"
+  [ "$dry" != --dry-run ] || return 0
+  repin_tools "$tools"
+  git add -u -- .devcontainer .github templates examples/starter/.devcontainer
+  git diff --cached --quiet || git commit -q -m "Tools v$tools"
+  git tag "v$tools"
+  git push -q origin "v$tools"
+  id=$(find_ci_run robots image.yml)
+  echo "tools: waiting for the image, run $id"
+  gh run watch "$id" -R "$OWNER/robots" --interval 15 --exit-status >/dev/null || die "tools: image run $id failed"
 }
 
 # robots-gym's CI builds a wheel, so nobody has to compile the simulator to install it.
@@ -104,6 +130,7 @@ submit() {
 
   old=$(latest)
   for dep in "${!version[@]}"; do repin "$dep" "${version[$dep]}"; done
+  repin_tools "$tools"
   if [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse -q --verify "v$old^{commit}")" ]; then
     version[$module]=$old
     echo "$module: v$old is up to date"
@@ -138,9 +165,11 @@ finish() {
 }
 
 declare -A version=() submitted=()
+tools=
 
 if [ "$dry" = --dry-run ]; then
-  for module in ${STAGES[*]}; do
+  release_tools
+  for module in "${MODULES[@]}"; do
     cd "modules/$module"
     old=$(latest)
     commits=$(git rev-list --count HEAD ${old:+"^v$old"})
@@ -149,6 +178,7 @@ if [ "$dry" = --dry-run ]; then
     for dep in "${!version[@]}"; do
       if git grep -q "timroboticus/$dep[\"/.@]" -- '*.toml' '*.md'; then follows+=" $dep"; fi
     done
+    git grep -q "robots-dev:$tools-" -- '*.yml' '*.json' || follows+=" tools"
     if [ "$commits" = 0 ] && [ -z "$follows" ]; then
       echo "$module: v$old is up to date ($dirty uncommitted files)"
     else
@@ -163,6 +193,9 @@ if [ "$dry" = --dry-run ]; then
 fi
 
 [ -z "$(git status --porcelain -- . ':!modules' ':!examples/starter')" ] || die "commit the root's own changes first"
+release_tools
+curl -fsS "https://ghcr.io/token?scope=repository:$OWNER/robots-dev:pull" >/dev/null ||
+  die "tools: the image is not public; make it so as .devcontainer/README.md says, then run this again"
 for stage in "${STAGES[@]}"; do
   for step in submit finish; do
     for module in $stage; do

@@ -17,6 +17,7 @@ if [ -n "${ROBOTS_CPU:-}" ] && command -v taskset >/dev/null; then
   taskset -cp "0-$((threads > 1 ? threads - 1 : 0))" $$ >/dev/null
 fi
 task=$(command -v go-task || command -v task)
+source scripts/modules.sh
 
 # Sets `args` to the Cargo options for the module whose lock file is $2.
 use_siblings() {
@@ -24,7 +25,7 @@ use_siblings() {
   mkdir -p "$(dirname "$lock")"
   cp "$2" "$lock"
   args=(--config "resolver.lockfile-path=\"$lock\"")
-  for crate in engine parts objects framework; do
+  for crate in "${MODULES[@]}"; do
     grep -q "timroboticus/$crate?" "$2" || continue
     args+=(--config "patch.\"https://github.com/timroboticus/$crate\".$crate.path=\"$root/modules/$crate\"")
   done
@@ -36,7 +37,8 @@ released_wheel() {
   [ "$(uname -sm)" = "Linux x86_64" ] || return 1
   glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
   printf '2.43\n%s\n' "${glibc#* }" | sort -CV || return 1
-  for crate in engine parts objects framework robots-gym; do
+  for crate in "${MODULES[@]}"; do
+    [ -f "modules/$crate/Cargo.toml" ] || [ -f "modules/$crate/rust/Cargo.toml" ] || continue
     [ -z "$(git -C "modules/$crate" status --porcelain)" ] || return 1
     tag=$(git -C "modules/$crate" describe --tags --exact-match --match 'v*' 2>/dev/null) || return 1
     [ "$crate" = robots-gym ] ||
@@ -65,10 +67,11 @@ install() {
 
 changed() {
   local dir tag
-  for dir in modules/*/; do
+  for module in "${MODULES[@]}"; do
+    dir=modules/$module
     tag=$(git -C "$dir" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
     if [ -z "$tag" ] || [ -n "$(git -C "$dir" status --porcelain)" ] || ! git -C "$dir" diff --quiet "$tag"; then
-      basename "$dir"
+      echo "$module"
     fi
   done
 }
@@ -80,6 +83,8 @@ run_tests() {
     case $module in
       robots-gym)
         install
+        use_siblings robots-gym modules/robots-gym/rust/Cargo.lock
+        (cd modules/robots-gym/rust && cargo test "${args[@]}")
         "$venv/bin/python" -m pytest -q --disable-warnings modules/robots-gym
         ;;
       perception | training) "$task" --dir "modules/$module" check ;;

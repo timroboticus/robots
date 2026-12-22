@@ -5,15 +5,16 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 team=$1
+source "$root/scripts/modules.sh"
 dest="$root/artifacts/team/$team"
 git clone --quiet --branch main "$root" "$dest"
 cd "$dest"
 git checkout --quiet -b "team-$team"
-for m in engine parts objects framework robots-gym perception training; do
+for m in "${MODULES[@]}"; do
   git config "submodule.modules/$m.url" "$root/modules/$m"
 done
 git -c protocol.file.allow=always submodule --quiet update --init
-for m in engine parts objects framework robots-gym perception training; do
+for m in "${MODULES[@]}"; do
   git -C "modules/$m" checkout --quiet -B "team-$team" origin/main
 done
 mkdir -p artifacts

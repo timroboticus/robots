@@ -8,7 +8,7 @@ Each module is its own git repo, mounted as a submodule in `modules/<name>`.
 go-task module:new NAME=engine LANG=rust      # or LANG=python
 ```
 
-This copies `templates/<LANG>` and the root `.devcontainer/` to `modules/<NAME>`, fills in the name, and makes an initial commit in a
+This copies `templates/<LANG>` and the root `.devcontainer/{cpu,gpu}` to `modules/<NAME>`, fills in the name, and makes an initial commit in a
 new git repo. Then:
 
 1. Create an empty remote repo (e.g. on GitHub) and push the module to it:
@@ -79,9 +79,9 @@ change breaks a consumer, its check fails and the script stops there for you to 
 
 ## Devcontainer
 
-Each module carries a copy of the root `.devcontainer/`, so it opens on its own like any outside
-repo. Change the definition at the root and run `go-task dev:sync NAME=<module>` to update a module.
-For Rust modules this also copies CI, git hooks and the toolchain file from `templates/rust`.
+Each module names the root's published image in `.devcontainer/{cpu,gpu}/devcontainer.json` and calls
+the root's shared CI workflow in `.github/workflows/ci.yml`, both at a tag that `go-task release` pins.
+Its git hooks and tool versions come from the image. Change them at the root; see `.devcontainer/README.md`.
 
 ## Daily commands
 

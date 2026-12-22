@@ -1,4 +1,7 @@
-FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04 AS cpu
+
+# Links the published package to the public repository.
+LABEL org.opencontainers.image.source=https://github.com/timroboticus/robots
 
 # libgl1 and libglib2.0 are for OpenCV, which YOLO's export in `room:setup` loads.
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
@@ -27,6 +30,24 @@ RUN arch=$(uname -m) \
     && tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 $name/sccache \
     && rm /tmp/sccache.tar.gz
 
+# The tool versions live here and nowhere else: no rust-toolchain.toml or .python-version in the modules.
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH \
+    UV_PYTHON=3.12 \
+    UV_PYTHON_INSTALL_DIR=/opt/uv/python \
+    UV_PYTHON_BIN_DIR=/usr/local/bin \
+    UV_TOOL_DIR=/opt/uv/tools \
+    UV_TOOL_BIN_DIR=/usr/local/bin
+RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal \
+        --default-toolchain 1.100.1 --component rustfmt,clippy \
+    && uv python install 3.12 \
+    && uv tool install pre-commit==4.7.0 \
+    && chown -R vscode:vscode /usr/local/rustup /usr/local/cargo /opt/uv
+
+# Every module's git hooks: `pre-commit install --config $ROBOTS_HOOKS`, which their `go-task setup` does.
+COPY pre-commit.yaml /usr/local/share/robots/pre-commit.yaml
+
 # The workspace's owner differs between hosts, and submodules keep their git folder in the root's.
 RUN git config --system --add safe.directory '*'
 
@@ -44,7 +65,30 @@ ENV RUSTC_WRAPPER=sccache \
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=mold" \
     UV_CACHE_DIR=/home/vscode/.cache/uv \
     UV_LINK_MODE=copy \
-    ROBOTS_VENV=/home/vscode/.venvs/artifacts
+    ROBOTS_VENV=/home/vscode/.venvs/artifacts \
+    ROBOTS_HOOKS=/usr/local/share/robots/pre-commit.yaml
+
+# What a devcontainer.json would otherwise repeat in every repository. The devcontainer CLI and VS Code read it.
+LABEL devcontainer.metadata='[{ \
+  "remoteUser": "vscode", \
+  "mounts": [ \
+    {"source": "robots-claude-config", "target": "/home/vscode/.claude", "type": "volume"}, \
+    {"source": "robots-cargo-registry", "target": "/usr/local/cargo/registry", "type": "volume"}, \
+    {"source": "robots-cargo-target", "target": "/home/vscode/.cache/cargo-target", "type": "volume"}, \
+    {"source": "robots-sccache", "target": "/home/vscode/.cache/sccache", "type": "volume"}, \
+    {"source": "robots-uv-cache", "target": "/home/vscode/.cache/uv", "type": "volume"} \
+  ], \
+  "onCreateCommand": "sudo chown vscode:vscode /usr/local/cargo/registry /home/vscode/.cache/cargo-target /home/vscode/.cache/sccache /home/vscode/.cache/uv", \
+  "postCreateCommand": "task setup", \
+  "customizations": {"vscode": {"extensions": [ \
+    "rust-lang.rust-analyzer", "ms-python.python", "charliermarsh.ruff", "tamasfe.even-better-toml", "task.vscode-task" \
+  ]}} \
+}]'
 
 USER vscode
-RUN uv python install 3.12
+ENV PATH=/home/vscode/.local/bin:$PATH
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+FROM cpu AS gpu
+ENV NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=all

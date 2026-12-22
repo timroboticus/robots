@@ -15,8 +15,11 @@ Read `docs/vision.md` and `docs/architecture.md` before designing anything new.
 - Each part is its own git repo, mounted as a submodule under `modules/<name>`.
 - Every module has its own `CLAUDE.md`. Inside a module, its rules add to and override these.
 - `templates/rust` and `templates/python` are the starting point for new modules.
-- `.devcontainer/` is the one container definition (cpu and gpu variants). Modules get a copy;
-  change it here, then `go-task dev:sync NAME=x`. See `.devcontainer/README.md`.
+- `.devcontainer/` defines the one image with every tool at its pinned version (cpu and gpu variants),
+  published as `ghcr.io/timroboticus/robots-dev`. Modules only name it at a tag; checks and CI run in it.
+  Tool versions on the host are not supported. See `.devcontainer/README.md`.
+- `.github/workflows/rust-module.yml` and `python-module.yml` are every module's CI; a module's `ci.yml`
+  calls one at a tag. `go-task release` tags the root when these or the image change, and pins the tag.
 
 ## Outside-in rule
 
@@ -50,10 +53,10 @@ Taskwarrior.
 | `go-task module:new NAME=x LANG=rust\|python` | Scaffold `modules/x` from a template as a new git repo |
 | `go-task module:add NAME=x URL=...` | Register `modules/x` as a submodule |
 | `go-task modules:update` | Move all submodules to the newest commit of their remote branch |
-| `go-task release BUMP=minor` | Release changed modules and their dependents in order, each tagged only when its CI is green (`DRY=1` to preview) |
+| `go-task release BUMP=minor` | Release the shared image and CI if they changed, then changed modules and their dependents in order, each tagged only when its CI is green (`DRY=1` to preview) |
 | `go-task status` | Submodule pointers and dirty state |
 | `go-task dev:up` / `go-task dev:shell` (`VARIANT=cpu\|gpu`) | Start / enter the devcontainer |
-| `go-task dev:sync NAME=x` | Copy the shared files (devcontainer; for Rust also CI, hooks, toolchain) into a module |
+| `go-task dev:image` (`VARIANT=cpu\|gpu`) | Build the image from `.devcontainer/` here, under the tag the configs name |
 | `scripts/heavy.sh <cmd>` | Run a heavy build or test in one of four slots shared by all sessions, through sccache and mold |
 | `scripts/team-clone.sh NAME` | A clone for one agent team at `artifacts/team/NAME`, every module on branch `team-NAME` |
 

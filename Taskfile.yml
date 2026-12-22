@@ -125,8 +125,9 @@ tasks:
   demo:
     desc: "Show what each robot can do, 20 s each: -- [seconds]"
     deps: [submodules]
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
+    # Everything `go-task room:setup` gets: the simulator, the objects, a YOLO model and the robots' bodies.
+    preconditions: &room-setup
+      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx && test -f artifacts/robots/humanoid/CREDITS.txt
         msg: "Run go-task room:setup first"
     cmds:
       - scripts/demo.sh {{.CLI_ARGS}}
@@ -166,22 +167,17 @@ tasks:
 
   room:clean:
     desc: "Watch the humanoid clean a room as an operator asks: -- [living|kitchen|bedroom|child|hall|office] [room number] [--operator human|script]; -- --exam 20 for the numbers"
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/robots/humanoid/CREDITS.txt
-        msg: "Run go-task room:setup first"
-    env:
+    preconditions: *room-setup
+    env: &assets
       ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
       ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
     cmds:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/clean_room.py {{.CLI_ARGS}}"
+
   room:open:
     internal: true
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
-        msg: "Run go-task room:setup first"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.VENV}}/bin/python modules/perception/examples/room.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}"
 
@@ -236,61 +232,42 @@ tasks:
   fetch:open:
     internal: true
     deps: [submodules]
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron && test -f artifacts/models/yolo26n.onnx
-        msg: "Run go-task room:setup first"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.VENV}}/bin/python modules/perception/examples/fetch.py artifacts/models/yolo26n.onnx {{.MODE}} {{.ARGS}}"
 
   lekiwi:open:
     internal: true
     deps: [submodules]
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron
-        msg: "Run go-task room:setup first"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/lekiwi.py {{.MODE}} {{.ARGS}}"
 
   duck:walk:
     desc: "Steer the Open Duck Mini, a small robot with two legs, through a room: -- [room number]"
     deps: [submodules]
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python && test -f artifacts/objects/index.ron
-        msg: "Run go-task room:setup first"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/duck.py {{.CLI_ARGS}}"
 
   arm:open:
     internal: true
     deps: [submodules]
-    preconditions:
-      - sh: test -x {{.VENV}}/bin/python
-        msg: "Install the simulator first: scripts/local.sh install"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/arm.py {{.MODE}} {{.ARGS}}"
 
   worlds:report:
     desc: "What the worlds of each scenario are like, as text histograms: -- [scenario...] [--worlds 20] [--level 0.5] [--check]"
     deps: [submodules]
-    preconditions:
-      - sh: test -x artifacts/venv/bin/python
-        msg: "Install the simulator first: scripts/local.sh install"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
-      - artifacts/venv/bin/python modules/robots-gym/examples/worlds_report.py {{.CLI_ARGS}}
+      - "{{.VENV}}/bin/python modules/robots-gym/examples/worlds_report.py {{.CLI_ARGS}}"
 
   exams:
     desc: "Compare the exams of training runs, with Wilson 95 % ranges and the seeds that now pass or fail: -- runs/a runs/b"
@@ -301,9 +278,8 @@ tasks:
   exams:all:
     desc: "Run every exam of modules/training/configs/exams for training runs, as many at once as memory allows: -- runs/x [--only getup]"
     deps: [submodules]
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - "{{.TASK_EXE}} --dir modules/training exams:all -- {{.CLI_ARGS}}"
 
@@ -316,15 +292,11 @@ tasks:
   worlds:audit:
     desc: "Build every kind of world with every robot, 100 seeds each, on 4 threads: overlaps must be 0 -- [--seeds N] [--robots ...] [--worlds ...]"
     deps: [submodules]
-    preconditions:
-      - sh: test -f artifacts/objects/index.ron && test -f artifacts/robots/humanoid/CREDITS.txt
-        msg: "Run go-task room:setup first"
-    env:
-      ROBOTS_OBJECTS: "{{.ROOT_DIR}}/artifacts/objects"
-      ROBOTS_BODIES: "{{.ROOT_DIR}}/artifacts/robots"
+    preconditions: *room-setup
+    env: *assets
     cmds:
       - scripts/local.sh install
-      - taskset -c 0-3 artifacts/venv/bin/python modules/robots-gym/examples/worlds_audit.py {{.CLI_ARGS}}
+      - taskset -c 0-3 {{.VENV}}/bin/python modules/robots-gym/examples/worlds_audit.py {{.CLI_ARGS}}
 
   status:
     desc: Show submodule pointers and dirty state
@@ -347,7 +319,7 @@ tasks:
         msg: "{{.DEST}} already exists"
     cmds:
       - cp -r templates/{{.LANG}} {{.DEST}}
-      - cp -r .devcontainer {{.DEST}}/.devcontainer
+      - mkdir {{.DEST}}/.devcontainer && cp -r .devcontainer/cpu .devcontainer/gpu {{.DEST}}/.devcontainer/
       - if [ -d {{.DEST}}/src/__PKG__ ]; then mv {{.DEST}}/src/__PKG__ {{.DEST}}/src/{{.PKG}}; fi
       - grep -rlE '__NAME__|__PKG__' {{.DEST}} | xargs -r sed -i -e 's/__NAME__/{{.NAME}}/g' -e 's/__PKG__/{{.PKG}}/g'
       - git -C {{.DEST}} init -q -b main
@@ -373,26 +345,15 @@ tasks:
     cmds:
       - scripts/dev.sh shell {{.VARIANT}}
 
+  dev:image:
+    desc: "Build the devcontainer image here, under the tag the configs name, to try a change of .devcontainer/ (VARIANT=cpu|gpu)"
+    cmds:
+      - scripts/dev.sh image {{.VARIANT}}
+
   dev:check:
     desc: "Run go-task check for the root, every module and the example inside the devcontainer (VARIANT=cpu|gpu)"
     cmds:
       - scripts/dev.sh check {{.VARIANT}}
-
-  dev:sync:
-    desc: "Copy the shared files (devcontainer; for Rust also CI, hooks, toolchain) into a module (NAME=x)"
-    requires:
-      vars: [NAME]
-    preconditions:
-      - sh: test -d modules/{{.NAME}}
-        msg: "modules/{{.NAME}} does not exist"
-    cmds:
-      - rm -rf modules/{{.NAME}}/.devcontainer
-      - cp -r .devcontainer modules/{{.NAME}}/.devcontainer
-      - |
-        if [ -f modules/{{.NAME}}/Cargo.toml ]; then
-          cp templates/rust/.github/workflows/ci.yml modules/{{.NAME}}/.github/workflows/ci.yml
-          cp templates/rust/.pre-commit-config.yaml templates/rust/rust-toolchain.toml modules/{{.NAME}}/
-        fi
 
   module:add:
     desc: "Register a module as a submodule (NAME=x URL=...)"
