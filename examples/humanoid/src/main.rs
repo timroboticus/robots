@@ -3,7 +3,10 @@
 
 use std::path::Path;
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
 use humanoid::{Course, Lane, Networks, begin, follow, humanoid};
 use robots_gym::Brain;
@@ -26,6 +29,10 @@ struct Speed(f32);
 
 #[derive(Component)]
 struct Caption;
+
+/// What the robot's camera sees, over the whole window.
+#[derive(Component)]
+struct Eyes;
 
 fn arg(name: &str) -> Option<String> {
     std::env::args().skip_while(|a| a != name).nth(1)
@@ -85,9 +92,12 @@ fn main() {
     }
 
     app.add_plugins((DefaultPlugins, SimPlugin { seed }, ViewerPlugin))
-        .add_systems(Startup, (spawn_caption, restart))
+        .add_plugins(CameraPlugin {
+            preview: Some((960, 540)),
+        })
+        .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
         .add_systems(FixedPreUpdate, drive)
-        .add_systems(Update, (choose, tell, new_course))
+        .add_systems(Update, (choose, tell, new_course, look))
         .run();
 }
 
@@ -100,6 +110,67 @@ fn restart(world: &mut World) {
             height_m: 1.0,
         },
     ));
+    let mut circuit = world.get_mut::<Circuit>(robot).unwrap();
+    circuit.set_filming(true);
+    // What the robot gets. The window shows a larger one of the same moment.
+    circuit.set_picture_format(PictureFormat {
+        width: 64,
+        height: 36,
+        rate_hz: 30.0,
+        samples: 4,
+    });
+}
+
+fn spawn_eyes(mut commands: Commands) {
+    commands.spawn((
+        Eyes,
+        // Behind the text and the panels.
+        GlobalZIndex(-1),
+        ImageNode::default(),
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            display: Display::None,
+            ..default()
+        },
+    ));
+}
+
+/// C: through the robot's eyes, or from outside.
+fn look(
+    keys: Res<ButtonInput<KeyCode>>,
+    preview: Res<Preview>,
+    mut images: ResMut<Assets<Image>>,
+    mut eyes: Query<(&mut ImageNode, &mut Node), With<Eyes>>,
+) {
+    let Ok((mut image, mut node)) = eyes.single_mut() else {
+        return;
+    };
+    if keys.just_pressed(KeyCode::KeyC) {
+        node.display = match node.display {
+            Display::None => Display::Flex,
+            _ => Display::None,
+        };
+    }
+    if node.display == Display::None || !(preview.is_changed() || node.is_changed()) {
+        return;
+    }
+    if let Some(picture) = &preview.0 {
+        let size = Extent3d {
+            width: picture.width,
+            height: picture.height,
+            depth_or_array_layers: 1,
+        };
+        let pixels = picture.rgb.as_chunks::<3>().0.iter();
+        image.image = images.add(Image::new(
+            size,
+            TextureDimension::D2,
+            pixels.flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::RENDER_WORLD,
+        ));
+    }
 }
 
 /// N: the next course. R: this one again.
@@ -203,7 +274,7 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   R: again   N: next course",
+        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   C: its camera   V: panels   R: again   N: next course",
         list.join("\n"),
         brain.mode(),
         course.seed,

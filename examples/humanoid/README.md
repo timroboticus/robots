@@ -17,6 +17,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 | --- | --- |
 | 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, then yours |
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
+| C | Through the robot's camera, or from outside. The corner always shows it; V hides the panels |
 | R, N | This course again, the next one |
 
 ## Your own networks
