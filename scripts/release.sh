@@ -97,7 +97,7 @@ release_tools() {
     echo "tools: v$old is up to date"
     return
   fi
-  tools=$(next_version "${old:-0.0.0}")
+  tools=$(bump=${TOOLS_BUMP:-$bump}; next_version "${old:-0.0.0}")
   echo "tools: ${old:+v$old }-> v$tools"
   [ "$dry" != --dry-run ] || return 0
   repin_tools "$tools"

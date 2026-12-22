@@ -1,8 +1,8 @@
 # Devcontainer
 
 One image with every tool at a pinned version: Rust (with rustfmt and clippy, Bevy's system libraries, Vulkan,
-sccache and mold), Python 3.12 and uv, go-task (also as `task`), pre-commit with the modules' git hooks and
-Claude Code. It is published as `ghcr.io/timroboticus/robots-dev:<version>-cpu` and `-gpu` (ADR 0048).
+sccache and mold), Python 3.12 and uv, go-task (also as `task`), pre-commit with the modules' git hooks. It is
+published as `ghcr.io/timroboticus/robots-dev:<version>-cpu` and `-gpu` (ADR 0048).
 
 The tool versions live in the image only. Modules have no `rust-toolchain.toml`, `.python-version` or
 `.pre-commit-config.yaml`: their `go-task check` and CI run in this image. Working on the host still builds, but
@@ -71,8 +71,9 @@ A module inside the root's checkout keeps its git folder in the root's, so open 
 - The GPU variant mounts the host's X11 and Wayland sockets. For X11 you may need `xhost +si:localuser:$USER` on the host.
 - PyTorch and Warp wheels bring their own CUDA runtime; the container only needs the host driver (injected by the toolkit).
 - Caches live in volumes shared by all the containers: `robots-cargo-registry`, `robots-cargo-target` (Cargo's
-  `target`), `robots-sccache` and `robots-uv-cache`. Claude Code's config and login live in `robots-claude-config`;
-  run `claude` once inside to log in.
+  `target`), `robots-sccache` and `robots-uv-cache`.
+- Editor tools of your own, such as an AI assistant, are not part of the image. Add them for yourself with VS Code's
+  `dev.containers.defaultFeatures` user setting.
 - The container keeps its Python environments on its own disk, in `~/.venvs`, not in each module's `.venv`:
   Rancher Desktop's mount can't follow a venv's links, and the host keeps its own `.venv` in the same checkout.
   The root's `artifacts/venv` is `~/.venvs/artifacts` there. A new container makes them again, from the

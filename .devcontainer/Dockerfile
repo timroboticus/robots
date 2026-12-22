@@ -72,7 +72,6 @@ ENV RUSTC_WRAPPER=sccache \
 LABEL devcontainer.metadata='[{ \
   "remoteUser": "vscode", \
   "mounts": [ \
-    {"source": "robots-claude-config", "target": "/home/vscode/.claude", "type": "volume"}, \
     {"source": "robots-cargo-registry", "target": "/usr/local/cargo/registry", "type": "volume"}, \
     {"source": "robots-cargo-target", "target": "/home/vscode/.cache/cargo-target", "type": "volume"}, \
     {"source": "robots-sccache", "target": "/home/vscode/.cache/sccache", "type": "volume"}, \
@@ -87,7 +86,6 @@ LABEL devcontainer.metadata='[{ \
 
 USER vscode
 ENV PATH=/home/vscode/.local/bin:$PATH
-RUN curl -fsSL https://claude.ai/install.sh | bash
 
 FROM cpu AS gpu
 ENV NVIDIA_VISIBLE_DEVICES=all \
