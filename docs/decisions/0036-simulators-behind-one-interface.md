@@ -78,6 +78,11 @@ robots together, at 4096 robots, with peak memory:
   with a loop in Python over the robots. This is the first thing to make faster.
 - `rollout` starts each call without the solver's warm start from before, except what `forward()` found. The motion
   still agrees.
+- Same seed, same rollout, for any number of threads (amended 2026-12-22). `forward()` gave the solver the warm
+  start of whichever robot its thread's `MjData` held last, and `rollout` hands rows to threads in no fixed order,
+  so contact forces and touch sensors differed in their last bits from run to run. `forward()` now starts each
+  robot's solver from that robot's own `qacc_warmstart`. `rollout` called without a warm start starts from zero, so
+  it was never affected. A test steps ducks on 1 and 4 threads and requires the same bits.
 
 `num_envs = "auto"` in a config measures more and more robots, a few seconds each, and takes the fastest number that
 fits in 80% of the free memory (`robots_gym.capacity.probe()`). The run folder's `num_envs.json` keeps what it
