@@ -54,6 +54,8 @@ Taskwarrior.
 | `go-task status` | Submodule pointers and dirty state |
 | `go-task dev:up` / `go-task dev:shell` (`VARIANT=cpu\|gpu`) | Start / enter the devcontainer |
 | `go-task dev:sync NAME=x` | Copy the shared files (devcontainer; for Rust also CI, hooks, toolchain) into a module |
+| `scripts/heavy.sh <cmd>` | Run a heavy build or test in one of four slots shared by all sessions, through sccache and mold |
+| `scripts/team-clone.sh NAME` | A clone for one agent team at `artifacts/team/NAME`, every module on branch `team-NAME` |
 
 ## Conventions
 

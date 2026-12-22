@@ -91,3 +91,5 @@ With its own camera only:
 
   It first learned to hold the block over the goal for ever. What it took: rewards that don't drop on the way from holding to
   letting go (lowering, opening the hand, taking it away), and less random movement.
+
+The research behind this choice, with costs, torques and sources: [docs/arm/research.md](../arm/research.md).
