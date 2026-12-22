@@ -61,7 +61,7 @@ Train your own with `go-task train -- configs/goal.toml --name goal`; see the
 Any `go-task` command here and in [training](https://github.com/timroboticus/training) takes `CPU=70` and `GPU=80`:
 at most 70% of the processor's threads, and 80% of the graphics card's time and memory. To always keep to it, set
 `ROBOTS_CPU=70` and `ROBOTS_GPU=80` in your shell; these win over the options. Simulating, training and compiling with
-`scripts/local.sh` follow the first; practice on the graphics card (`humanoid:train`) follows the second, drawing doesn't.
+`scripts/local.sh` follow the first; practice on the graphics card (`gpu:train`) follows the second, drawing doesn't.
 
 ## Drive through a furnished room
 
