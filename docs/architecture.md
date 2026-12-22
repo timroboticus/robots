@@ -72,8 +72,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   ([ADR 0005](decisions/0005-training-stack.md)).
 - The size of the network sets the computer's delay, power draw and heat
   ([ADR 0006](decisions/0006-onboard-computer.md)).
-- What is specific to robots on two driven wheels (actions, odometry, firmware) is in `framework` and
-  in one file of `robots-gym`, `rust/src/wheeled.rs`. Robots that move differently add theirs beside it.
+- Each kind of robot implements robots-gym's `Machine` trait for itself, in its own file
+  ([ADR 0050](decisions/0050-a-trait-for-each-kind-of-robot.md)): robots on two driven wheels in `rust/src/wheeled.rs`,
+  with their firmware in `framework`. A new kind is one more implementation; settings and signals ask what it can do.
 
 ## Walking
 
