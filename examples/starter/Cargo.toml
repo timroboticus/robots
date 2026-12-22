@@ -5,9 +5,9 @@ edition = "2024"
 
 [dependencies]
 # Use the same engine tag as framework and parts: different tags are different crates to Cargo.
-engine = { git = "https://github.com/timroboticus/engine", tag = "v0.13.0" }
-framework = { git = "https://github.com/timroboticus/framework", tag = "v0.12.0" }
-parts = { git = "https://github.com/timroboticus/parts", tag = "v0.12.0" }
+engine = { git = "https://github.com/timroboticus/engine", tag = "v0.15.0" }
+framework = { git = "https://github.com/timroboticus/framework", tag = "v0.13.0" }
+parts = { git = "https://github.com/timroboticus/parts", tag = "v0.13.0" }
 bevy = { version = "0.20.1", default-features = false }
 
 [dev-dependencies]

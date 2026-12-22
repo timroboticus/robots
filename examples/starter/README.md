@@ -69,7 +69,7 @@ x86_64 with glibc 2.39 or newer, it takes about a second after the first downloa
 
 ```sh
 uv run --no-project --python 3.12 \
-  --with https://github.com/timroboticus/robots-gym/releases/download/v0.9.0/robots_gym-0.9.0-cp312-abi3-linux_x86_64.whl \
+  --with https://github.com/timroboticus/robots-gym/releases/download/v0.10.0/robots_gym-0.10.0-cp312-abi3-linux_x86_64.whl \
   python -c 'from robots_gym import WorldConfig; WorldConfig("robots/my_robot_pi.ron", ("my_parts",)).build()'
 ```
 
