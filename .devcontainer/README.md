@@ -23,7 +23,7 @@ new tag in every module, the templates and the starter, like it pins module vers
 
 The package is public, so the modules' CI, the devcontainers and outside users pull it without a login. GitHub
 makes a new package private, whatever its repository, and has no API or `gh` command to change that. Once, after
-the first `v*` tag has pushed the image: on github.com, your profile, Packages, `robots-dev`, Package settings,
+the first `v*` tag has pushed the image: on github.com, the timroboticus organization, Packages, `robots-dev`, Package settings,
 Danger Zone, Change visibility, Public, type `robots-dev` and confirm. The label
 `org.opencontainers.image.source` in the Dockerfile links the package to this repository.
 
