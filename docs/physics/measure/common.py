@@ -1,4 +1,4 @@
-"""MuJoCo settings as our engine compiles a world (modules/engine/src/sim.rs, MuJoCo 3.17): 960 Hz,
+"""MuJoCo settings as our engine compiles a world (modules/engine/src/sim/, MuJoCo 3.17): 960 Hz,
 implicit-fast, elliptic cones, friction [mu, 0.005, 0.0001] on every geom, and for shapes marked
 `grips` condim 4, solimp 0.998 and solmix 1000, with impratio 10 in the whole world."""
 
