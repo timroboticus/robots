@@ -10,7 +10,9 @@ fn main() {
     let json = args.iter().any(|a| a == "--json");
     let file = args.iter().find(|a| !a.starts_with("--"));
     let file = file.map_or("my_robot.ron", String::as_str);
-    let ours = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("robots").join(file);
+    let ours = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("robots")
+        .join(file);
     let path = if ours.exists() { ours } else { file.into() };
     let robot = RobotFile::read(&path, None, &[]).unwrap_or_else(|e| {
         eprintln!("{e}");
