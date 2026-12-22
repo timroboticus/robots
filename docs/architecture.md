@@ -120,11 +120,39 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   turns its pictures into places on the floor, `FetchSeenRule` in `robots-gym` decides and moves, and `examples/fetch.py` in `perception`
   connects the two, since neither may know the other.
 
+## Variety and tools for training
+
+- Worlds come from generators that can be combined: arenas, uneven ground (`TerrainConfig`, a heightfield), stairs,
+  the course and furnished rooms. Each draws from a salted seed of its own, places things on a `Ground`
+  (`height_at`) and checks itself. `Physics::penetrations` and `go-task worlds:audit` look for anything inside
+  anything in every kind of world with every robot ([ADR 0037](decisions/0037-environment-generation.md)).
+- Imperfect hardware, each off by default and switched in `WorldConfig`: bounce by material, IMU bias and drift,
+  sensor offsets, bus time and lost messages, gear play that grows with wear, dust on lenses
+  ([ADR 0038](decisions/0038-imperfect-hardware.md)).
+- Every robot is built slightly differently: the parts catalog gives tolerances, `Circuit::vary` and `Spread` draw them
+  per episode (`WorldConfig.spread`), and `practice()` exports the ranges for the practices on the graphics card
+  ([ADR 0039](decisions/0039-every-robot-built-slightly-differently.md)).
+- `framework::check` checks a robot as a whole (`go-task check-robot` in the starter). `framework::variants` describes
+  families of designs; robots-gym draws one per episode (`WorldConfig.variants`) and `generations` searches them
+  ([ADR 0040](decisions/0040-checking-and-varying-designs.md)).
+- Objects vary per room in size, proportions, colour, density and friction (`WorldConfig.object_variety`,
+  [ADR 0041](decisions/0041-variants-of-objects.md)).
+- Each practice says what success is (`training.gpu.checks`, parts by roles), and a preflight sets states by hand in
+  which every reward term must fire before it starts. Rewards, thresholds and the curriculum are config tables
+  ([ADR 0042](decisions/0042-success-tests-preflight-and-curriculum.md)).
+- `robots_gym.scenarios` keeps test seeds apart from training seeds; `WorldConfig.at(level)` makes a world harder;
+  `TaskSampler` draws spoken tasks for a robot's roles. Exams write records that `go-task exams` compares with
+  Wilson ranges, and `go-task report` compares runs ([ADR 0044](decisions/0044-scenarios-exams-and-spoken-tasks.md)).
+- `robots_gym.record` saves episodes and replays them bit for bit, in the viewer too
+  ([ADR 0045](decisions/0045-episodes-recorded-and-replayed.md)).
+- Practices simulate in MuJoCo Warp on an NVIDIA card and in plain MuJoCo on the processor otherwise;
+  `go-task gpu:bench` measures both ([ADR 0036](decisions/0036-simulators-behind-one-interface.md)).
+
 ## Not simulated yet
 
-Dust that settles on things, and shelter from the wind ([ADR 0020](decisions/0020-wind-and-dust.md)). Damage to anything but
-robots, limbs that come off, play in gears and worn tyres ([ADR 0026](decisions/0026-damage-and-heat.md)). Robots that practise on
-the graphics card don't know damage there. Impacts don't bounce as their materials would.
+Dust that settles on things other than lenses and windows, and shelter from the wind ([ADR 0020](decisions/0020-wind-and-dust.md)). Damage to anything but
+robots, limbs that come off and worn tyres ([ADR 0026](decisions/0026-damage-and-heat.md)). Robots that practise on
+the graphics card don't know damage there.
 
 ## Boundaries
 

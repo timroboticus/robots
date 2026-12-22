@@ -31,6 +31,7 @@ which builds differently. Later builds take seconds.
 | `src/lib.rs` | Loads both catalogs and a design; `Explorer`, an example firmware. |
 | `src/main.rs` | The app: arena, robot, viewer. |
 | `tests/robot.rs` | Checks that the robots validate and that the firmware works. |
+| `examples/check.rs` | `go-task check-robot`: the whole robot checked at once. |
 
 ## 1. Describe a part
 
@@ -71,6 +72,12 @@ uv run --no-project --python 3.12 \
   --with https://github.com/timroboticus/robots-gym/releases/download/v0.8.0/robots_gym-0.8.0-cp312-abi3-linux_x86_64.whl \
   python -c 'from robots_gym import WorldConfig; WorldConfig("robots/my_robot_pi.ron", ("my_parts",)).build()'
 ```
+
+To see the whole robot at once, `go-task check-robot -- my_robot_pi.ron` (or `cargo run --release --example check --
+my_robot_pi.ron`) prints its errors and warnings, what each body weighs, what each supply has to deliver
+(typical, peak and its limit), parts that are inside each other, and for a robot with joints what holds each joint
+and its roles. `--json` prints the same as JSON. It exits with 1 when the robot fails. It needs framework v0.12.0 or
+later (`framework::check`).
 
 ## 3. Mount the parts
 

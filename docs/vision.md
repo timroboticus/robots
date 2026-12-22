@@ -32,4 +32,5 @@ Fill in as decisions are made (and record them in `decisions/`).
   models, wired in a robot design, run by firmware on the MCU (ADR 0003). Mechanisms are
   body trees on real joints (ADR 0004).
 - ~~Python ↔ Rust boundary~~: PyO3 bindings in-process, many worlds on a thread pool (ADR 0005).
-- Environment generation approach.
+- ~~Environment generation approach~~: generators that can be combined, each with its own seed, a check and the
+  overlap audit, and one difficulty setting (ADR 0037, 0044).

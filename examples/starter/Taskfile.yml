@@ -17,3 +17,8 @@ tasks:
     desc: "Run your robot (pass -- --controller explorer|keyboard --seed N)"
     cmds:
       - cargo run --release -- {{.CLI_ARGS}}
+
+  check-robot:
+    desc: "Check a robot: errors, mass and power, overlaps, joints, roles (pass -- my_robot_pi.ron [--json])"
+    cmds:
+      - cargo run --release --quiet --example check -- {{.CLI_ARGS}}

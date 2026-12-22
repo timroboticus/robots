@@ -9,7 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-venv=$root/artifacts/venv
+venv=${ROBOTS_VENV:-artifacts/venv}
+[[ $venv = /* ]] || venv=$root/$venv
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/target}
 if [ -n "${ROBOTS_CPU:-}" ] && command -v taskset >/dev/null; then
   threads=$(($(nproc) * ${ROBOTS_CPU%\%} / 100))
@@ -34,7 +35,7 @@ released_wheel() {
   local crate tag glibc
   [ "$(uname -sm)" = "Linux x86_64" ] || return 1
   glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
-  printf '2.39\n%s\n' "${glibc#* }" | sort -CV || return 1
+  printf '2.43\n%s\n' "${glibc#* }" | sort -CV || return 1
   for crate in engine parts objects framework robots-gym; do
     [ -z "$(git -C "modules/$crate" status --porcelain)" ] || return 1
     tag=$(git -C "modules/$crate" describe --tags --exact-match --match 'v*' 2>/dev/null) || return 1

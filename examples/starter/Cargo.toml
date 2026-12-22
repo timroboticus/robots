@@ -10,6 +10,9 @@ framework = { git = "https://github.com/timroboticus/framework", tag = "v0.11.0"
 parts = { git = "https://github.com/timroboticus/parts", tag = "v0.11.0" }
 bevy = { version = "0.20.1", default-features = false }
 
+[dev-dependencies]
+serde_json = "1"
+
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 

@@ -19,6 +19,23 @@ submodules under `modules/`.
 All are made of parts that one can buy or print, down to bearings, cables and power. `go-task room:setup` once, and then
 `go-task demo` shows them one after the other.
 
+## Get started
+
+Everything builds and runs in a devcontainer, so a computer needs only git, Docker (or Podman) and the
+devcontainer CLI or VS Code. The script in step 1 installs those that are missing.
+
+```sh
+git clone --recurse-submodules https://github.com/timroboticus/robots && cd robots
+scripts/install-host.sh       # 1. Docker, the devcontainer CLI; asks before sudo, --dry-run shows what it would do
+scripts/dev.sh up             # 2. build and start the container: cpu, or `gpu` for an NVIDIA card
+scripts/dev.sh shell          # 3. a shell inside, where every go-task command below works
+scripts/dev.sh check          #    or run every module's checks in it
+```
+
+In VS Code, "Reopen in Container" does steps 2 and 3. Windows such as `room:play` need the gpu variant, which
+mounts the display; see [.devcontainer/README.md](.devcontainer/README.md). To build on the computer itself instead,
+`scripts/install-host.sh --native` installs Rust, uv, go-task, sccache and mold.
+
 ## Watch a trained rover
 
 You need git, [uv](https://docs.astral.sh/uv/) and [go-task](https://taskfile.dev) (some systems call
@@ -46,8 +63,8 @@ at most 70% of the processor's threads, and 80% of the graphics card's time and 
 ## Drive through a furnished room
 
 A room with real furniture, and [YOLO](https://docs.ultralytics.com) marking what it recognises in the
-rover's camera. Needs a graphics card with Vulkan, and on Linux x86_64 with glibc 2.39 or newer (Ubuntu
-24.04, Fedora 40) nothing else but `libwayland-client`. Elsewhere, or after changing the Rust code, it compiles the simulator,
+rover's camera. Needs a graphics card with Vulkan, and on Linux x86_64 with glibc 2.43 or newer (Ubuntu
+26.04, Fedora 44) nothing else but `libwayland-client`. Elsewhere, or after changing the Rust code, it compiles the simulator,
 which needs what [Build your own robot](#build-your-own-robot) needs.
 
 ```sh
@@ -132,8 +149,8 @@ Read [Working with modules](docs/modules.md) before changing one.
 
 ## Devcontainer
 
-Open the folder in VS Code and "Reopen in Container", or `go-task dev:up && go-task dev:shell`.
-CPU variant works anywhere; the GPU variant needs the NVIDIA Container Toolkit.
+See [Get started](#get-started). The cpu variant works with any Docker or Podman; the gpu variant needs native
+Docker or Podman on Linux with the NVIDIA Container Toolkit. `go-task dev:check` runs every check in it.
 See [.devcontainer/README.md](.devcontainer/README.md).
 
 ## Docs

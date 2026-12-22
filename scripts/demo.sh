@@ -11,7 +11,7 @@ show() {
   echo
   echo "== $1"
   shift
-  timeout "$seconds" artifacts/venv/bin/python -W ignore "$@" || true
+  timeout "$seconds" "${ROBOTS_VENV:-artifacts/venv}/bin/python" -W ignore "$@" || true
 }
 
 show "The arm learned to bring the block to the green dot" $gym/arm.py watch 5 --learned
