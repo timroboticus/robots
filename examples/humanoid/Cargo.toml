@@ -1,0 +1,28 @@
+[package]
+name = "humanoid"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Use the same engine tag as robots-gym: different tags are different crates to Cargo.
+engine = { git = "https://github.com/timroboticus/engine", tag = "v0.15.0" }
+parts = { git = "https://github.com/timroboticus/parts", tag = "v0.13.0" }
+# Without its Python bindings.
+robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.10.0", default-features = false }
+bevy = { version = "0.20.1", default-features = false }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Bevy is slow unoptimized; optimize dependencies even in dev builds.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

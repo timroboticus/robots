@@ -182,6 +182,13 @@ tasks:
     cmds:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/ninja.py {{.CLI_ARGS}}"
 
+  room:humanoid:
+    desc: "Drive the humanoid from Rust and switch its networks with the number keys: -- [--course N] [--level 0-1] [--station NAME,NAME] [--network NAME|FILE]"
+    deps: [submodules]
+    env: *assets
+    cmds:
+      - scripts/local.sh example humanoid {{.CLI_ARGS}}
+
   room:open:
     internal: true
     preconditions: *room-setup

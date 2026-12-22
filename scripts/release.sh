@@ -108,7 +108,7 @@ release_tools() {
   echo "tools: ${old:+v$old }-> v$tools"
   [ "$dry" != --dry-run ] || return 0
   repin_tools "$tools"
-  git add -u -- .devcontainer .github templates examples/starter/.devcontainer
+  git add -u -- .devcontainer .github templates examples/*/.devcontainer
   git diff --cached --quiet || git commit -q -m "Tools v$tools"
   git tag "v$tools"
   git push -q origin "v$tools"
@@ -207,7 +207,7 @@ if [ "$dry" = --dry-run ]; then
   exit
 fi
 
-[ -z "$(git status --porcelain -- . ':!modules' ':!examples/starter')" ] || die "commit the root's own changes first"
+[ -z "$(git status --porcelain -- . ':!modules' ':!examples')" ] || die "commit the root's own changes first"
 release_tools
 curl -fsS "https://ghcr.io/token?scope=repository:$OWNER/robots-dev:pull" >/dev/null ||
   die "tools: the image is not public; make it so as .devcontainer/README.md says, then run this again"
@@ -222,7 +222,7 @@ for stage in "${STAGES[@]}"; do
 done
 
 for dep in "${!version[@]}"; do repin "$dep" "${version[$dep]}"; done
-(cd examples/starter && update_locks && "$task" check)
-git add modules examples/starter
+for example in examples/*/; do (cd "$example" && update_locks && "$task" check); done
+git add modules examples
 git diff --cached --quiet || git commit -q -m "Move to the released modules"
 echo "Done. Review the root commit, then push it."

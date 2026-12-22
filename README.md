@@ -135,9 +135,12 @@ firmware and training settings: copy it and follow its README. It needs
 [Rust](https://rustup.rs) and, on Linux,
 [Bevy's system packages](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md).
 
+[`examples/humanoid`](examples/humanoid) drives the humanoid from Rust and switches its networks while it runs.
+
 ```sh
 go-task --dir examples/starter run                                    # its firmware drives
 go-task --dir modules/framework rover -- --controller avoid --seed 7  # the reference rover
+go-task room:humanoid -- --level 0.5                                  # the humanoid on a ninja course
 ```
 
 ## Work on the platform

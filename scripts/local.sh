@@ -6,6 +6,7 @@
 #   scripts/local.sh install            # robots-gym and perception into artifacts/venv; robots-gym as
 #                                       # the released wheel if nothing under it changed
 #   scripts/local.sh rooms ARGS...      # the objects module's rooms example, release build
+#   scripts/local.sh example NAME ARGS...   # runs examples/NAME
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -21,13 +22,15 @@ source scripts/modules.sh
 
 # Sets `args` to the Cargo options for the module whose lock file is $2.
 use_siblings() {
-  local lock=$CARGO_TARGET_DIR/local/$1/Cargo.lock crate
+  local lock=$CARGO_TARGET_DIR/local/$1/Cargo.lock crate path
   mkdir -p "$(dirname "$lock")"
   cp "$2" "$lock"
   args=(--config "resolver.lockfile-path=\"$lock\"")
   for crate in "${MODULES[@]}"; do
     grep -q "timroboticus/$crate?" "$2" || continue
-    args+=(--config "patch.\"https://github.com/timroboticus/$crate\".$crate.path=\"$root/modules/$crate\"")
+    path=$root/modules/$crate
+    [ -f "$path/Cargo.toml" ] || path+=/rust
+    args+=(--config "patch.\"https://github.com/timroboticus/$crate\".$crate.path=\"$path\"")
   done
 }
 
@@ -104,6 +107,13 @@ case ${1:-} in
     ROBOTS_OBJECTS=${ROBOTS_OBJECTS:-$root/artifacts/objects} \
       cargo run --quiet --release --manifest-path modules/objects/Cargo.toml --example rooms "${args[@]}" -- "$@"
     ;;
+  example)
+    name=$2
+    shift 2
+    use_siblings "$name" "examples/$name/Cargo.lock"
+    # From its own folder, for its build profiles.
+    (cd "examples/$name" && cargo run --quiet "${args[@]}" -- "$@")
+    ;;
   test)
     shift
     if [ $# = 0 ]; then mapfile -t modules < <(changed); else modules=("$@"); fi
@@ -111,7 +121,7 @@ case ${1:-} in
     run_tests "${modules[@]}"
     ;;
   *)
-    sed -n '2,8s/^# \{0,1\}//p' "$0" >&2
+    sed -n '2,9s/^# \{0,1\}//p' "$0" >&2
     exit 1
     ;;
 esac
