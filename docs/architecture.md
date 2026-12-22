@@ -126,6 +126,9 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   the course and furnished rooms. Each draws from a salted seed of its own, places things on a `Ground`
   (`height_at`) and checks itself. `Physics::penetrations` and `go-task worlds:audit` look for anything inside
   anything in every kind of world with every robot ([ADR 0037](decisions/0037-environment-generation.md)).
+  Generators check what they made as the physics engine sees it: objects' `furnish` spawns each room into a `World` of
+  its own and asks engine's `start_penetrations`; nothing starts inside anything else
+  ([ADR 0047](decisions/0047-nothing-starts-inside-anything-else.md)).
 - Imperfect hardware, each off by default and switched in `WorldConfig`: bounce by material, IMU bias and drift,
   sensor offsets, bus time and lost messages, gear play that grows with wear, dust on lenses
   ([ADR 0038](decisions/0038-imperfect-hardware.md)).
