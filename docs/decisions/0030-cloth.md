@@ -1,6 +1,6 @@
 # 0030: Cloth of our own, beside MuJoCo
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-21
 
 ## Context

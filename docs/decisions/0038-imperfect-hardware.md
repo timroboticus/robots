@@ -1,6 +1,6 @@
 # 0038: Imperfect hardware
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 
 ## Context

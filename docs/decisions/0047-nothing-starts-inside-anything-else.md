@@ -1,6 +1,6 @@
 # 0047: Nothing starts inside anything else
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 
 ## Context

@@ -1,6 +1,6 @@
 # 0039: Every robot built slightly differently
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 
 ## Context

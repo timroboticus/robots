@@ -1,6 +1,6 @@
 # 0036: Simulators behind one interface
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 
 ## Context

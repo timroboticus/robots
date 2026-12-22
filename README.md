@@ -42,6 +42,9 @@ You need git, [uv](https://docs.astral.sh/uv/) and [go-task](https://taskfile.de
 it `task`). On Fedora: `sudo dnf install go-task uv`. This is for Linux x86_64, where the simulator is
 installed prebuilt; elsewhere, also install what [Build your own robot](#build-your-own-robot) needs.
 
+The policy was published with training v0.2.0, the only release that has one as a download; today's training still
+runs it (19 of 20 unseen arenas, 2026-12-22).
+
 ```sh
 git clone https://github.com/timroboticus/training && cd training
 mkdir -p runs

@@ -1,6 +1,6 @@
 # 0037: Environment generation approach
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 
 ## Context

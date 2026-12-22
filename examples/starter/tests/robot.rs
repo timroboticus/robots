@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 use engine::prelude::*;
+use framework::check::{RobotFile, check};
 use framework::prelude::*;
 use starter::{Explorer, catalog, design};
 
@@ -7,6 +8,17 @@ use starter::{Explorer, catalog, design};
 fn robot_validates() {
     if let Err(report) = build_robot(&design("my_robot.ron"), &catalog()) {
         panic!("{report}");
+    }
+}
+
+#[test]
+fn robots_pass_the_whole_check() {
+    for file in ["my_robot.ron", "my_robot_pi.ron"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("robots")
+            .join(file);
+        let report = check(&RobotFile::read(&path, None, &[]).unwrap(), &catalog());
+        assert!(report.passed(), "{file}: {report}");
     }
 }
 

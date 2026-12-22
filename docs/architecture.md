@@ -5,10 +5,10 @@ What exists today. Why it is so is in the [decisions](decisions/).
 ## Layers
 
 ```
-training (Python, SB3)          PPO, configs, runs, evaluation
-        │ uses
-perception (Python, ONNX)       other people's vision models, finding objects by name
-        │ drives robots in
+training (Python)               PPO: rsl-rl on MuJoCo Warp or MuJoCo for bodies, Stable-Baselines3 for wheels;
+        │                       configs, runs, exams
+        │ uses                  perception (Python, ONNX): other people's vision models, finding objects by
+        │                       name; uses no module, its examples drive robots in robots-gym
 robots-gym (Python + Rust)      Gymnasium API, tasks, many simulations in parallel (PyO3)
         │ uses (framework, parts, objects and engine)
 framework (Rust)                public API for defining robots, sensors, actuators, worlds
@@ -34,7 +34,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels, with limbs, or bolted down |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
 | [perception](https://github.com/timroboticus/perception) | Python | Runs vision models from ONNX files, and drives to an object by name |
-| [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation (Stable-Baselines3, PyTorch) |
+| [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation: practices of bodies in batches on MuJoCo Warp or MuJoCo with rsl-rl, wheeled robots with Stable-Baselines3 |
 
 ## Physics
 
@@ -91,7 +91,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 ## A small robot that one can build
 
 - The Open Duck Mini is a design for a body too ([ADR 0024](decisions/0024-a-small-robot-that-one-can-build.md)). One small network of ours moves
-  its legs 50 times per second: `rust/src/duck.rs` in `robots-gym`. Until it has practised (`gpu/duck.py` in `training`), it only stands.
+  its legs 50 times per second: `rust/src/duck.rs` in `robots-gym`. It practised in `gpu/duck.py` in `training`; robots-gym ships it as `walk.bin`.
 - A `Switch` in the engine closes while something presses on the body that it is built into. Sensors can be wired to a computer's own pins.
 
 ## Arms
@@ -106,7 +106,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
   the last place while it hides a part of it.
 - Wall adapters feed arm and computer (`PowerSource::Mains` in the engine): they never run out.
 - Arm, table and block are exported for practice on the graphics card, like the humanoid. `gpu/pick.py` in `training` is
-  the exercise; no network has been trained yet.
+  the exercise; robots-gym ships its network as `so101/pick.bin`.
 
 ## An arm that drives
 
