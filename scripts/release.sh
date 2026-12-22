@@ -65,6 +65,13 @@ update_locks() {
   if [ -f uv.lock ]; then uv lock; fi
 }
 
+# Waits for run $2 of repository $1; true if it succeeded. `gh run watch` sometimes gives up while a run goes on.
+passed() {
+  gh run watch "$2" -R "$OWNER/$1" --interval 15 >/dev/null 2>&1 || true
+  until [ "$(gh run view "$2" -R "$OWNER/$1" --json status -q .status)" = completed ]; do sleep 30; done
+  [ "$(gh run view "$2" -R "$OWNER/$1" --json conclusion -q .conclusion)" = success ]
+}
+
 find_ci_run() {
   local id
   for _ in $(seq 40); do
@@ -107,7 +114,7 @@ release_tools() {
   git push -q origin "v$tools"
   id=$(find_ci_run robots image.yml)
   echo "tools: waiting for the image, run $id"
-  gh run watch "$id" -R "$OWNER/robots" --interval 15 --exit-status >/dev/null || die "tools: image run $id failed"
+  passed robots "$id" || die "tools: image run $id failed"
 }
 
 # robots-gym's CI builds a wheel, so nobody has to compile the simulator to install it.
@@ -156,7 +163,7 @@ finish() {
   if [ -n "${submitted[$module]:-}" ]; then
     id=$(find_ci_run "$module")
     echo "$module: waiting for CI run $id"
-    gh run watch "$id" -R "$OWNER/$module" --interval 15 --exit-status >/dev/null || die "$module: CI run $id failed"
+    passed "$module" "$id" || die "$module: CI run $id failed"
     git tag "v$new"
     git push -q origin "v$new"
     echo "$module: released v$new"
