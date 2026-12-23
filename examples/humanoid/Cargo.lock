@@ -2404,6 +2404,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine"
+version = "0.16.0"
+source = "git+https://github.com/timroboticus/engine?tag=v0.16.0#136fb7dda1932e21a2a2e0f70055c1df30b321a4"
+dependencies = [
+ "bevy",
+ "bytemuck",
+ "mujoco-rs",
+ "pollster",
+ "rand 0.9.5",
+ "rand_chacha",
+ "rand_distr 0.5.1",
+ "ron",
+ "serde",
+ "wgpu",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2602,7 +2619,7 @@ version = "0.13.0"
 source = "git+https://github.com/timroboticus/framework?tag=v0.13.0#a96b01f36e3c5f34916112076449363294f2e9fd"
 dependencies = [
  "bevy",
- "engine",
+ "engine 0.15.0",
  "ron",
  "serde",
 ]
@@ -2964,10 +2981,10 @@ name = "humanoid"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "engine",
- "objects",
+ "engine 0.16.0",
+ "objects 0.8.0",
  "ort",
- "parts",
+ "parts 0.14.0",
  "robots-gym",
 ]
 
@@ -4075,7 +4092,22 @@ version = "0.7.0"
 source = "git+https://github.com/timroboticus/objects?tag=v0.7.0#b268e53ca820dcda5600d30d91321d463e36eb0a"
 dependencies = [
  "bevy",
- "engine",
+ "engine 0.15.0",
+ "gltf",
+ "image",
+ "rand 0.9.5",
+ "rand_chacha",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "objects"
+version = "0.8.0"
+source = "git+https://github.com/timroboticus/objects?tag=v0.8.0#bce46beeb60368767e74ca426b31d5d746628445"
+dependencies = [
+ "bevy",
+ "engine 0.16.0",
  "gltf",
  "image",
  "rand 0.9.5",
@@ -4278,7 +4310,15 @@ name = "parts"
 version = "0.13.0"
 source = "git+https://github.com/timroboticus/parts?tag=v0.13.0#f68ce7eaa36032aac2e1b7de0bbaefc0b290941d"
 dependencies = [
- "engine",
+ "engine 0.15.0",
+]
+
+[[package]]
+name = "parts"
+version = "0.14.0"
+source = "git+https://github.com/timroboticus/parts?tag=v0.14.0#a5caa1283806ebdcf755fbb8a244d3cdd8965a4c"
+dependencies = [
+ "engine 0.16.0",
 ]
 
 [[package]]
@@ -4783,11 +4823,11 @@ version = "0.10.0"
 source = "git+https://github.com/timroboticus/robots-gym?tag=v0.10.0#92b6c6a65bbfa5ad73ca2fb8c04560d7ae35dd71"
 dependencies = [
  "bevy",
- "engine",
+ "engine 0.15.0",
  "framework",
  "numpy",
- "objects",
- "parts",
+ "objects 0.7.0",
+ "parts 0.13.0",
  "pyo3",
  "rand 0.9.5",
  "rand_chacha",
