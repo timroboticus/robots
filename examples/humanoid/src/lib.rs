@@ -4,9 +4,14 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use framework::prelude::JointedDesign;
 use objects::Objects;
-use robots_gym::{Brain, Legged, Legs, NINJA_STATIONS, Ninja, robots};
+use robots_gym::{Brain, Legged, Legs, robots};
 
+use arenas::{Arena, KINDS};
+
+pub mod arenas;
+pub mod conductor;
 pub mod vision;
 
 /// Walks with its head up where the floor is flat, and takes `agility.bin`, which looks down, for the rest.
@@ -28,6 +33,7 @@ impl Networks {
             ("stairs".to_string(), Legs::Stairs),
             ("agility".to_string(), Legs::Agility),
             (LOOKOUT.to_string(), Legs::Agility),
+            (conductor::CONDUCTOR.to_string(), Legs::Agility),
         ];
         let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
         let mut files: Vec<PathBuf> = files.map(|f| f.path()).collect();
@@ -55,11 +61,22 @@ impl Networks {
         &self.all[self.now].1
     }
 
+    /// The network and the share of the speed asked for, `along` this far on the lane at `mps`.
+    pub fn plan(&self, lane: &Arena, along: f32, mps: f32) -> (&Legs, f32) {
+        if self.all[self.now].0 == conductor::CONDUCTOR {
+            let way = conductor::way_at(lane, along, mps);
+            (conductor::legs(self, way), way.speed)
+        } else {
+            (self.legs_at(lane, along), 1.0)
+        }
+    }
+
     /// The same, `along` this far on the lane.
-    pub fn legs_at(&self, lane: &Ninja, along: f32) -> &Legs {
+    pub fn legs_at(&self, lane: &Arena, along: f32) -> &Legs {
         // Any later and its head isn't down yet at the first hurdle.
-        let near = |&(station, from, to): &(usize, f32, f32)| {
-            NINJA_STATIONS[station] != "sprint" && (from - 2.0..to + 0.3).contains(&along)
+        let near = |(station, from): &(arenas::Station, f32)| {
+            let span = from - 2.0..from + station.length_m + 0.3;
+            KINDS[station.kind].name != "sprint" && span.contains(&along)
         };
         if self.all[self.now].0 == LOOKOUT && !lane.stations.iter().any(near) {
             &Legs::Walk
@@ -69,18 +86,50 @@ impl Networks {
     }
 }
 
+/// Where the head looks by itself: about 12 degrees down. It rests at 30, and 1 is 30 up.
+pub const HEAD: f32 = 0.3;
+
 /// Which course to build.
 #[derive(Resource, Clone)]
 pub struct Course {
     pub seed: u64,
     /// 0 to 1.
     pub level: f32,
-    /// `None` for all of them.
-    pub stations: Option<Vec<String>>,
+    /// Names of stations, or `playground`.
+    pub arenas: Vec<String>,
+}
+
+impl Course {
+    /// The stations of `--arena`, or the seven of the ninja course.
+    pub fn named(names: Option<&str>) -> Vec<String> {
+        let names = names.unwrap_or("sprint,hurdles,slabs,boxes,gaps,ramps,beam");
+        names.split(',').map(String::from).collect()
+    }
 }
 
 #[derive(Resource)]
-pub struct Humanoid(pub Legged);
+pub struct Humanoid {
+    pub legged: Legged,
+    /// The links that its roles call feet, left first.
+    pub feet: Vec<String>,
+}
+
+/// The lowest middle of a shape of each foot of `robot` in the world, left first. The practice has the same.
+pub fn feet(world: &mut World, robot: Entity) -> Vec<Vec3> {
+    let names = world.resource::<Humanoid>().feet.clone();
+    let mut bodies = world.query::<(&SimBody, &Transform, &Children)>();
+    let mut shapes = world.query_filtered::<&Transform, With<ShapeVisual>>();
+    let lowest = |name: &String| {
+        let mut mine = bodies
+            .iter(world)
+            .filter(|(b, ..)| b.tree == robot && b.name == *name);
+        let (_, pose, children) = mine.next()?;
+        let middles = children.iter().filter_map(|c| shapes.get(world, c).ok());
+        let middles = middles.map(|shape| pose.transform_point(shape.translation));
+        middles.min_by(|a, b| a.y.total_cmp(&b.y))
+    };
+    names.iter().filter_map(lowest).collect()
+}
 
 /// Real things to put beside the lane.
 #[derive(Resource)]
@@ -111,7 +160,7 @@ const CLEAR_M: f32 = 0.15;
 
 impl Things {
     /// On both sides in turn, loose, so that they fall over when it runs into them.
-    fn spawn(&self, commands: &mut Commands, lane: &Ninja, seed: u64) {
+    fn spawn(&self, commands: &mut Commands, lane: &Arena, seed: u64) {
         let turn = Quat::from_rotation_y(lane.heading);
         let count = ((lane.length_m - 1.5) / APART_M) as usize;
         for i in 0..count {
@@ -151,9 +200,9 @@ impl Things {
 
 /// The course that it is on.
 #[derive(Resource)]
-pub struct Lane(pub Ninja);
+pub struct Lane(pub Arena);
 
-/// The humanoid with its grippers and knee pads, with its body from `$ROBOTS_BODIES` or where `python -m robots_gym.get humanoid` puts it.
+/// The humanoid with its hands and knee pads, with its body from `$ROBOTS_BODIES` or where `python -m robots_gym.get humanoid` puts it.
 pub fn humanoid() -> Result<Humanoid, String> {
     let bodies = std::env::var_os("ROBOTS_BODIES").map(PathBuf::from);
     let cache = || {
@@ -162,7 +211,14 @@ pub fn humanoid() -> Result<Humanoid, String> {
         cache.unwrap_or_else(home).join("robots/robots")
     };
     let bodies = bodies.unwrap_or_else(cache);
-    Legged::with_hands(&robots().join("humanoid.ron"), &bodies).map(Humanoid)
+    let file = robots().join("humanoid.ron");
+    let wrong = |e: String| format!("{}: {e}", file.display());
+    let design = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
+    let design = JointedDesign::from_ron(&design).map_err(|e| wrong(e.to_string()))?;
+    Ok(Humanoid {
+        legged: Legged::with_hands(&file, &bodies)?,
+        feet: design.roles.legs.into_iter().map(|leg| leg.foot).collect(),
+    })
 }
 
 type OfTheWorld = (
@@ -173,7 +229,7 @@ type OfTheWorld = (
 /// Clears the world, then builds the course with the humanoid at its start.
 pub fn begin(world: &mut World) -> Result<Entity, String> {
     let course = world.resource::<Course>().clone();
-    let (lane, size) = Ninja::course(course.seed, course.level, course.stations.as_deref())?;
+    let lane = Arena::new(&course.arenas, course.seed, course.level)?;
     let old: Vec<Entity> = world
         .query_filtered::<Entity, OfTheWorld>()
         .iter(world)
@@ -182,9 +238,10 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
         world.despawn(entity);
     }
     reseed(world, course.seed);
+    world.insert_resource(lane.weather());
 
     let floor = ArenaConfig {
-        size,
+        size: lane.size_m,
         obstacle_count: 0,
         ..default()
     }
@@ -200,7 +257,7 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
         let mut commands = world.commands();
         arena.spawn(&mut commands, &floor);
         lane.spawn(&mut commands, wood);
-        let robot = humanoid.0.spawn(&mut commands, start);
+        let robot = humanoid.legged.spawn(&mut commands, start);
         world.flush();
         robot
     });
@@ -210,14 +267,20 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
     Ok(robot)
 }
 
-/// Keeps it in the middle of the lane at `mps` and stops it at the goal: ahead (m/s), turning right (rad/s) and to
+/// Keeps it on the path of the lane at `mps` and stops it at the goal: ahead (m/s), turning right (rad/s) and to
 /// the right (m/s). It uses the true place of the robot, which a real one would have to find out itself.
-pub fn follow(lane: &Ninja, robot: &Transform, mps: f32) -> [f32; 3] {
+pub fn follow(lane: &Arena, robot: &Transform, mps: f32) -> [f32; 3] {
     let (along, aside) = lane.along_aside(robot.translation.xz());
     let ahead = robot.rotation * Vec3::NEG_Z;
     let heading = f32::atan2(-ahead.x, -ahead.z);
-    let off = lane.heading + aside.clamp(-0.4, 0.4) - heading;
+    // Where the path is a little ahead, so that it turns in time.
+    let (path, way) = lane.path_at(along + 0.3);
+    let off = lane.heading - way + (aside - path).clamp(-0.4, 0.4) - heading;
     let off = f32::atan2(off.sin(), off.cos());
     let mps = if along < lane.length_m { mps } else { 0.0 };
-    [mps, -(1.5 * off).clamp(-0.75, 0.75), 0.0]
+    // Sideways too once it is 2 cm off, as far as it faces along the lane.
+    let beside = aside - lane.path_at(along).0;
+    let beside = beside - beside.clamp(-0.02, 0.02);
+    let aside_mps = -beside.clamp(-0.2, 0.2) * off.cos().max(0.0);
+    [mps, -(1.5 * off).clamp(-0.75, 0.75), aside_mps]
 }

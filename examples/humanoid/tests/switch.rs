@@ -19,7 +19,7 @@ fn it_goes_on_with_another_network() {
         .insert_resource(Course {
             seed: 5,
             level: 0.5,
-            stations: Some(vec!["sprint".into()]),
+            arenas: vec!["sprint".into()],
         });
     app.finish();
     app.cleanup();

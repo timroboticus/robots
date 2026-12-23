@@ -6,7 +6,8 @@ compare them, or try one that you just trained.
 ```sh
 python -m robots_gym.get humanoid                       # once: its body
 cargo run --release                                     # the course, with agility.bin
-cargo run --release -- --level 1 --station hurdles,gaps # harder, and only these stations
+cargo run --release -- --level 1 --arena hurdles,gaps   # harder, and only these stations
+cargo run --release -- --arena playground --course 7    # a mix of ten stations, new for each seed
 cargo run --release -- --network path/to/policy.bin     # a network of yours
 cargo run --release -- --vision path/to/yolo26n.onnx    # things beside the lane, and a detector
 cargo run --release -- --headless 20 --network walk     # no window: how far it gets, each second
@@ -16,11 +17,49 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 
 | Key | |
 | --- | --- |
-| 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, `lookout` (walks with its head up where it is flat, `agility` for the rest), then yours |
+| 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, `lookout` (walks with its head up where it is flat, `agility` for the rest), `conductor` (see below), then yours |
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
 | R, N | This course again, the next one |
+
+## Arenas
+
+`src/arenas/` builds a lane of stations from a seed (`--course`) and a level from 0 (easy) to 1. `--arena` takes
+their names in the order that they should stand in, or `playground`.
+
+| Stations | |
+| --- | --- |
+| Boxes that don't move | `sprint`, `hurdles`, `slabs`, `boxes`, `gaps`, `ramps`, `beam` (those of the ninja course), `stones`, `stairs`, `kerbs`, `rubble`, `sideslope`, `zigzag`, `bars`, `tunnel`, `leap`, `slalom`, `corridor` |
+| Things that move | `seesaw`, `planks` (loose), `bags` (they swing and shove), `carpet` |
+| Weather for the whole arena | `ice` (with mats that grip), `wind`, `dust` |
+
+Each station says how long it is, where the bare floor is out of bounds (between stones, beside a beam), which path
+to follow, and how to move there: walk, crouch, leap or balance (`Arena::gait_at`). Without keys the robot follows
+the path.
+
+```sh
+cargo run --release -- --export layouts.json --seeds 0..1000
+cargo run --release -- --exam exam.json --arena all --levels 0.5,1 --seeds 1000000..1000020 --network agility,own
+```
+
+`--export` writes the stations of the first kind for the practice on the graphics card, so that they exist once:
+`practice/layouts.py` reads the file and has its format. `--exam` tries every arena alone (`a+b` is a lane of
+both), at each level, for each seed and network, on `--jobs` threads (6), without a window. It writes a record for
+each try (passed, fell, left the lane, time, how far, the hottest motor, broken parts) and a summary. Seeds below
+1 000 000 are for practice, those from there on for exams. It stepped off if a foot is lower than 6 cm where the
+floor is out of bounds, as in the practice.
+
+`--picture FILE.png` draws the arena of `--arena`, `--course` and `--level` without a window or a graphics card:
+its boxes, the path as dots, red where the floor is out of bounds, and something of the robot's size at the start.
+
+## The conductor
+
+`--network conductor` chooses the network and the speed for what lies ahead (`src/conductor.rs`). Each station asks
+for a skill: walk on a flat floor, weave between walls, terrain, crouch, leap or balance. The table `WAYS` has for
+each skill the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`), its share
+of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
+the first edge. While a file is missing, `walk` stands in on a flat floor and `agility` everywhere else.
 
 ## What a detector sees
 
