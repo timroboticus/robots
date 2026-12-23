@@ -17,6 +17,7 @@ from training.gpu.checks import Checks
 from training.gpu.curriculum import Pace
 from training.gpu.layout import mirrored as mirrored
 from training.gpu.places import AWAY
+from training.gpu.robots import DECISION_HZ
 
 GOAL_M = 0.92
 """How low its highest point should get: the trunk at about 85 % of its height, where a leg alone
@@ -158,5 +159,7 @@ class Crouch(Agility):
         # Only its log: nothing here asks much of the ankles.
         ankle.cost(self, fallen, log)
         log["/top m"] = high.mean()
-        log["/touched a bar"] = (self.robots.touches(boxes=True) > 0).float().mean() * 60 * 50
+        log["/touched a bar"] = (
+            (self.robots.touches(boxes=True) > 0).float().mean() * 60 * DECISION_HZ
+        )
         return torch.where(fallen, rewards, rewards + 0.1 * self.parts["low"]), log

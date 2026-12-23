@@ -180,7 +180,8 @@ def one_leg(body: Body, tries: int, seed: int = 0) -> list[dict[str, Any]]:
 
 
 HOP_STEPS = (50, 30, 60)
-"""Decisions (50 a second) to settle in the crouch, to push off and fly, and to stand after."""
+"""Steps of 0.02 s to settle in the crouch, to push off and fly, and to stand after. The robot
+decides every 0.04 s, so the search has the finer hand."""
 PHYSICS_PER_DECISION = 5
 
 
