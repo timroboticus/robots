@@ -183,7 +183,7 @@ tasks:
       - "{{.VENV}}/bin/python modules/robots-gym/examples/ninja.py {{.CLI_ARGS}}"
 
   room:humanoid:
-    desc: "Drive the humanoid from Rust and switch its networks with the number keys: -- [--course N] [--level 0-1] [--station NAME,NAME] [--network NAME|FILE]"
+    desc: "Drive the humanoid from Rust and switch its networks with the number keys: -- [--course N] [--level 0-1] [--station NAME,NAME] [--network NAME|FILE] [--vision] for things beside the lane and what YOLO sees"
     deps: [submodules]
     env: *assets
     cmds:

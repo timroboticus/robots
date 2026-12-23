@@ -4,7 +4,13 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use engine::prelude::*;
-use robots_gym::{Brain, Legged, Legs, Ninja, robots};
+use objects::Objects;
+use robots_gym::{Brain, Legged, Legs, NINJA_STATIONS, Ninja, robots};
+
+pub mod vision;
+
+/// Walks with its head up where the floor is flat, and takes `agility.bin`, which looks down, for the rest.
+const LOOKOUT: &str = "lookout";
 
 /// What it can walk with, and which of them it uses.
 #[derive(Resource)]
@@ -21,6 +27,7 @@ impl Networks {
             ("walk".to_string(), Legs::Walk),
             ("stairs".to_string(), Legs::Stairs),
             ("agility".to_string(), Legs::Agility),
+            (LOOKOUT.to_string(), Legs::Agility),
         ];
         let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
         let mut files: Vec<PathBuf> = files.map(|f| f.path()).collect();
@@ -47,6 +54,19 @@ impl Networks {
     pub fn legs(&self) -> &Legs {
         &self.all[self.now].1
     }
+
+    /// The same, `along` this far on the lane.
+    pub fn legs_at(&self, lane: &Ninja, along: f32) -> &Legs {
+        // Any later and its head isn't down yet at the first hurdle.
+        let near = |&(station, from, to): &(usize, f32, f32)| {
+            NINJA_STATIONS[station] != "sprint" && (from - 2.0..to + 0.3).contains(&along)
+        };
+        if self.all[self.now].0 == LOOKOUT && !lane.stations.iter().any(near) {
+            &Legs::Walk
+        } else {
+            self.legs()
+        }
+    }
 }
 
 /// Which course to build.
@@ -61,6 +81,73 @@ pub struct Course {
 
 #[derive(Resource)]
 pub struct Humanoid(pub Legged);
+
+/// Real things to put beside the lane.
+#[derive(Resource)]
+pub struct Things(pub Objects);
+
+/// Classes that both our objects and COCO, which detectors learn, have.
+const BESIDE: [&str; 16] = [
+    "potted plant",
+    "sports ball",
+    "chair",
+    "teddy bear",
+    "suitcase",
+    "dog",
+    "backpack",
+    "fire hydrant",
+    "bottle",
+    "cat",
+    "laptop",
+    "vase",
+    "microwave",
+    "bowl",
+    "elephant",
+    "cup",
+];
+/// From one thing to the next along the lane, and from the lane to a thing.
+const APART_M: f32 = 1.3;
+const CLEAR_M: f32 = 0.15;
+
+impl Things {
+    /// On both sides in turn, loose, so that they fall over when it runs into them.
+    fn spawn(&self, commands: &mut Commands, lane: &Ninja, seed: u64) {
+        let turn = Quat::from_rotation_y(lane.heading);
+        let count = ((lane.length_m - 1.5) / APART_M) as usize;
+        for i in 0..count {
+            let class = BESIDE[(i + seed as usize) % BESIDE.len()];
+            let kinds = self.0.all.iter().filter(|o| o.spec.class == class);
+            let kinds: Vec<_> = kinds.collect();
+            if kinds.is_empty() {
+                continue;
+            }
+            let object = kinds[(i + seed as usize) % kinds.len()];
+            let (low, high) = object.mesh.bounds();
+            let half = (high - low).xz().length() / 2.0;
+            let side = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
+            let aside = side * (robots_gym::LANE_M / 2.0 + CLEAR_M + half);
+            let along = 1.5 + i as f32 * APART_M;
+            let at =
+                Vec3::new(lane.start.x, 0.0, lane.start.y) + turn * Vec3::new(aside, 0.0, -along);
+            // Its front to the robot that comes.
+            let turned = turn * Quat::from_rotation_y(std::f32::consts::PI - 0.4 * side);
+            let middle = (low + high) / 2.0;
+            let foot = Vec3::new(middle.x, low.y - 0.002, middle.z);
+            let pose = Transform::from_translation(at - turned * foot).with_rotation(turned);
+            let material = MaterialSpec {
+                id: object.spec.id.clone(),
+                friction: object.spec.friction.unwrap_or(0.5),
+                source: "estimate".into(),
+                ..default()
+            };
+            let shape = Shape::Mesh(object.mesh.clone());
+            let mut body = BodyDef::new(&object.spec.id, JointDef::Free).at(pose);
+            body.geoms
+                .push(GeomDef::new("object", shape, object.spec.mass_kg, material));
+            commands.spawn(BodyTree(body));
+        }
+    }
+}
 
 /// The course that it is on.
 #[derive(Resource)]
@@ -105,6 +192,10 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
     let arena = ArenaLayout::generate(0, &floor)?;
     let wood = floor.obstacle_material.as_ref().expect("just set");
     let start = lane.start_pose();
+    if let Some(things) = world.remove_resource::<Things>() {
+        things.spawn(&mut world.commands(), &lane, course.seed);
+        world.insert_resource(things);
+    }
     let robot = world.resource_scope(|world, humanoid: Mut<Humanoid>| {
         let mut commands = world.commands();
         arena.spawn(&mut commands, &floor);

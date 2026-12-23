@@ -111,8 +111,7 @@ case ${1:-} in
     name=$2
     shift 2
     use_siblings "$name" "examples/$name/Cargo.lock"
-    # From its own folder, for its build profiles.
-    (cd "examples/$name" && cargo run --quiet "${args[@]}" -- "$@")
+    cargo run --quiet --manifest-path "examples/$name/Cargo.toml" "${args[@]}" -- "$@"
     ;;
   test)
     shift

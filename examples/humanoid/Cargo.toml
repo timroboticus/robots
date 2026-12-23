@@ -7,9 +7,12 @@ edition = "2024"
 # Use the same engine tag as robots-gym: different tags are different crates to Cargo.
 engine = { git = "https://github.com/timroboticus/engine", tag = "v0.15.0" }
 parts = { git = "https://github.com/timroboticus/parts", tag = "v0.13.0" }
+objects = { git = "https://github.com/timroboticus/objects", tag = "v0.7.0" }
 # Without its Python bindings.
 robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.10.0", default-features = false }
 bevy = { version = "0.20.1", default-features = false }
+# Runs the detector. Building it downloads ONNX Runtime.
+ort = "=2.0.0-rc.15"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

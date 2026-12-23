@@ -1,15 +1,18 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--station NAME] [--network NAME|FILE] [--speed M/S]
-//! [--headless SECONDS]`
+//! [--vision [MODEL.onnx]] [--headless SECONDS]`
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
-use humanoid::{Course, Lane, Networks, begin, follow, humanoid};
-use robots_gym::Brain;
+use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
+use humanoid::{Course, Lane, Networks, Things, begin, follow, humanoid};
+use objects::{Objects, default_folder};
+use robots_gym::{Brain, Legs};
 
 const DIGITS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -27,10 +30,23 @@ const DIGITS: [KeyCode; 9] = [
 #[derive(Resource)]
 struct Speed(f32);
 
+/// Where the head looks by itself: about 12 degrees down. It rests at 30, and 1 is 30 up.
+const HEAD: f32 = 0.3;
+/// Pictures per second for the detector. The robot's own computer isn't charged for it.
+const VISION_HZ: f32 = 8.0;
+
+/// What the robot's camera takes.
+#[derive(Resource, Clone, Copy)]
+struct Eye(PictureFormat);
+
+/// What `drive` last chose, and for which robot.
+#[derive(Resource, Default)]
+struct Used(Option<(Entity, Legs)>);
+
 #[derive(Component)]
 struct Caption;
 
-/// What the robot's camera sees, over the whole window.
+/// Shows what the robot's camera sees.
 #[derive(Component)]
 struct Eyes;
 
@@ -55,6 +71,10 @@ fn or_exit<T>(result: Result<T, String>) -> T {
 fn main() {
     let seed = number("--course", 5.0) as u64;
     let mut networks = Networks::find(&Path::new(env!("CARGO_MANIFEST_DIR")).join("networks"));
+    let vision = std::env::args().any(|a| a == "--vision");
+    if vision {
+        networks.pick("lookout");
+    }
     if let Some(name) = arg("--network") {
         networks.pick(&name);
     }
@@ -65,12 +85,17 @@ fn main() {
     };
     app.insert_resource(networks)
         .insert_resource(or_exit(humanoid()))
+        .init_resource::<Used>()
         .insert_resource(Speed(number("--speed", 0.8)))
         .insert_resource(Course {
             seed,
             level: number("--level", 0.5),
             stations: arg("--station").map(|s| s.split(',').map(String::from).collect()),
         });
+
+    if vision {
+        app.insert_resource(Things(or_exit(Objects::load(&default_folder()))));
+    }
 
     if let Some(seconds) = headless_s {
         app.add_systems(FixedPreUpdate, drive);
@@ -91,13 +116,32 @@ fn main() {
         return;
     }
 
+    let mut picture = PictureFormat {
+        width: 64,
+        height: 36,
+        rate_hz: 30.0,
+        samples: 4,
+    };
+    if vision {
+        let model = arg("--vision").filter(|m| !m.starts_with("--"));
+        let model = model.unwrap_or_else(|| "artifacts/models/yolo26n.onnx".into());
+        let detector = or_exit(Detector::load(Path::new(&model)));
+        (picture.width, picture.height) = detector.picture_px();
+        picture.rate_hz = VISION_HZ;
+        picture.samples = 9;
+        app.insert_resource(View::Corner);
+        app.add_plugins(VisionPlugin(Mutex::new(Some(detector))));
+    } else {
+        app.insert_resource(View::Hidden);
+    }
+    app.insert_resource(Eye(picture));
     app.add_plugins((DefaultPlugins, SimPlugin { seed }, ViewerPlugin))
         .add_plugins(CameraPlugin {
-            preview: Some((960, 540)),
+            preview: (!vision).then_some((960, 540)),
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
         .add_systems(FixedPreUpdate, drive)
-        .add_systems(Update, (choose, tell, new_course, look))
+        .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
         .run();
 }
 
@@ -110,15 +154,10 @@ fn restart(world: &mut World) {
             height_m: 1.0,
         },
     ));
+    let picture = world.resource::<Eye>().0;
     let mut circuit = world.get_mut::<Circuit>(robot).unwrap();
     circuit.set_filming(true);
-    // What the robot gets. The window shows a larger one of the same moment.
-    circuit.set_picture_format(PictureFormat {
-        width: 64,
-        height: 36,
-        rate_hz: 30.0,
-        samples: 4,
-    });
+    circuit.set_picture_format(picture);
 }
 
 fn spawn_eyes(mut commands: Commands) {
@@ -130,47 +169,126 @@ fn spawn_eyes(mut commands: Commands) {
         Node {
             position_type: PositionType::Absolute,
             width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
+            aspect_ratio: Some(16.0 / 9.0),
             display: Display::None,
             ..default()
         },
     ));
 }
 
-/// C: through the robot's eyes, or from outside.
-fn look(
+/// How large the camera's view is.
+#[derive(Resource, Clone, Copy, PartialEq)]
+enum View {
+    Hidden,
+    Corner,
+    Full,
+}
+
+/// C: the camera's view in the corner, over the whole window or away.
+fn resize(
     keys: Res<ButtonInput<KeyCode>>,
-    preview: Res<Preview>,
-    mut images: ResMut<Assets<Image>>,
-    mut eyes: Query<(&mut ImageNode, &mut Node), With<Eyes>>,
+    mut view: ResMut<View>,
+    mut eyes: Query<&mut Node, With<Eyes>>,
 ) {
-    let Ok((mut image, mut node)) = eyes.single_mut() else {
+    if keys.just_pressed(KeyCode::KeyC) {
+        *view = match *view {
+            View::Hidden => View::Corner,
+            View::Corner => View::Full,
+            View::Full => View::Hidden,
+        };
+    }
+    let Ok(mut node) = eyes.single_mut() else {
         return;
     };
-    if keys.just_pressed(KeyCode::KeyC) {
-        node.display = match node.display {
-            Display::None => Display::Flex,
-            _ => Display::None,
+    if view.is_changed() {
+        let full = *view == View::Full;
+        node.display = if *view == View::Hidden {
+            Display::None
+        } else {
+            Display::Flex
         };
+        node.width = Val::Percent(if full { 100.0 } else { 50.0 });
+        node.right = Val::Px(if full { 0.0 } else { 8.0 });
+        node.bottom = Val::Px(if full { 0.0 } else { 180.0 });
     }
-    if node.display == Display::None || !(preview.is_changed() || node.is_changed()) {
+}
+
+/// With a detector, the picture that it got last, with its boxes.
+fn look(
+    preview: Res<Preview>,
+    sight: Option<Res<Sight>>,
+    view: Res<View>,
+    mut images: ResMut<Assets<Image>>,
+    mut eyes: Query<(Entity, &mut ImageNode), With<Eyes>>,
+    mut commands: Commands,
+) {
+    let new = sight
+        .as_ref()
+        .map_or(preview.is_changed(), |s| s.is_changed());
+    let Ok((eyes, mut image)) = eyes.single_mut() else {
+        return;
+    };
+    if *view == View::Hidden || !(new || view.is_changed()) {
         return;
     }
-    if let Some(picture) = &preview.0 {
-        let size = Extent3d {
-            width: picture.width,
-            height: picture.height,
-            depth_or_array_layers: 1,
-        };
-        let pixels = picture.rgb.as_chunks::<3>().0.iter();
-        image.image = images.add(Image::new(
-            size,
-            TextureDimension::D2,
-            pixels.flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
-            TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::RENDER_WORLD,
-        ));
-    }
+    let (picture, found) = match &sight {
+        Some(sight) => match &sight.0 {
+            Some((picture, found)) => (picture, &found[..]),
+            None => return,
+        },
+        None => match &preview.0 {
+            Some(picture) => (picture, &[][..]),
+            None => return,
+        },
+    };
+    let size = Extent3d {
+        width: picture.width,
+        height: picture.height,
+        depth_or_array_layers: 1,
+    };
+    let pixels = picture.rgb.as_chunks::<3>().0.iter();
+    image.image = images.add(Image::new(
+        size,
+        TextureDimension::D2,
+        pixels.flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    ));
+    commands.entity(eyes).despawn_related::<Children>();
+    commands.entity(eyes).with_children(|eyes| {
+        for Found { name, score, at } in found {
+            let [left, top, right, bottom] = at.map(|share| 100.0 * share);
+            // The same colour for a class every time.
+            let hue = name.bytes().fold(7u32, |h, b| h * 31 % 360 + u32::from(b));
+            let color = Color::hsl((hue % 360) as f32, 0.9, 0.45);
+            eyes.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Percent(left),
+                    top: Val::Percent(top),
+                    width: Val::Percent(right - left),
+                    height: Val::Percent(bottom - top),
+                    border: UiRect::all(Val::Px(3.0)),
+                    ..default()
+                },
+                BorderColor::all(color),
+            ))
+            .with_child((
+                Text::new(format!("{name} {:.0}%", 100.0 * score)),
+                TextFont {
+                    font_size: FontSize::Px(15.0),
+                    ..default()
+                },
+                TextLayout::no_wrap(),
+                TextColor(Color::WHITE),
+                BackgroundColor(color),
+                Node {
+                    position_type: PositionType::Absolute,
+                    ..default()
+                },
+            ));
+        }
+    });
 }
 
 /// N: the next course. R: this one again.
@@ -189,7 +307,12 @@ fn new_course(world: &mut World) {
 }
 
 /// A number key switches to that network. A file is read again each time.
-fn choose(keys: Res<ButtonInput<KeyCode>>, mut networks: ResMut<Networks>, brains: Query<&Brain>) {
+fn choose(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut networks: ResMut<Networks>,
+    brains: Query<&Brain>,
+    mut used: ResMut<Used>,
+) {
     let Some(i) = DIGITS.iter().position(|key| keys.just_pressed(*key)) else {
         return;
     };
@@ -206,15 +329,17 @@ fn choose(keys: Res<ButtonInput<KeyCode>>, mut networks: ResMut<Networks>, brain
         }
     }
     networks.now = i;
+    used.0 = None;
 }
 
-/// WASD or the arrows, and Q and E sideways. Without them it follows the lane.
+/// WASD or the arrows, and Q and E sideways; I, J, K and L turn the head while it walks. Without them it follows the lane.
 fn drive(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     networks: Res<Networks>,
     speed: Res<Speed>,
     lane: Option<Res<Lane>>,
-    mut robots: Query<(&Transform, &mut Circuit), With<Brain>>,
+    mut robots: Query<(Entity, &Transform, &mut Circuit, &Brain)>,
+    mut used: ResMut<Used>,
 ) {
     use KeyCode::*;
     let axis = |plus: [KeyCode; 2], minus: [KeyCode; 2]| {
@@ -228,13 +353,23 @@ fn drive(
         0.4 * axis([KeyE; 2], [KeyQ; 2]),
     ];
     let Some(lane) = lane else { return };
-    for (at, mut circuit) in &mut robots {
+    let head = [axis([KeyL; 2], [KeyJ; 2]), axis([KeyI; 2], [KeyK; 2])];
+    for (robot, at, mut circuit, brain) in &mut robots {
+        let along = lane.0.along_aside(at.translation.xz()).0;
+        let legs = networks.legs_at(&lane.0, along);
+        let now = Some((robot, legs.clone()));
+        if used.0 != now && brain.choose(legs).is_ok() {
+            used.0 = now;
+        }
         let speeds = if by_hand == [0.0; 3] {
             follow(&lane.0, at, speed.0)
         } else {
             by_hand
         };
-        circuit.send_command(Brain::command(networks.legs(), speeds));
+        let mut command = Brain::command(legs, speeds);
+        command[4] = head[0];
+        command[5] = if head[1] == 0.0 { HEAD } else { head[1] };
+        circuit.send_command(command);
     }
 }
 
@@ -274,7 +409,7 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   C: its camera   V: panels   R: again   N: next course",
+        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   R: again   N: next course",
         list.join("\n"),
         brain.mode(),
         course.seed,
