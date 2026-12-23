@@ -55,7 +55,10 @@ does not move: the script turns into line.
 
 `--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 15 of 24 tries (level
 0.5, seeds from 2 000 000), where one warehouse alone gives 23. Most often the second parcel slips out soon
-after it is lifted, with the jaw closed almost to its end; why the second and not the first is not found.
+after it is lifted. Measured over those 24: the hand meets both parcels alike (within 1 cm and 0.1 rad), but
+after the first carry the jaw opens less when told wide open (joint at 0.16 rad, 0.25 before) and closes
+further on a parcel of the same width (-0.57 rad, -0.44 before). Pressing less hard leaves the jaw as it was
+(0.24 rad) but then it holds nothing: 0 of 24. What gives way in the hand under the press is not found.
 
 `--arena warehouse:tumbler` puts an object of the objects module in place of the parcel. Of those tried only
 the `tumbler` (7.4 cm, 120 g) works: on its mark in 19 of 24 tries, standing in 18 (level 0.5, seeds from
