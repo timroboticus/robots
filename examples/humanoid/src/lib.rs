@@ -202,6 +202,11 @@ impl Things {
             let side = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
             let aside = side * (robots_gym::LANE_M / 2.0 + CLEAR_M + half);
             let along = 1.5 + i as f32 * APART_M;
+            // Its tables and shelves stand there.
+            let (station, _) = lane.station_at(along);
+            if KINDS[station.kind].name == arenas::warehouse::WAREHOUSE {
+                continue;
+            }
             let at =
                 Vec3::new(lane.start.x, 0.0, lane.start.y) + turn * Vec3::new(aside, 0.0, -along);
             // Its front to the robot that comes.
@@ -260,7 +265,10 @@ type OfTheWorld = (
 /// Clears the world, then builds the course with the humanoid at its start.
 pub fn begin(world: &mut World) -> Result<Entity, String> {
     let course = world.resource::<Course>().clone();
-    let lane = Arena::new(&course.arenas, course.seed, course.level)?;
+    let mut lane = Arena::new(&course.arenas, course.seed, course.level)?;
+    let things = world.get_resource::<Things>().map(|things| &things.0);
+    let shelf = world.get_resource::<carry::Shelf>().map(|shelf| &shelf.0);
+    carry::load(&mut lane, &course, things.or(shelf))?;
     let old: Vec<Entity> = world
         .query_filtered::<Entity, OfTheWorld>()
         .iter(world)

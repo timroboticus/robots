@@ -6,10 +6,11 @@
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use objects::Objects;
 use robots_gym::{Brain, Orders};
 
 use crate::arenas::Arena;
-use crate::arenas::warehouse::{Layout, PARCEL};
+use crate::arenas::warehouse::{Layout, PARCEL, WAREHOUSE};
 use crate::{Course, HEAD};
 
 /// The left arm with its forearm ahead: the elbow's pitch and roll. The shoulder's pitch sets how high the hand is.
@@ -27,7 +28,7 @@ const OVER_M: f32 = 0.04;
 /// The jaw is this much wider than the parcel on the way to it.
 const OPEN_M: f32 = 0.05;
 const SQUEEZE_M: f32 = -0.01;
-const CARRY_MPS: f32 = 0.4;
+const CARRY_MPS: f32 = 0.6;
 /// It turns no faster with the parcel (rad/s): it slips out of a hand that swings.
 const TURN: f32 = 0.5;
 /// Wide open, to let go of it and not knock it over.
@@ -62,6 +63,40 @@ pub enum Step {
     GaveUp,
 }
 
+/// Real things to carry in place of the parcel: `--arena warehouse:tumbler` takes the object `tumbler`.
+#[derive(Resource)]
+pub struct Shelf(pub Objects);
+
+/// Puts the things that the names of the course ask for in place of the parcels of its warehouses.
+pub fn load(lane: &mut Arena, course: &Course, objects: Option<&Objects>) -> Result<(), String> {
+    let level = lane.level;
+    for (i, (station, _)) in lane.stations.iter_mut().enumerate() {
+        let Some((_, id)) = course.arenas.get(i).and_then(|name| name.split_once(':')) else {
+            continue;
+        };
+        let objects = objects.ok_or("a thing to carry needs the objects: `go-task objects:get`")?;
+        let object = objects.all.iter().find(|o| o.spec.id == id);
+        let object = object.ok_or_else(|| format!("no object `{id}`"))?;
+        let Some(parcel) = station.loose.iter_mut().find(|b| b.name == PARCEL) else {
+            continue;
+        };
+        let layout = Layout::new(course.seed + 7919 * i as u64, level);
+        let (low, high) = object.mesh.bounds();
+        let foot = Vec3::new((low.x + high.x) / 2.0, low.y, (low.z + high.z) / 2.0);
+        let stands = layout.parcel.with_y(layout.tops[0] + 0.002);
+        parcel.pose = Transform::from_translation(stands - foot);
+        let material = MaterialSpec {
+            id: object.spec.id.clone(),
+            friction: object.spec.friction.unwrap_or(0.5),
+            source: "estimate".into(),
+            ..default()
+        };
+        let shape = Shape::Mesh(object.mesh.clone());
+        parcel.geoms = vec![GeomDef::new(PARCEL, shape, object.spec.mass_kg, material)];
+    }
+    Ok(())
+}
+
 /// The job of the first warehouse station of a lane.
 #[derive(Resource)]
 pub struct Carrier {
@@ -69,6 +104,12 @@ pub struct Carrier {
     /// The station's frame in the world.
     frame: Transform,
     parcel: Entity,
+    /// The middle of what it carries in that thing's own frame, and half its size: deep, high and across the jaws.
+    middle: Vec3,
+    half: Vec3,
+    /// Where its middle is at first, and where it should end, in the world.
+    from: Vec3,
+    to: Vec3,
     pub step: Step,
     since_s: f32,
     now_s: f32,
@@ -129,17 +170,32 @@ impl Carrier {
     /// For a lane that was just spawned, if it has a warehouse.
     pub fn begin(world: &mut World, lane: &Arena, course: &Course) -> Option<Self> {
         let is_one = |(s, _): &&(crate::arenas::Station, f32)| {
-            crate::arenas::KINDS[s.kind].name == "warehouse"
+            crate::arenas::KINDS[s.kind].name == WAREHOUSE
         };
         let at = lane.stations.iter().position(|s| is_one(&s))?;
         let from = lane.stations[at].1;
         let mut trees = world.query::<(Entity, &BodyTree)>();
-        let (parcel, _) = trees.iter(world).find(|(_, tree)| tree.0.name == PARCEL)?;
+        let mut parcels = trees.iter(world).filter(|(_, tree)| tree.0.name == PARCEL);
+        let (parcel, tree) = parcels.next()?;
+        let (low, high) = match &tree.0.geoms.first()?.shape {
+            Shape::Mesh(mesh) => mesh.bounds(),
+            Shape::Box(size) => (-*size / 2.0, *size / 2.0),
+            _ => return None,
+        };
+        // As `Arena::of` seeds its stations.
+        let layout = Layout::new(course.seed + 7919 * at as u64, lane.level);
+        let frame = lane.frame(from);
+        let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
+        let to = layout.place.with_y(layout.tops[1] + half.y);
         Some(Self {
-            // As `Arena::of` seeds its stations.
-            layout: Layout::new(course.seed + 7919 * at as u64, lane.level),
-            frame: lane.frame(from),
+            // Its entity has no place before the first step.
+            from: tree.0.pose.transform_point(middle),
+            to: frame.transform_point(to),
+            layout,
+            frame,
             parcel,
+            middle,
+            half,
             step: Step::Come,
             since_s: 0.0,
             now_s: 0.0,
@@ -160,13 +216,23 @@ impl Carrier {
         )
     }
 
-    /// Whether the parcel lies where it should, let go of.
+    /// Whether the thing is on the second table within 5 cm of its mark, let go of. It may have fallen over.
     pub fn placed(&self, world: &World) -> bool {
         let Some(parcel) = world.get::<Transform>(self.parcel) else {
             return false;
         };
-        let off = parcel.translation - self.frame.transform_point(self.layout.place);
-        self.step == Step::Done && off.with_y(0.0).length() < 0.05 && off.y.abs() < 0.01
+        let off = parcel.transform_point(self.middle) - self.to;
+        let on = -self.half.y - 0.005 < off.y && off.y < 0.01;
+        self.step == Step::Done && off.with_y(0.0).length() < 0.05 && on
+    }
+
+    /// The step it is at, and how far the thing is from where it should end: to the right, up and back (m).
+    /// It stands if it is no lower than 1 cm.
+    pub fn report(&self, world: &World) -> String {
+        let parcel = world.get::<Transform>(self.parcel);
+        let off = parcel.map_or(Vec3::NAN, |p| p.transform_point(self.middle) - self.to);
+        let off = self.frame.rotation.inverse() * off;
+        format!("{:?} {:.3} {:.3} {:.3}", self.step, off.x, off.y, off.z)
     }
 
     fn see(&self, world: &World, robot: Entity) -> Option<Seen> {
@@ -176,7 +242,9 @@ impl Carrier {
             trunk: trunk.translation,
             ahead: (trunk.rotation * Vec3::NEG_Z).with_y(0.0).normalize(),
             hand: hands.places(world, robot)?[0],
-            parcel: world.get::<Transform>(self.parcel)?.translation,
+            parcel: world
+                .get::<Transform>(self.parcel)?
+                .transform_point(self.middle),
         })
     }
 
@@ -196,7 +264,7 @@ impl Carrier {
             return lane;
         };
         let layout = &self.layout;
-        let [from, to] = [layout.parcel, layout.place].map(|p| self.frame.transform_point(p));
+        let (from, to) = (self.from, self.to);
         // Each table faces the middle of the lane.
         let [to_first, to_second] = [Vec3::NEG_X, Vec3::X].map(|way| self.frame.rotation * way);
         let stand = |thing: Vec3, way: Vec3, back: f32| {
@@ -210,7 +278,7 @@ impl Carrier {
             .inverse()
             .transform_point3(seen.trunk)
             .z;
-        let open = 2.0 * layout.half.x + OPEN_M;
+        let open = 2.0 * self.half.z + OPEN_M;
 
         // What the hand holds or is about to: its own height before it grips, the parcel's after.
         let (mut speeds, jaw, height) = match self.step {

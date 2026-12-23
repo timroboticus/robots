@@ -161,7 +161,9 @@ pub const KINDS: [Kind; 26] = [
 /// Index into [`KINDS`].
 pub fn kind_of(name: &str) -> Result<usize, String> {
     let names = || KINDS.map(|k| k.name).join(", ");
-    let at = KINDS.iter().position(|k| k.name == name);
+    // `warehouse:tumbler` is a warehouse; what comes after the colon is for `carry`.
+    let kind = name.split(':').next().unwrap_or(name);
+    let at = KINDS.iter().position(|k| k.name == kind);
     at.ok_or_else(|| format!("no arena `{name}`; there is playground, {}", names()))
 }
 
