@@ -34,6 +34,7 @@ fast = 4.0
 flight = 4.0
 leap = 6.0
 soft = -0.5
+ankle = -1.0
 over = 20.0
 progress = 1.5
 turning = 0.75

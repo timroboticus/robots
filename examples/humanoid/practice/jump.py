@@ -6,6 +6,7 @@ and runs on. The motors lift it 1.5 cm from standing (`limits.py`), so there is 
 """
 
 import torch
+from practice import ankle
 from training.gpu import preflight
 from training.gpu.agility import GAPS, WIDE_M, Agility
 from training.gpu.layout import mirrored as mirrored
@@ -30,7 +31,7 @@ class Jump(Agility):
     """Half the robots have a gap between two platforms ahead, half a box to leap off, each after a
     run-up. A few walk about on a flat floor."""
 
-    REWARD = Agility.REWARD | {"leap": 6.0, "soft": -0.5}
+    REWARD = Agility.REWARD | {"leap": 6.0, "soft": -0.5, "ankle": -1.0}
 
     def _prepare(self) -> None:
         super()._prepare()
@@ -99,6 +100,7 @@ class Jump(Agility):
 
     def _restart(self, mask: torch.Tensor) -> None:
         super()._restart(mask)
+        ankle.forget(self, mask)
         for values in (self._since, self._pending, self._wait, self._hit, self._feet, self._vz):
             values.masked_fill_(mask, 0.0)
 
@@ -110,7 +112,7 @@ class Jump(Agility):
         def hard() -> None:
             self._vz.fill_(-3.0)
 
-        return super().probes() | {"leap": landed, "soft": hard}
+        return super().probes() | {"leap": landed, "soft": hard, "ankle": ankle.probe(self)}
 
     def _judge(
         self, whole: torch.Tensor, correction: torch.Tensor, fallen: torch.Tensor
@@ -141,6 +143,7 @@ class Jump(Agility):
         mine = {
             "leap": w["leap"] * self._pending * pays,
             "soft": w["soft"] * (hit - 2).clamp(0, 6),
+            "ankle": w["ankle"] * ankle.cost(self, fallen, log),
         }
         self.parts |= mine
         log |= {f"/reward {name}": value.mean() for name, value in mine.items()}

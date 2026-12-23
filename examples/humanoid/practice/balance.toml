@@ -34,6 +34,7 @@ speed = 2.0
 fast = 0.0
 flight = 0.0
 one = 4.0
+ankle = -1.0
 over = 20.0
 progress = 1.5
 turning = 0.75

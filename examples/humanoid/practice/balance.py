@@ -9,6 +9,7 @@ from typing import Any
 
 import torch
 from tensordict import TensorDict
+from practice import ankle
 from training.gpu import preflight
 from training.gpu.agility import BEAM, Agility
 from training.gpu.layout import mirrored as mirrored
@@ -32,7 +33,7 @@ class Balance(Agility):
     """On the flat floor, 7 of 10 robots stand on one leg, 1 on both and 2 walk about. The others
     have a beam ahead that gets narrower as they learn."""
 
-    REWARD = Agility.REWARD | {"one": 4.0}
+    REWARD = Agility.REWARD | {"one": 4.0, "ankle": -1.0}
 
     def __init__(self, *args: Any, shove_mps: float = 0.3, **more: Any) -> None:
         """`shove_mps`: how hard the standing robots are shoved now and then, at most."""
@@ -81,6 +82,7 @@ class Balance(Agility):
         sign = torch.where(torch.rand(self.num_envs, device=self.device) < 0.5, -1.0, 1.0)
         self._side = torch.where(mask, sign, self._side)
         super()._restart(mask)
+        ankle.forget(self, mask)
         for values in (self._held, self._longest):
             values.masked_fill_(mask, 0.0)
 
@@ -130,7 +132,7 @@ class Balance(Agility):
                 r.qpos[:, r._q[names.index(name)]] = angle
             r.forward()
 
-        return super().probes() | {"one": on_the_left}
+        return super().probes() | {"one": on_the_left, "ankle": ankle.probe(self)}
 
     def _judge(
         self, whole: torch.Tensor, correction: torch.Tensor, fallen: torch.Tensor
@@ -148,8 +150,9 @@ class Balance(Agility):
         self._held = torch.where(on_one, self._held + 1 / DECISION_HZ, 0.0)
         self._longest = torch.maximum(self._longest, self._held)
         one = self.weights["one"] * stands * (stance < DOWN_M) * ((free - DOWN_M) / CLEAR_M).clamp(0, 1)
-        self.parts["one"] = one
-        log["/reward one"] = one.mean()
+        hurt = self.weights["ankle"] * ankle.cost(self, fallen, log)
+        self.parts |= {"one": one, "ankle": hurt}
+        log |= {"/reward one": one.mean(), "/reward ankle": hurt.mean()}
         if stands.any():
             log["/on one leg"] = on_one[stands].float().mean()
             log["/held s"] = self._held[stands].mean()
@@ -158,4 +161,4 @@ class Balance(Agility):
             log["/longest hold s"] = self._longest[ends].mean()
             log["/stander fell"] = fallen[ends].float().mean()
             self._holds = 0.9 * self._holds + 0.1 * float(self._longest[ends].mean())
-        return torch.where(fallen, rewards, rewards + 0.1 * one), log
+        return torch.where(fallen, rewards, rewards + 0.1 * (one + hurt)), log
