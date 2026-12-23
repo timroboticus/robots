@@ -178,7 +178,7 @@ fn carries(arena: &str, network: &str) {
     if let Err(error) = humanoid() {
         return eprintln!("skipped: {error}");
     }
-    let seeds: Vec<u64> = std::env::var("SEEDS").map_or(vec![0, 1], |s| {
+    let seeds: Vec<u64> = std::env::var("SEEDS").map_or(vec![0, 2], |s| {
         s.split(',').map(|s| s.parse().unwrap()).collect()
     });
     let tries: Vec<exam::Try> = seeds

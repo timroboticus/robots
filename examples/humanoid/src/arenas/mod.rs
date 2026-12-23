@@ -24,7 +24,9 @@ pub const MOST_BOXES: usize = 24;
 const LEAD_M: std::ops::Range<f32> = 1.0..1.4;
 const BETWEEN_M: f32 = 1.0;
 const GOAL_M: f32 = 1.2;
-const MARGIN_M: f32 = 0.5;
+/// From the lane's ends to the wall around the floor. With 0.5 m a network that looks saw the wall 1.7 m behind
+/// the last bar of the hurdles and fell there: `terrain` passed 11 of 20, and 20 with the wall further off.
+const MARGIN_M: f32 = 2.0;
 /// How many stations a playground has.
 const PLAYGROUND: usize = 10;
 
