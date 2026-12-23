@@ -13,10 +13,37 @@ use arenas::{Arena, KINDS};
 pub mod arenas;
 pub mod carry;
 pub mod conductor;
+pub mod tasks;
 pub mod vision;
 
 /// Walks with its head up where the floor is flat, and takes `agility.bin`, which looks down, for the rest.
 const LOOKOUT: &str = "lookout";
+
+/// A network that moves the whole body: `whole.bin` in the folder of networks, any file there whose name begins
+/// like that, or `whole:FILE`.
+pub const WHOLE: &str = "whole";
+
+fn file(name: &str, file: PathBuf) -> Legs {
+    if name.starts_with(WHOLE) {
+        Legs::Whole(file)
+    } else {
+        Legs::File(file)
+    }
+}
+
+/// A network of one layer for tests: with `scale` 0 it answers nothing, otherwise its weights are random, as
+/// large as that. The same for a seed every time.
+pub fn tiny_network(inputs: usize, outputs: usize, scale: f32, seed: u64) -> Vec<u8> {
+    use rand::{Rng, SeedableRng};
+    let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
+    let sizes = [1, outputs as u32, inputs as u32];
+    let mut bytes: Vec<u8> = sizes.iter().flat_map(|n| n.to_le_bytes()).collect();
+    for _ in 0..outputs * (inputs + 1) {
+        let weight = scale * rng.random_range(-1.0f32..1.0);
+        bytes.extend(weight.to_le_bytes());
+    }
+    bytes
+}
 
 /// What it can walk with, and which of them it uses.
 #[derive(Resource)]
@@ -40,9 +67,13 @@ impl Networks {
         let mut files: Vec<PathBuf> = files.map(|f| f.path()).collect();
         files.retain(|f| f.extension().is_some_and(|e| e == "bin"));
         files.sort();
-        for file in files {
-            let name = file.file_stem().unwrap().to_string_lossy().into_owned();
-            all.push((name, Legs::File(file)));
+        for path in files {
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let legs = file(&name, path);
+            all.push((name, legs));
+        }
+        if !all.iter().any(|(name, _)| name == WHOLE) {
+            all.push((WHOLE.into(), Legs::Whole(folder.join("whole.bin"))));
         }
         Self { all, now: 3 }
     }
@@ -52,7 +83,13 @@ impl Networks {
         self.now = match self.all.iter().position(|(n, _)| n == name) {
             Some(i) => i,
             None => {
-                self.all.push((name.to_string(), Legs::File(name.into())));
+                let path = name.strip_prefix("whole:").unwrap_or(name);
+                let stem = Path::new(path).file_stem().unwrap_or_default();
+                let legs = match name.starts_with("whole:") {
+                    true => Legs::Whole(path.into()),
+                    false => file(&stem.to_string_lossy(), path.into()),
+                };
+                self.all.push((name.to_string(), legs));
                 self.all.len() - 1
             }
         };
@@ -300,14 +337,31 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
         world.flush();
         robot
     });
-    match carry::Carrier::begin(world, &lane, &course) {
+    let legs = world.resource::<Networks>().legs().clone();
+    // A network for the whole body carries by itself.
+    let whole = matches!(legs, Legs::Whole(_));
+    let carrier = carry::Carrier::begin(world, &lane, &course).filter(|_| !whole);
+    match carrier {
         Some(carrier) => world.insert_resource(carrier),
         None => drop(world.remove_resource::<carry::Carrier>()),
     }
+    let told = world.get_resource::<tasks::Told>().copied();
+    match tasks::Watch::begin(world, &lane, course.seed, told.unwrap_or_default()) {
+        Some(watch) => world.insert_resource(watch),
+        None => drop(world.remove_resource::<tasks::Watch>()),
+    }
     world.insert_resource(Lane(lane));
-    let brain = world.get::<Brain>(robot).expect("a humanoid has one");
-    brain.choose(world.resource::<Networks>().legs())?;
+    choose(world, robot, &legs)?;
     Ok(robot)
+}
+
+/// Gives the robot's joints to `legs`, with the pictures that those need.
+pub fn choose(world: &mut World, robot: Entity, legs: &Legs) -> Result<(), String> {
+    let brain = world.get::<Brain>(robot).expect("a humanoid has one");
+    brain.choose(legs)?;
+    let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
+    circuit.set_depth_format(legs.depth_format());
+    Ok(())
 }
 
 /// Keeps it on the path of the lane at `mps` and stops it at the goal: ahead (m/s), turning right (rad/s) and to

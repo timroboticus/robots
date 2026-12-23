@@ -6,10 +6,10 @@ use engine::prelude::*;
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-use super::{Builder, LANE_M, Role};
+use super::{Builder, LANE_M, Load, Role};
 
 /// From the middle of the lane to the edge of a table that faces it.
-const EDGE_M: f32 = 0.5;
+pub(super) const EDGE_M: f32 = 0.5;
 const TABLE_M: Vec2 = Vec2::new(0.9, 0.4);
 /// From that edge to the middle of the parcel, and of the place to put it down.
 pub const IN_M: f32 = 0.06;
@@ -84,7 +84,7 @@ pub const WAREHOUSE: &str = "warehouse";
 pub const PICKUP: &str = "pickup";
 pub const DROPOFF: &str = "dropoff";
 
-fn cardboard(friction: f32) -> MaterialSpec {
+pub(super) fn cardboard(friction: f32) -> MaterialSpec {
     MaterialSpec {
         id: "cardboard".into(),
         density_kg_m3: 700.0,
@@ -95,13 +95,15 @@ fn cardboard(friction: f32) -> MaterialSpec {
 }
 
 /// A table that faces the lane with `at` on it, and a shelf of parcels behind it.
-fn table(b: &mut Builder, at: Vec3, top: f32) {
+pub(super) fn table(b: &mut Builder, at: Vec3, top: f32) {
+    let first = b.station.blocks.len();
     let steel = Color::srgb(0.35, 0.4, 0.5);
     let side = at.x.signum();
     let middle = side * (EDGE_M + TABLE_M.y / 2.0);
     let from = -at.z - TABLE_M.x / 2.0;
     b.obstacle(from, TABLE_M.x, middle, TABLE_M.y, 0.0, top);
     b.station.blocks.last_mut().expect("just added").color = steel;
+    b.station.blocks[first].what = "table";
     let back = side * (EDGE_M + TABLE_M.y + 0.15);
     for high in [0.5, 0.95, 1.4] {
         b.obstacle(-at.z - 0.6, 1.2, back, 0.3, high - 0.03, high);
@@ -119,22 +121,40 @@ fn table(b: &mut Builder, at: Vec3, top: f32) {
             b.block(pose, size, Role::Obstacle).color = Color::srgb(shade, shade * 0.8, 0.5);
         }
     }
+    for block in &mut b.station.blocks[first + 1..] {
+        block.what = "shelf";
+    }
 }
 
 /// The mark where to put it down.
-fn mark(b: &mut Builder, place: Vec3, top: f32) {
+pub(super) fn mark(b: &mut Builder, place: Vec3, top: f32) {
     let mark = Transform::from_translation(place.with_y(top + 0.001));
     let size = Vec3::new(0.1, 0.002, 0.1);
     b.block(mark, size, Role::Paint).color = Color::srgb(0.95, 0.8, 0.1);
+    b.station.mark = Some(place.with_y(top));
 }
 
 fn parcel(b: &mut Builder, layout: &Layout) {
-    let mut parcel =
-        BodyDef::new(PARCEL, JointDef::Free).at(Transform::from_translation(layout.parcel));
-    let shape = Shape::Box(2.0 * layout.half);
-    let geom = GeomDef::new(PARCEL, shape, layout.kg, cardboard(0.6));
-    parcel.geoms.push(geom.colored(Color::srgb(0.85, 0.3, 0.2)));
-    b.station.loose.push(parcel);
+    let load = Load {
+        name: PARCEL,
+        at: layout.parcel,
+        half: layout.half,
+        kg: layout.kg,
+        friction: 0.6,
+        both_hands: false,
+        within_m: 0.05,
+    };
+    carton(b, load, Color::srgb(0.85, 0.3, 0.2));
+}
+
+/// A box of cardboard to carry.
+pub(super) fn carton(b: &mut Builder, load: Load, color: Color) {
+    let mut body = BodyDef::new(load.name, JointDef::Free).at(Transform::from_translation(load.at));
+    let shape = Shape::Box(2.0 * load.half);
+    let geom = GeomDef::new(load.name, shape, load.kg, cardboard(load.friction));
+    body.geoms.push(geom.colored(color));
+    b.station.loose.push(body);
+    b.station.load = Some(load);
 }
 
 /// Only the table with the parcel: it is carried through what comes before the next `dropoff`.
@@ -167,10 +187,12 @@ pub(crate) fn warehouse(b: &mut Builder) {
         let mat = b.ground(*along, *long, 0.0, LANE_M, *high);
         mat.color = Color::srgb(0.15, 0.15, 0.15);
         mat.friction = Some(1.0);
+        mat.what = "mat";
     }
     let (at, size) = layout.pallet;
     b.obstacle(at.x - size.z / 2.0, size.z, at.y, size.x, 0.0, size.y);
-    b.station.blocks.last_mut().expect("just added").color = Color::srgb(0.7, 0.55, 0.35);
+    let pallet = b.station.blocks.last_mut().expect("just added");
+    (pallet.color, pallet.what) = (Color::srgb(0.7, 0.55, 0.35), "pallet");
     // Past the first table in the middle of the lane, around the pallet, and back to the middle.
     let clear = -at.y.signum() * (size.x / 2.0 + 0.45 - at.y.abs()).max(0.0);
     b.path(0.0, 0.0);

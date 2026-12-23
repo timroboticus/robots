@@ -1,7 +1,9 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
-//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour]`, or `--export FILE --seeds A..B`, or
-//! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay FILE.png|FILE.mp4 --arena NAME
-//! --level L --seeds SEED --network NAME` of one try.
+//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour] [--goal once|always]`, or `--export
+//! FILE --seeds A..B`, or `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay
+//! FILE.png|FILE.mp4 --arena NAME --level L --seeds SEED --network NAME` of one try, or `--dump FILE.json` with the
+//! same and `--ticks N` for what a whole-body network got and answered, or `--tiny FILE.bin [--scale S]` for a
+//! whole-body network of one layer to try things with.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -16,8 +18,9 @@ use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
 use humanoid::carry::Carrier;
 use humanoid::conductor::{CONDUCTOR, Falls, Handover, Unstick};
+use humanoid::tasks::{Told, Watch};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
-use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
+use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid, tiny_network};
 use objects::{Objects, default_folder};
 use robots_gym::{Brain, Legs, Orders};
 
@@ -74,6 +77,16 @@ fn or_exit<T>(result: Result<T, String>) -> T {
     })
 }
 
+/// `--goal once` (the robot is told where the thing and its place are once, and reckons them from then on) or
+/// `always` (at every step, from the simulator's truth, each wrong by up to 10 cm).
+fn told() -> Told {
+    match arg("--goal").as_deref() {
+        None | Some("once") => Told::Once,
+        Some("always") => Told::Always,
+        Some(other) => or_exit(Err(format!("--goal {other}: once or always"))),
+    }
+}
+
 /// `A..B`, a number for one seed, or `default`.
 fn seeds(default: std::ops::Range<u64>) -> std::ops::Range<u64> {
     let Some(seeds) = arg("--seeds") else {
@@ -117,7 +130,7 @@ fn examine(file: &str, networks: &Path) {
         }
     }
     let (mps, jobs) = (number("--speed", 0.8), number("--jobs", 6.0) as usize);
-    let records = or_exit(exam::exam(&tries, networks, mps, jobs));
+    let records = or_exit(exam::exam(&tries, networks, mps, told(), jobs));
     let report = exam::report(&records);
     or_exit(std::fs::write(file, &report).map_err(|e| format!("{file}: {e}")));
     let summary = report.split("\"tries\"").next().unwrap_or_default();
@@ -155,8 +168,27 @@ fn main() {
             network: arg("--network").unwrap_or_else(|| "agility".into()),
         };
         let mps = number("--speed", 0.8);
-        let record = or_exit(exam::replay(&of, &folder, mps, Path::new(&file)));
+        let record = or_exit(exam::replay(&of, &folder, mps, told(), Path::new(&file)));
         println!("{}", record.json());
+        return;
+    }
+    if let Some(file) = arg("--tiny") {
+        let legged = or_exit(humanoid()).legged;
+        let (inputs, outputs) = or_exit(exam::whole_size(&legged));
+        let bytes = tiny_network(inputs, outputs, number("--scale", 0.0), 0);
+        or_exit(std::fs::write(&file, bytes).map_err(|e| format!("{file}: {e}")));
+        return;
+    }
+    if let Some(file) = arg("--dump") {
+        let of = exam::Try {
+            arena: arg("--arena").unwrap_or_else(|| "warehouse".into()),
+            level: number("--level", 0.5),
+            seed: seeds(EXAM_SEEDS..EXAM_SEEDS + 1).start,
+            network: arg("--network").unwrap_or_else(|| humanoid::WHOLE.into()),
+        };
+        let ticks = number("--ticks", 50.0) as usize;
+        let dump = or_exit(exam::dump(&of, &folder, told(), ticks));
+        or_exit(std::fs::write(&file, dump).map_err(|e| format!("{file}: {e}")));
         return;
     }
     if let Some(file) = arg("--exam") {
@@ -177,6 +209,7 @@ fn main() {
         None => App::new(),
     };
     app.insert_resource(networks)
+        .insert_resource(told())
         .insert_resource(or_exit(humanoid()))
         .init_resource::<Used>()
         .insert_resource(Speed(number("--speed", 0.8)))
@@ -204,7 +237,7 @@ fn main() {
     }
 
     if let Some(seconds) = headless_s {
-        app.add_systems(FixedPreUpdate, (drive, carry).chain());
+        app.add_systems(FixedPreUpdate, (drive, carry, haul).chain());
         app.finish();
         app.cleanup();
         let robot = or_exit(begin(app.world_mut()));
@@ -249,7 +282,7 @@ fn main() {
         .init_resource::<FromTheSide>()
         .init_resource::<Down>()
         .add_systems(PostUpdate, beside.before(TransformSystems::Propagate))
-        .add_systems(FixedPreUpdate, (drive, carry).chain())
+        .add_systems(FixedPreUpdate, (drive, carry, haul).chain())
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
         .run();
 }
@@ -512,7 +545,7 @@ fn tour(world: &mut World, skip: bool) -> Option<String> {
 fn choose(
     keys: Res<ButtonInput<KeyCode>>,
     mut networks: ResMut<Networks>,
-    brains: Query<&Brain>,
+    mut brains: Query<(&Brain, &mut Circuit)>,
     mut used: ResMut<Used>,
 ) {
     let Some(i) = DIGITS.iter().position(|key| keys.just_pressed(*key)) else {
@@ -521,9 +554,12 @@ fn choose(
     let Some((name, legs)) = networks.all.get(i) else {
         return;
     };
-    for brain in &brains {
+    for (brain, mut circuit) in &mut brains {
         match brain.choose(legs) {
-            Ok(()) => info!("switched to {name}"),
+            Ok(()) => {
+                circuit.set_depth_format(legs.depth_format());
+                info!("switched to {name}")
+            }
             Err(error) => {
                 error!("{error}");
                 return;
@@ -581,6 +617,7 @@ fn drive(
         used.2 = stands;
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
+            circuit.set_depth_format(legs.depth_format());
             used.0 = now;
         }
         let speeds = if down || stands {
@@ -625,6 +662,28 @@ fn carry(world: &mut World) {
         }
     }
     world.insert_resource(carrier);
+}
+
+/// Watches the things to carry, and tells a network for the whole body where its thing is and where that should
+/// go.
+fn haul(world: &mut World) {
+    let Some((robot, legs)) = world.resource::<Used>().0.clone() else {
+        return;
+    };
+    let Some(mut watch) = world.remove_resource::<Watch>() else {
+        return;
+    };
+    watch.see(world, robot);
+    let goal = watch.goal(world, robot);
+    world.insert_resource(watch);
+    if !matches!(legs, Legs::Whole(_)) {
+        return;
+    }
+    let orders = Orders { goal, ..default() };
+    let command = world.get::<Brain>(robot).map(|b| b.orders(&legs, &orders));
+    if let (Some(command), Some(mut circuit)) = (command, world.get_mut::<Circuit>(robot)) {
+        circuit.send_command(command);
+    }
 }
 
 fn spawn_caption(mut commands: Commands) {

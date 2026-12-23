@@ -13,7 +13,8 @@ use super::picture::{Drawing, Solid, sheet};
 use super::{Arena, KINDS, LANE_M};
 use crate::carry::{Carrier, Shelf};
 use crate::conductor::{CONDUCTOR, Falls, Handover, MOST_UPS, Unstick};
-use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
+use crate::tasks::{Told, Watch};
+use crate::{Course, HEAD, Lane, Networks, begin, choose, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
 const OFF_M: f32 = LANE_M / 2.0 + 0.3;
@@ -57,6 +58,13 @@ pub struct Record {
     pub stuck: bool,
     /// At a warehouse: the step of its job at the end, and how far the thing is from its place (m).
     pub job: String,
+    /// Of each thing to carry, as [`Watch::json`] has it, and of all of them: every one lifted, every one
+    /// gripped, any dropped, and the farthest that one ended from its mark (m).
+    pub things: String,
+    pub lifted: bool,
+    pub gripped: bool,
+    pub dropped: bool,
+    pub off_m: f32,
     pub broken: Vec<Break>,
     /// The part that came nearest to what breaks or burns it, and how near: 1 is there.
     pub most_loaded: (String, f32),
@@ -84,7 +92,7 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"fell_at":"{}","fell_in_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"fell_at":"{}","fell_in_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","lifted":{},"gripped":{},"dropped":{},"off_m":{:.3},"things":[{}],"hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -103,6 +111,11 @@ impl Record {
             self.at,
             self.stuck,
             self.job,
+            self.lifted,
+            self.gripped,
+            self.dropped,
+            self.off_m,
+            self.things,
             self.hottest_c,
             self.hottest,
             self.most_loaded.0,
@@ -136,9 +149,15 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     let (last, from) = lane.stations.last().expect("an arena has stations");
     let course_m = from + last.length_m + 0.5;
     // Picking up and putting down take their time.
-    let jobs = world.get_resource::<Carrier>().map_or(0, Carrier::jobs);
+    let whole = matches!(world.resource::<Networks>().legs(), Legs::Whole(_));
+    let jobs = match world.get_resource::<Watch>() {
+        Some(watch) if whole => watch.tasks.len(),
+        _ => world.get_resource::<Carrier>().map_or(0, Carrier::jobs),
+    };
     let job_s = 60.0 * jobs as f32;
-    let goes_on = of.network == CONDUCTOR;
+    // A network for the whole body is done when the things lie in their places, wherever it then stands.
+    let hauls = whole && jobs > 0;
+    let goes_on = of.network == CONDUCTOR || whole;
     let up_s = if goes_on { 15.0 * MOST_UPS as f32 } else { 0.0 };
     let steps = ((10.0 + job_s + up_s + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
     let mut falls = Falls::default();
@@ -160,6 +179,11 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         hottest: String::new(),
         stuck: false,
         job: String::new(),
+        things: String::new(),
+        lifted: false,
+        gripped: false,
+        dropped: false,
+        off_m: 0.0,
         broken: Vec::new(),
         most_loaded: (String::new(), 0.0),
     };
@@ -179,11 +203,15 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
             legs.clone()
         };
         let (legs, stands) = handover.legs(used.as_ref(), &legs, holds, 1.0 / TIMESTEP_HZ as f32);
-        let brain = world.get::<Brain>(robot).expect("its brain");
         if used.as_ref() != Some(&legs) {
-            brain.choose(&legs)?;
+            choose(world, robot, &legs)?;
             used = Some(legs.clone());
         }
+        if let Some(mut watch) = world.remove_resource::<Watch>() {
+            watch.see(world, robot);
+            world.insert_resource(watch);
+        }
+        let brain = world.get::<Brain>(robot).expect("its brain");
         let down = falls.see(brain.mode(), 1.0 / TIMESTEP_HZ as f32);
         if falls.fell && !record.fell {
             let (station, from) = lane.station_at(along);
@@ -226,13 +254,17 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
             }
             *before = now;
         }
-        // With a parcel to carry, only if that lies where it should.
+        // With something to carry, only if that lies where it should.
         let carrier = world.get_resource::<Carrier>();
-        let carried = carrier.is_none_or(|c| c.placed(world));
+        let watch = world.get_resource::<Watch>();
+        let carried = match carrier {
+            Some(carrier) => carrier.placed(world),
+            None => watch.is_none_or(Watch::placed),
+        };
         let busy = carrier.is_some_and(Carrier::busy);
-        record.finished = along >= course_m && carried;
+        record.finished = (hauls || along >= course_m) && carried;
         record.passed = record.finished && !record.fell;
-        let over = along >= course_m && !carried;
+        let over = !hauls && along >= course_m && !carried;
         let lost = record.fell && (!goes_on || falls.lost());
         if record.finished || lost || record.off || record.stuck || over {
             break;
@@ -243,7 +275,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         }
         if down {
             (walk, unstick) = ([0.0; 3], Unstick::default());
-        } else if !busy {
+        } else if !busy && !whole {
             // At its job it stands where it must.
             walk = unstick.speeds(walk, along, 1.0 / TIMESTEP_HZ as f32);
             record.stuck = unstick.gave_up();
@@ -260,6 +292,15 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
                 ..default()
             },
         };
+        let goal = match world.remove_resource::<Watch>() {
+            Some(mut watch) => {
+                let goal = watch.goal(world, robot).filter(|_| whole);
+                world.insert_resource(watch);
+                goal
+            }
+            None => None,
+        };
+        let orders = Orders { goal, ..orders };
         let brain = world.get::<Brain>(robot).expect("its brain");
         let command = brain.orders(&legs, &orders);
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
@@ -269,6 +310,14 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     let world = app.world();
     let carrier = world.get_resource::<Carrier>();
     record.job = carrier.map_or_else(default, |c| c.report(world));
+    if let Some(watch) = world.get_resource::<Watch>() {
+        let tasks = &watch.tasks;
+        record.things = watch.json(world);
+        record.lifted = tasks.iter().all(|task| task.lifted);
+        record.gripped = tasks.iter().all(|task| task.gripped);
+        record.dropped = tasks.iter().any(|task| task.dropped);
+        record.off_m = tasks.iter().map(|t| t.off_m(world)).fold(0.0, f32::max);
+    }
     let health = &world.get::<Circuit>(robot).expect("its circuit").health;
     let most = health.items.iter().max_by(|a, b| a.load.total_cmp(&b.load));
     record.most_loaded = most.map_or_else(default, |i| (i.name.clone(), i.load));
@@ -326,10 +375,17 @@ fn moment(circuit: &Circuit, time_s: f32) -> String {
 /// One try again, drawn from the side with the robot as it really is: a film if `file` ends in `.mp4` (needs
 /// ffmpeg), what its joints do at every step if in `.jsonl`, else the last 12 pictures before its end, 0.13 s
 /// apart, on one sheet.
-pub fn replay(of: &Try, networks: &Path, mps: f32, file: &Path) -> Result<Record, String> {
+pub fn replay(
+    of: &Try,
+    networks: &Path,
+    mps: f32,
+    told: Told,
+    file: &Path,
+) -> Result<Record, String> {
     const VIEW_M: f32 = 1.8;
     let mut app = headless_app(0);
     app.insert_resource(Networks::find(networks))
+        .insert_resource(told)
         .insert_resource(humanoid()?);
     app.finish();
     app.cleanup();
@@ -385,8 +441,116 @@ pub fn replay(of: &Try, networks: &Path, mps: f32, file: &Path) -> Result<Record
     Ok(record)
 }
 
+/// Numbers in and out of a network for the whole body of this robot.
+pub fn whole_size(legged: &robots_gym::Legged) -> Result<(usize, usize), String> {
+    let mut app = headless_app(0);
+    app.finish();
+    app.cleanup();
+    let world = app.world_mut();
+    let robot = legged.spawn(&mut world.commands(), Transform::IDENTITY);
+    world.flush();
+    let brain = world.get::<Brain>(robot).ok_or("it has no brain")?;
+    Ok(brain.whole_size())
+}
+
+fn list(values: &[f32]) -> String {
+    let values: Vec<String> = values.iter().map(|v| format!("{v:?}")).collect();
+    format!("[{}]", values.join(","))
+}
+
+/// The first `ticks` decisions of a whole-body network in a try, as JSON, to compare with another program that
+/// runs the same file or builds the same rows: `inputs` and `outputs` (how many), `rate_hz`, `joints` (each drive
+/// with its `start` and `ends`, in the network's order) and `ticks`. Each tick has its `time`, everything that the
+/// network got (`inputs`), what it answered within its most (`actions`) and the angle that each joint was then
+/// told (`targets`; the jaws' go there no faster than their servos turn). `latency` is how long the robot's
+/// computer takes from a decision to the command, in seconds. Numbers are written so that reading them gives the
+/// same `f32`.
+pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<String, String> {
+    let mut app = headless_app(0);
+    app.insert_resource(Networks::find(networks))
+        .insert_resource(told)
+        .insert_resource(humanoid()?);
+    app.finish();
+    app.cleanup();
+    let world = app.world_mut();
+    world.insert_resource(Course {
+        seed: of.seed,
+        level: of.level,
+        arenas: of.arena.split('+').map(String::from).collect(),
+    });
+    world.resource_mut::<Networks>().pick(&of.network);
+    let legs = world.resource::<Networks>().legs().clone();
+    if !matches!(legs, Legs::Whole(_)) {
+        return Err(format!("`{}` is no network for the whole body", of.network));
+    }
+    let robot = begin(world)?;
+    world
+        .get::<Brain>(robot)
+        .expect("its brain")
+        .keep_ticks(true);
+    let mut kept = Vec::new();
+    // At 25 decisions a second, and a little for the first picture.
+    for _ in 0..ticks * 3 + TIMESTEP_HZ as usize {
+        let world = app.world_mut();
+        let goal = match world.remove_resource::<Watch>() {
+            Some(mut watch) => {
+                watch.see(world, robot);
+                let goal = watch.goal(world, robot);
+                world.insert_resource(watch);
+                goal
+            }
+            None => None,
+        };
+        let brain = world.get::<Brain>(robot).expect("its brain");
+        kept.extend(brain.ticks());
+        let command = brain.orders(&legs, &Orders { goal, ..default() });
+        let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
+        circuit.send_command(command);
+        if kept.len() >= ticks {
+            break;
+        }
+        app.update();
+    }
+    kept.truncate(ticks);
+    let world = app.world();
+    let brain = world.get::<Brain>(robot).expect("its brain");
+    let (inputs, outputs) = brain.whole_size();
+    let joints = brain.whole_joints().iter().map(|(drive, start, ends)| {
+        format!(
+            r#"{{"drive":"{drive}","start":{start:?},"ends":{}}}"#,
+            list(&[ends.0, ends.1])
+        )
+    });
+    let circuit = world.get::<Circuit>(robot).expect("its circuit");
+    let latency = circuit.state.computers.values().map(|c| c.latency_s);
+    let latency = latency.fold(0.0, f32::max);
+    let rows = kept.iter().map(|tick| {
+        format!(
+            r#"{{"time":{:?},"inputs":{},"actions":{},"targets":{}}}"#,
+            tick.time_s,
+            list(&tick.inputs),
+            list(&tick.actions),
+            list(&tick.targets)
+        )
+    });
+    Ok(format!(
+        "{{\"arena\":\"{}\",\"level\":{},\"seed\":{},\"inputs\":{inputs},\"outputs\":{outputs},\"rate_hz\":25,\"latency\":{latency:?},\"joints\":[{}],\"ticks\":[\n{}]}}\n",
+        of.arena,
+        of.level,
+        of.seed,
+        joints.collect::<Vec<_>>().join(","),
+        rows.collect::<Vec<_>>().join(",\n")
+    ))
+}
+
 /// Runs `tries` on `jobs` threads, each with a world of its own, and returns the records in their order.
-pub fn exam(tries: &[Try], networks: &Path, mps: f32, jobs: usize) -> Result<Vec<Record>, String> {
+pub fn exam(
+    tries: &[Try],
+    networks: &Path,
+    mps: f32,
+    told: Told,
+    jobs: usize,
+) -> Result<Vec<Record>, String> {
     let next = AtomicUsize::new(0);
     let records = Mutex::new(vec![None; tries.len()]);
     let failed = Mutex::new(None);
@@ -396,6 +560,7 @@ pub fn exam(tries: &[Try], networks: &Path, mps: f32, jobs: usize) -> Result<Vec
                 let run = || -> Result<(), String> {
                     let mut app = headless_app(0);
                     app.insert_resource(Networks::find(networks))
+                        .insert_resource(told)
                         .insert_resource(humanoid()?);
                     if tries.iter().any(|of| of.arena.contains(':')) {
                         app.insert_resource(Shelf(Objects::load(&default_folder())?));
@@ -444,12 +609,15 @@ pub fn report(records: &[Record]) -> String {
         let count = |what: fn(&Record) -> bool| mine.iter().filter(|r| what(r)).count();
         let share: f32 = mine.iter().map(|r| (r.far_m / r.course_m).clamp(0.0, 1.0)).sum();
         format!(
-            r#"{{"arena":"{arena}","level":{level},"network":"{network}","tries":{},"passed":{},"fell":{},"off":{},"stuck":{},"far_share":{:.3},"hottest_c":{:.1},"broken":{}}}"#,
+            r#"{{"arena":"{arena}","level":{level},"network":"{network}","tries":{},"passed":{},"fell":{},"off":{},"stuck":{},"lifted":{},"gripped":{},"dropped":{},"far_share":{:.3},"hottest_c":{:.1},"broken":{}}}"#,
             mine.len(),
             count(|r| r.passed),
             count(|r| r.fell),
             count(|r| r.off),
             count(|r| r.stuck),
+            count(|r| r.lifted),
+            count(|r| r.gripped),
+            count(|r| r.dropped),
             share / mine.len() as f32,
             mine.iter().map(|r| r.hottest_c).fold(0.0, f32::max),
             count(|r| !r.broken.is_empty()),

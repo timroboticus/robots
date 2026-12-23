@@ -12,6 +12,7 @@ pub use robots_gym::LANE_M;
 pub mod exam;
 pub mod export;
 mod fixed;
+pub mod handling;
 mod moving;
 pub mod picture;
 pub mod warehouse;
@@ -21,8 +22,8 @@ pub const EXAM_SEEDS: u64 = 1_000_000;
 /// The most boxes that a station of the practice has.
 pub const MOST_BOXES: usize = 24;
 /// Flat floor before the first station, between two, and from the last to the goal.
-const LEAD_M: std::ops::Range<f32> = 1.0..1.4;
-const BETWEEN_M: f32 = 1.0;
+pub(crate) const LEAD_M: std::ops::Range<f32> = 1.0..1.4;
+pub(crate) const BETWEEN_M: f32 = 1.0;
 const GOAL_M: f32 = 1.2;
 /// From the lane's ends to the wall around the floor. With 0.5 m a network that looks saw the wall 1.7 m behind
 /// the last bar of the hurdles and fell there: `terrain` passed 11 of 20, and 20 with the wall further off.
@@ -65,7 +66,7 @@ const fn kind(
 }
 
 /// Every station. The first seven are those of `robots_gym::Ninja`.
-pub const KINDS: [Kind; 28] = [
+pub const KINDS: [Kind; 30] = [
     kind(
         "sprint",
         true,
@@ -172,7 +173,17 @@ pub const KINDS: [Kind; 28] = [
     kind("ice", false, Gait::Walk, [0.7, 0.9, 1.0], moving::ice),
     kind("wind", false, Gait::Walk, [0.6, 0.85, 0.95], moving::wind),
     kind("dust", false, Gait::Walk, [0.8, 0.7, 0.5], moving::dust),
+    kind("box", false, Gait::Walk, [0.75, 0.55, 0.3], handling::box_),
+    kind(
+        "floor",
+        false,
+        Gait::Walk,
+        [0.85, 0.3, 0.2],
+        handling::floor,
+    ),
 ];
+/// How many of the last kinds a playground leaves out.
+const NOT_IN_PLAYGROUND: usize = 7;
 
 /// Index into [`KINDS`].
 pub fn kind_of(name: &str) -> Result<usize, String> {
@@ -204,6 +215,24 @@ pub struct Block {
     pub friction: Option<f32>,
     /// A carpet's, see `GeomDef::rolling_m`.
     pub rolling_m: f32,
+    /// At a station with something to carry, what it is: `table`, `shelf`, `mat` or `pallet`.
+    pub what: &'static str,
+}
+
+/// A thing to carry, as it stands at first in the frame of its station.
+#[derive(Clone, Debug)]
+pub struct Load {
+    /// Of its body.
+    pub name: &'static str,
+    /// Its middle, and half its size: across the lane, up and along it.
+    pub at: Vec3,
+    pub half: Vec3,
+    pub kg: f32,
+    pub friction: f32,
+    /// Too wide for one gripper.
+    pub both_hands: bool,
+    /// It is in its place within this of its mark.
+    pub within_m: f32,
 }
 
 #[derive(Clone)]
@@ -219,6 +248,10 @@ pub struct Station {
     /// What to follow: along, and to the right of the middle.
     pub path: Vec<Vec2>,
     pub weather: Option<Weather>,
+    pub load: Option<Load>,
+    /// Where the middle of the bottom of a thing should end. A thing of a station without one goes to the next
+    /// station that has a mark alone.
+    pub mark: Option<Vec3>,
 }
 
 impl Station {
@@ -237,6 +270,8 @@ impl Station {
                 voids: Vec::new(),
                 path: Vec::new(),
                 weather: None,
+                load: None,
+                mark: None,
             },
         };
         (KINDS[kind].build)(&mut builder);
@@ -304,6 +339,7 @@ impl Builder {
             role,
             friction: None,
             rolling_m: 0.0,
+            what: "",
         });
         self.station.blocks.last_mut().expect("just added")
     }
@@ -360,9 +396,9 @@ pub fn kinds(names: &[String], seed: u64) -> Result<Vec<usize>, String> {
     for name in names {
         if name == "playground" {
             let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x706c6179);
-            // Each at most once. Ice, wind and dust are weather for the whole arena, and a pickup needs its
-            // dropoff: only by their own names.
-            let mut all: Vec<usize> = (1..KINDS.len() - 5).collect();
+            // Each at most once. Ice, wind and dust are weather for the whole arena, a pickup needs its dropoff,
+            // and a box or a thing on the floor only a network for the whole body carries: only by their own names.
+            let mut all: Vec<usize> = (1..KINDS.len() - NOT_IN_PLAYGROUND).collect();
             for _ in 0..PLAYGROUND {
                 kinds.push(all.swap_remove(rng.random_range(0..all.len())));
             }
@@ -461,6 +497,29 @@ impl Arena {
         };
         let gait = |(station, _): &(Station, f32)| KINDS[station.kind].gait;
         self.stations.iter().find(near).map_or(Gait::Walk, gait)
+    }
+
+    /// Every thing to carry with its mark, each in the world: the frame of its station with the thing, and where
+    /// the middle of its bottom should end.
+    pub fn loads(&self) -> Vec<(Transform, &Load, Vec3)> {
+        let stations = self.stations.iter().enumerate();
+        let loads = stations.filter_map(|(i, (station, from))| {
+            let load = station.load.as_ref()?;
+            let alone = |(s, _): &&(Station, f32)| s.load.is_none() && s.mark.is_some();
+            let (to, mark) = match station.mark {
+                Some(mark) => (*from, mark),
+                None => {
+                    let (next, from) = self.stations[i + 1..].iter().find(alone)?;
+                    (*from, next.mark?)
+                }
+            };
+            Some((
+                self.frame(*from),
+                load,
+                self.frame(to).transform_point(mark),
+            ))
+        });
+        loads.collect()
     }
 
     /// Whether the bare floor is out of bounds here.

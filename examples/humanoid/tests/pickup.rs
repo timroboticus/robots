@@ -190,7 +190,7 @@ fn carries(arena: &str, network: &str) {
             network: std::env::var("NETWORK").unwrap_or(network.into()),
         })
         .collect();
-    let records = exam::exam(&tries, "networks".as_ref(), 0.6, 4).unwrap();
+    let records = exam::exam(&tries, "networks".as_ref(), 0.6, default(), 4).unwrap();
     let passed = records.iter().filter(|r| r.passed).count();
     assert_eq!(passed, tries.len());
 }
