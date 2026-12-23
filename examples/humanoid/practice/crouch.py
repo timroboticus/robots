@@ -8,6 +8,7 @@ has no input for a height, so it always walks as low as its motors hold (see `li
 from typing import Any
 
 import torch
+from practice import ankle
 from training.gpu import preflight
 from training.gpu.agility import HURDLES, WIDE_M, Agility
 from training.gpu.checks import Checks
@@ -77,6 +78,10 @@ class Crouch(Agility):
         tilt = torch.zeros(n, count, 2, device=device)
         return at, half, tilt, y - 0.4, torch.zeros(n, 2, device=device)
 
+    def _restart(self, mask: torch.Tensor) -> None:
+        super()._restart(mask)
+        ankle.forget(self, mask)
+
     def height(self, points: torch.Tensor) -> torch.Tensor:
         # The bars are above it, and no ground.
         return torch.zeros(points.shape[:-1], device=self.device)
@@ -114,6 +119,8 @@ class Crouch(Agility):
         low = 1 - ((high - GOAL_M) / (self.stand_top_m - GOAL_M)).clamp(0, 1)
         self.parts["low"] = self.weights["low"] * low
         log["/reward low"] = self.parts["low"].mean()
+        # Only its log: nothing here asks much of the ankles.
+        ankle.cost(self, fallen, log)
         log["/top m"] = high.mean()
         log["/touched a bar"] = (self.robots.touches(boxes=True) > 0).float().mean() * 60 * 50
         return torch.where(fallen, rewards, rewards + 0.1 * self.parts["low"]), log
