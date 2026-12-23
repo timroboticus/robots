@@ -40,14 +40,34 @@ pub struct Record {
     /// The station at which it ended.
     pub at: &'static str,
     pub hottest_c: f32,
-    pub broken: Vec<String>,
+    pub broken: Vec<Break>,
+    /// The part that came nearest to what breaks or burns it, and how near: 1 is there.
+    pub most_loaded: (String, f32),
+}
+
+/// A part that broke. The robot goes on as before: damage changes nothing unless `DamageEffects` is on.
+#[derive(Clone, Debug)]
+pub struct Break {
+    pub part: String,
+    pub time_s: f32,
+    /// What did most of the damage.
+    pub cause: Cause,
+    /// How much of it came in the step in which it broke: 1 is one load over its strength, not wear.
+    pub last: f32,
+    pub station: &'static str,
 }
 
 impl Record {
     pub fn json(&self) -> String {
-        let broken: Vec<String> = self.broken.iter().map(|b| format!("{b:?}")).collect();
+        let broken = self.broken.iter().map(|b| {
+            format!(
+                r#"{{"part":"{}","time":{:.2},"cause":"{:?}","last":{:.3},"station":"{}"}}"#,
+                b.part, b.time_s, b.cause, b.last, b.station
+            )
+        });
+        let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","hottest_c":{:.1},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","hottest_c":{:.1},"most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -60,6 +80,8 @@ impl Record {
             self.course_m,
             self.at,
             self.hottest_c,
+            self.most_loaded.0,
+            self.most_loaded.1,
             broken.join(","),
         )
     }
@@ -100,7 +122,9 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         at: "",
         hottest_c: 0.0,
         broken: Vec::new(),
+        most_loaded: (String::new(), 0.0),
     };
+    let mut damage: Vec<f64> = Vec::new();
     let (mut used, mut stands_m, mut on_floor) = (None, 0.0, 0);
     for step in 0..steps {
         let world = app.world_mut();
@@ -127,10 +151,25 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         record.far_m = record.far_m.max(along);
         record.time_s = step as f32 / TIMESTEP_HZ as f32;
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
-        let items = circuit.health.items.iter();
-        record.hottest_c = items
-            .map(|i| i.hottest_c())
-            .fold(record.hottest_c, f32::max);
+        let items = &circuit.health.items;
+        damage.resize(items.len(), 0.0);
+        for (item, before) in items.iter().zip(&mut damage) {
+            record.hottest_c = record.hottest_c.max(item.hottest_c());
+            let now: f64 = item.damage.iter().sum();
+            if now >= 1.0 && *before < 1.0 {
+                let most = |a: &&Cause, b: &&Cause| {
+                    item.damage[**a as usize].total_cmp(&item.damage[**b as usize])
+                };
+                record.broken.push(Break {
+                    part: item.name.clone(),
+                    time_s: record.time_s,
+                    cause: *Cause::ALL.iter().max_by(most).expect("there are causes"),
+                    last: (now - *before) as f32,
+                    station: KINDS[lane.station_at(along).0.kind].name,
+                });
+            }
+            *before = now;
+        }
         record.passed = along >= course_m;
         if record.passed || record.fell || record.off {
             break;
@@ -142,8 +181,8 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
     }
     let world = app.world();
     let health = &world.get::<Circuit>(robot).expect("its circuit").health;
-    let broken = health.items.iter().filter(|i| i.broken());
-    record.broken = broken.map(|i| i.name.clone()).collect();
+    let most = health.items.iter().max_by(|a, b| a.load.total_cmp(&b.load));
+    record.most_loaded = most.map_or_else(default, |i| (i.name.clone(), i.load));
     let far = record.far_m.min(lane.length_m);
     record.at = KINDS[lane.station_at(far).0.kind].name;
     Ok(record)
