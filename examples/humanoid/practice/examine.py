@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 import torch
+
 from training.gpu.copy_stairs import Senses
 from training.gpu.robots import DECISION_HZ, Network
 from training.gpu.stairs import MOST
@@ -55,10 +56,13 @@ def main() -> None:
                     total = sums.setdefault(key.strip("/"), [0.0, 0])
                     total[0] += float(value)
                     total[1] += 1
+    falls = sums.pop("falls per minute")[0] / (args.seconds * DECISION_HZ)
     found = {
-        "stations": ended, "over": over, "fell": fell,
-        "falls per minute, all": round(sums.pop("falls per minute")[0] / (args.seconds * DECISION_HZ), 2),
-    }  # fmt: skip
+        "stations": ended,
+        "over": over,
+        "fell": fell,
+        "falls per minute, all": round(falls, 2),
+    }
     found |= {k: round(total / count, 3) for k, (total, count) in sums.items()}
     print(json.dumps(found))
 

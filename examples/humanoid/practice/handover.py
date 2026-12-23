@@ -10,12 +10,12 @@ import tomllib
 from pathlib import Path
 
 import torch
+from practice.crouch import top
+
 from training.gpu.copy_stairs import Senses
 from training.gpu.robots import DECISION_HZ, Network
 from training.gpu.stairs import MOST
 from training.gpu.train import make_env
-
-from practice.crouch import top
 
 
 def main() -> None:
@@ -45,7 +45,10 @@ def main() -> None:
                 if step in (int(1.5 * DECISION_HZ), steps - 1):
                     tops.append(round(float(top(env.robots).mean()), 3))
             name = (args.first, args.second)[which].parent.name
-            print(f"part {part} with {name}: {fell} of {args.robots} fell, top after 1.5 s and at the end {tops}")
+            print(
+                f"part {part} with {name}: {fell} of {args.robots} fell, "
+                f"top after 1.5 s and at the end {tops}"
+            )
 
 
 if __name__ == "__main__":

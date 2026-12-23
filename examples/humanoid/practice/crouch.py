@@ -10,6 +10,7 @@ from typing import Any
 import torch
 from practice import ankle
 from practice.layouts import load
+
 from training.gpu import preflight
 from training.gpu.agility import HURDLES, WIDE_M, Agility
 from training.gpu.checks import Checks

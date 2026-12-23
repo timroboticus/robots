@@ -8,8 +8,9 @@ sideways wish says which leg to stand on: left of it for the left leg, exactly 0
 from typing import Any
 
 import torch
-from tensordict import TensorDict
 from practice import ankle
+from tensordict import TensorDict
+
 from training.gpu import preflight
 from training.gpu.agility import BEAM, Agility
 from training.gpu.layout import mirrored as mirrored
@@ -149,7 +150,12 @@ class Balance(Agility):
         on_one = stands & (stance < DOWN_M) & (free > DOWN_M + 0.02)
         self._held = torch.where(on_one, self._held + 1 / DECISION_HZ, 0.0)
         self._longest = torch.maximum(self._longest, self._held)
-        one = self.weights["one"] * stands * (stance < DOWN_M) * ((free - DOWN_M) / CLEAR_M).clamp(0, 1)
+        one = (
+            self.weights["one"]
+            * stands
+            * (stance < DOWN_M)
+            * ((free - DOWN_M) / CLEAR_M).clamp(0, 1)
+        )
         hurt = self.weights["ankle"] * ankle.cost(self, fallen, log)
         self.parts |= {"one": one, "ankle": hurt}
         log |= {"/reward one": one.mean(), "/reward ankle": hurt.mean()}

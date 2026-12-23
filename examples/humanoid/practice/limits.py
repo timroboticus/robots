@@ -6,10 +6,12 @@ torques of crouches and one-leg stances, and a random search for the highest hop
 
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 import mujoco as mj
 import numpy as np
+
 from training.gpu.robots import Roles, host_model
 
 FRICTION = 0.45
@@ -25,13 +27,12 @@ class Body:
         self.m = m = host_model(robot["mjcf"], self.joints, peaks)
         self.d = mj.MjData(m)
         roles = Roles.of(robot)
-        self.legs = [
-            [m.joint(n).qposadr[0] for n in leg["joints"]] for leg in roles.legs
-        ]
+        self.legs = [[m.joint(n).qposadr[0] for n in leg["joints"]] for leg in roles.legs]
         self.feet = [m.geom(leg["foot"][0]).id for leg in roles.legs]
         self.q = np.array([m.joint(j["name"]).qposadr[0] for j in self.joints])
         self.v = np.array([m.joint(j["name"]).dofadr[0] for j in self.joints])
-        self.peak = np.array([p * j["gear_efficiency"] for p, j in zip(peaks, self.joints)])
+        gears = [j["gear_efficiency"] for j in self.joints]
+        self.peak = np.array(peaks) * np.array(gears)
         self.start = np.array([j["start_rad"] for j in self.joints])
         self.own = [g for g in range(m.ngeom) if m.geom_bodyid[g] != 0]
         self.stand_m, self.top_m = self.pose(self.start, 0)[:2]
@@ -114,7 +115,7 @@ def crouches(body: Body) -> list[dict[str, Any]]:
             for hip in np.arange(-1.85, 0.5, 0.05):
                 angles = body.start.copy()
                 for leg in (left, right):
-                    for q, value in zip(leg[2:5], (hip, knee, ankle)):
+                    for q, value in zip(leg[2:5], (hip, knee, ankle), strict=True):
                         angles[index[q]] = value
                 height, top = body.pose(angles, 0)
                 lean = float(np.arccos(body.d.xmat[1].reshape(3, 3)[2, 2]))
@@ -151,7 +152,7 @@ def one_leg(body: Body, tries: int, seed: int = 0) -> list[dict[str, Any]]:
         else:
             # Near one of the best so far.
             near = best[rng.choice(list(best))]
-            for q, value in zip(left + right, near["left"] + near["right"]):
+            for q, value in zip(left + right, near["left"] + near["right"], strict=True):
                 i = index[q]
                 angles[i] = np.clip(value + 0.05 * rng.standard_normal(), low[i], high[i])
         height, top = body.pose(angles, 0)
@@ -194,7 +195,7 @@ def hop(body: Body, x: np.ndarray) -> dict[str, float]:
 
     def legs(angles: np.ndarray, bends: Any, arms: float) -> np.ndarray:
         for leg in body.legs:
-            for q, value in zip(leg[2:5], bends):
+            for q, value in zip(leg[2:5], bends, strict=True):
                 angles[index[q]] = value
         angles[shoulders] = arms
         return angles
@@ -236,7 +237,12 @@ def hop(body: Body, x: np.ndarray) -> dict[str, float]:
                 if longest > 0.02 and floor:
                     force = np.zeros(6)
                     for c in floor:
-                        mj.mj_contactForce(m, d, int(np.flatnonzero(d.contact.efc_address == c.efc_address)[0]), force)
+                        mj.mj_contactForce(
+                            m,
+                            d,
+                            int(np.flatnonzero(d.contact.efc_address == c.efc_address)[0]),
+                            force,
+                        )
                         impact = max(impact, float(force[0]))
     stands = d.xmat[1].reshape(3, 3)[2, 2] > 0.9 and d.qpos[2] > 0.8 * body.stand_m
     return {
@@ -283,16 +289,22 @@ def highest_hop(
 
 
 def main() -> None:
-    robot = json.loads(open(sys.argv[1]).read())
+    robot = json.loads(Path(sys.argv[1]).read_text())
     what = sys.argv[2] if len(sys.argv) > 2 else "statics"
     np.set_printoptions(precision=2, suppress=True)
     if what == "statics":
         body = Body(robot)
-        print(f"stands {body.stand_m:.3f} m, top {body.top_m:.3f} m, peaks {sorted(set(body.peak))}")
+        print(
+            f"stands {body.stand_m:.3f} m, top {body.top_m:.3f} m, peaks {sorted(set(body.peak))}"
+        )
         for name, rows in (("two feet", crouches(body)), ("left foot", one_leg(body, 400_000))):
             print(name)
             for row in rows:
-                print(json.dumps({k: round(v, 3) if isinstance(v, float) else v for k, v in row.items()}))
+                print(
+                    json.dumps(
+                        {k: round(v, 3) if isinstance(v, float) else v for k, v in row.items()}
+                    )
+                )
     else:
         for landed in (False, True):
             x, found = highest_hop(robot, landed)
