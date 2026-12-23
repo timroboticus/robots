@@ -65,6 +65,7 @@ def walk(env: Any, network: Network, speeds: torch.Tensor, shots: int) -> dict[s
                 "speed": (r.qvel[:, :2] * forward).sum(1),
                 "watts": (r.torques * r.speeds).clamp(min=0).sum(1),
                 "up": r.up[:, 2],
+                "ankle": (r.torques / r.limits)[:, g.leg_q[:, 2]].abs(),
                 "fell": fell.clone(),
                 "qpos": r.qpos.clone(),
             }
@@ -168,6 +169,7 @@ def measured(seen: dict[str, Any], who: np.ndarray, mps: float, mass_kg: float) 
         longest = max(longest, int(run.max()))
     out["longest flight s"] = longest / DECISION_HZ
     out["in the air"] = round(float(flies.mean()), 2)
+    out["ankle servo, median share of its limit"] = round(float(np.median(get["ankle"])), 2)
     out["leans deg"] = round(float(np.degrees(np.arccos(get["up"].clip(-1, 1))).mean()), 1)
     return out
 
