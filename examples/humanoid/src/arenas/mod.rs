@@ -63,7 +63,7 @@ const fn kind(
 }
 
 /// Every station. The first seven are those of `robots_gym::Ninja`.
-pub const KINDS: [Kind; 26] = [
+pub const KINDS: [Kind; 28] = [
     kind(
         "sprint",
         true,
@@ -152,6 +152,20 @@ pub const KINDS: [Kind; 26] = [
         Gait::Walk,
         [0.85, 0.3, 0.2],
         warehouse::warehouse,
+    ),
+    kind(
+        "pickup",
+        false,
+        Gait::Walk,
+        [0.85, 0.3, 0.2],
+        warehouse::pickup,
+    ),
+    kind(
+        "dropoff",
+        false,
+        Gait::Walk,
+        [0.95, 0.8, 0.1],
+        warehouse::dropoff,
     ),
     kind("ice", false, Gait::Walk, [0.7, 0.9, 1.0], moving::ice),
     kind("wind", false, Gait::Walk, [0.6, 0.85, 0.95], moving::wind),
@@ -360,8 +374,9 @@ pub fn kinds(names: &[String], seed: u64) -> Result<Vec<usize>, String> {
     for name in names {
         if name == "playground" {
             let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x706c6179);
-            // Each at most once. Ice, wind and dust are weather for the whole arena: only by their own names.
-            let mut all: Vec<usize> = (1..KINDS.len() - 3).collect();
+            // Each at most once. Ice, wind and dust are weather for the whole arena, and a pickup needs its
+            // dropoff: only by their own names.
+            let mut all: Vec<usize> = (1..KINDS.len() - 5).collect();
             for _ in 0..PLAYGROUND {
                 kinds.push(all.swap_remove(rng.random_range(0..all.len())));
             }

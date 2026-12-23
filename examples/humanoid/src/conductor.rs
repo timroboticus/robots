@@ -112,7 +112,7 @@ pub fn skill(station: &Station) -> Skill {
     let wall = |b: &crate::arenas::Block| b.role == Role::Obstacle && b.size.y > 0.1;
     let walls = station.blocks.iter().any(wall);
     // Its arm is busy there, which only the networks that walk have practised.
-    if KINDS[station.kind].name == crate::arenas::warehouse::WAREHOUSE {
+    if ["warehouse", "pickup", "dropoff"].contains(&KINDS[station.kind].name) {
         return Skill::Walk;
     }
     match KINDS[station.kind].gait {

@@ -31,6 +31,8 @@ pub struct Layout {
     /// A pallet in the way: along, to the right, and its sizes.
     pub pallet: (Vec2, Vec3),
     pub length_m: f32,
+    /// Where the middle of a parcel should be on the table of a `dropoff`, which stands alone.
+    pub alone: Vec3,
 }
 
 impl Layout {
@@ -62,9 +64,11 @@ impl Layout {
         );
         along += 1.6;
         let place = Vec3::new(-aside, tops[1] + half.y, -(along + uniform(-0.2, 0.2)));
+        let kg = uniform(0.1, 0.2);
         Self {
             half,
-            kg: uniform(0.1, 0.2),
+            kg,
+            alone: Vec3::new(-aside, tops[1] + half.y, -(1.4 + uniform(-0.2, 0.2))),
             parcel,
             place,
             tops,
@@ -77,6 +81,8 @@ impl Layout {
 
 pub const PARCEL: &str = "parcel";
 pub const WAREHOUSE: &str = "warehouse";
+pub const PICKUP: &str = "pickup";
+pub const DROPOFF: &str = "dropoff";
 
 fn cardboard(friction: f32) -> MaterialSpec {
     MaterialSpec {
@@ -88,44 +94,74 @@ fn cardboard(friction: f32) -> MaterialSpec {
     }
 }
 
-pub(crate) fn warehouse(b: &mut Builder) {
-    let layout = Layout::new(b.seed, b.level);
+/// A table that faces the lane with `at` on it, and a shelf of parcels behind it.
+fn table(b: &mut Builder, at: Vec3, top: f32) {
     let steel = Color::srgb(0.35, 0.4, 0.5);
-    for (at, top) in [layout.parcel, layout.place].into_iter().zip(layout.tops) {
-        let side = at.x.signum();
-        let middle = side * (EDGE_M + TABLE_M.y / 2.0);
-        b.obstacle(
-            -at.z - TABLE_M.x / 2.0,
-            TABLE_M.x,
-            middle,
-            TABLE_M.y,
-            0.0,
-            top,
-        );
+    let side = at.x.signum();
+    let middle = side * (EDGE_M + TABLE_M.y / 2.0);
+    let from = -at.z - TABLE_M.x / 2.0;
+    b.obstacle(from, TABLE_M.x, middle, TABLE_M.y, 0.0, top);
+    b.station.blocks.last_mut().expect("just added").color = steel;
+    let back = side * (EDGE_M + TABLE_M.y + 0.15);
+    for high in [0.5, 0.95, 1.4] {
+        b.obstacle(-at.z - 0.6, 1.2, back, 0.3, high - 0.03, high);
         b.station.blocks.last_mut().expect("just added").color = steel;
-        // A shelf behind the table, with more parcels that stay there.
-        let back = side * (EDGE_M + TABLE_M.y + 0.15);
-        for high in [0.5, 0.95, 1.4] {
-            b.obstacle(-at.z - 0.6, 1.2, back, 0.3, high - 0.03, high);
-            b.station.blocks.last_mut().expect("just added").color = steel;
-        }
-        for end in [-0.6, 0.57] {
-            b.obstacle(-at.z + end, 0.03, back, 0.3, 0.0, 1.4);
-        }
-        for (i, high) in [0.5, 0.95].into_iter().enumerate() {
-            for k in 0..3 {
-                let size = Vec3::new(0.2, b.uniform(0.12, 0.3), b.uniform(0.15, 0.3));
-                let along = -at.z - 0.4 + 0.4 * k as f32 + b.uniform(-0.04, 0.04);
-                let pose = Transform::from_xyz(back, high + size.y / 2.0, -along);
-                let shade = 0.55 + 0.1 * ((i + k) % 3) as f32;
-                b.block(pose, size, Role::Obstacle).color = Color::srgb(shade, shade * 0.8, 0.5);
-            }
+    }
+    for end in [-0.6, 0.57] {
+        b.obstacle(-at.z + end, 0.03, back, 0.3, 0.0, 1.4);
+    }
+    for (i, high) in [0.5, 0.95].into_iter().enumerate() {
+        for k in 0..3 {
+            let size = Vec3::new(0.2, b.uniform(0.12, 0.3), b.uniform(0.15, 0.3));
+            let along = -at.z - 0.4 + 0.4 * k as f32 + b.uniform(-0.04, 0.04);
+            let pose = Transform::from_xyz(back, high + size.y / 2.0, -along);
+            let shade = 0.55 + 0.1 * ((i + k) % 3) as f32;
+            b.block(pose, size, Role::Obstacle).color = Color::srgb(shade, shade * 0.8, 0.5);
         }
     }
-    // Where to put it down.
-    let mark = Transform::from_translation(layout.place.with_y(layout.tops[1] + 0.001));
+}
+
+/// The mark where to put it down.
+fn mark(b: &mut Builder, place: Vec3, top: f32) {
+    let mark = Transform::from_translation(place.with_y(top + 0.001));
     let size = Vec3::new(0.1, 0.002, 0.1);
     b.block(mark, size, Role::Paint).color = Color::srgb(0.95, 0.8, 0.1);
+}
+
+fn parcel(b: &mut Builder, layout: &Layout) {
+    let mut parcel =
+        BodyDef::new(PARCEL, JointDef::Free).at(Transform::from_translation(layout.parcel));
+    let shape = Shape::Box(2.0 * layout.half);
+    let geom = GeomDef::new(PARCEL, shape, layout.kg, cardboard(0.6));
+    parcel.geoms.push(geom.colored(Color::srgb(0.85, 0.3, 0.2)));
+    b.station.loose.push(parcel);
+}
+
+/// Only the table with the parcel: it is carried through what comes before the next `dropoff`.
+pub(crate) fn pickup(b: &mut Builder) {
+    let layout = Layout::new(b.seed, b.level);
+    table(b, layout.parcel, layout.tops[0]);
+    parcel(b, &layout);
+    b.station.length_m = 2.4;
+    b.path(0.0, 0.0);
+    b.path(2.4, 0.0);
+}
+
+/// Only the table to put down on.
+pub(crate) fn dropoff(b: &mut Builder) {
+    let layout = Layout::new(b.seed, b.level);
+    table(b, layout.alone, layout.tops[1]);
+    mark(b, layout.alone, layout.tops[1]);
+    b.station.length_m = 2.8;
+    b.path(0.0, 0.0);
+    b.path(2.8, 0.0);
+}
+
+pub(crate) fn warehouse(b: &mut Builder) {
+    let layout = Layout::new(b.seed, b.level);
+    table(b, layout.parcel, layout.tops[0]);
+    table(b, layout.place, layout.tops[1]);
+    mark(b, layout.place, layout.tops[1]);
 
     for [along, long, high] in &layout.mats {
         let mat = b.ground(*along, *long, 0.0, LANE_M, *high);
@@ -144,11 +180,6 @@ pub(crate) fn warehouse(b: &mut Builder) {
     b.path(at.x + size.z / 2.0 + 0.7, 0.0);
     b.path(layout.length_m, 0.0);
 
-    let mut parcel =
-        BodyDef::new(PARCEL, JointDef::Free).at(Transform::from_translation(layout.parcel));
-    let shape = Shape::Box(2.0 * layout.half);
-    let geom = GeomDef::new(PARCEL, shape, layout.kg, cardboard(0.6));
-    parcel.geoms.push(geom.colored(Color::srgb(0.85, 0.3, 0.2)));
-    b.station.loose.push(parcel);
+    parcel(b, &layout);
     b.station.length_m = layout.length_m;
 }

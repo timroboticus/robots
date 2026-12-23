@@ -173,8 +173,7 @@ fn a_script_picks_a_block_from_a_table() {
     );
 }
 
-#[test]
-fn it_carries_a_parcel_through_the_warehouse() {
+fn carries(arena: &str) {
     if let Err(error) = humanoid() {
         return eprintln!("skipped: {error}");
     }
@@ -184,7 +183,7 @@ fn it_carries_a_parcel_through_the_warehouse() {
     let tries: Vec<exam::Try> = seeds
         .iter()
         .map(|seed| exam::Try {
-            arena: std::env::var("ARENA").unwrap_or("warehouse".into()),
+            arena: std::env::var("ARENA").unwrap_or(arena.into()),
             level: env("LEVEL", 0.5),
             seed: EXAM_SEEDS + seed,
             network: std::env::var("NETWORK").unwrap_or("walk".into()),
@@ -193,4 +192,14 @@ fn it_carries_a_parcel_through_the_warehouse() {
     let records = exam::exam(&tries, "networks".as_ref(), 0.6, 4).unwrap();
     let passed = records.iter().filter(|r| r.passed).count();
     assert_eq!(passed, tries.len());
+}
+
+#[test]
+fn it_carries_a_parcel_through_the_warehouse() {
+    carries("warehouse");
+}
+
+#[test]
+fn it_carries_a_parcel_from_one_station_to_another() {
+    carries("pickup+corridor+dropoff");
 }
