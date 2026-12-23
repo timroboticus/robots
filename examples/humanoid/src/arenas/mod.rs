@@ -234,6 +234,42 @@ impl Station {
     pub fn solids(&self) -> impl Iterator<Item = &Block> {
         self.blocks.iter().filter(|b| b.role != Role::Paint)
     }
+
+    /// From where to where along the station each box reaches that is higher than a mat.
+    fn spans(&self) -> impl Iterator<Item = (f32, f32, &Block)> {
+        let high = |b: &&Block| b.pose.translation.y + b.size.y / 2.0 > 0.015;
+        self.solids().filter(high).map(|b| {
+            let reach = (b.pose.rotation * Vec3::X).z.abs() * b.size.x
+                + (b.pose.rotation * Vec3::Y).z.abs() * b.size.y
+                + (b.pose.rotation * Vec3::Z).z.abs() * b.size.z;
+            let middle = -b.pose.translation.z;
+            (middle - reach / 2.0, middle + reach / 2.0, b)
+        })
+    }
+
+    /// How far into the station the first thing begins that isn't flat floor: a box higher than a mat, or where
+    /// the floor is out of bounds. 0 where there is none.
+    pub fn first_edge_m(&self) -> f32 {
+        let boxes = self.spans().map(|s| s.0);
+        let first = boxes.chain(self.voids.iter().map(|v| v.0)).reduce(f32::min);
+        first.unwrap_or(0.0).max(0.0)
+    }
+
+    /// How far into the station the ground first ends with nothing to step on behind it: the edge to leap from.
+    /// Where there is none, the first edge.
+    pub fn first_gap_m(&self) -> f32 {
+        let ground = self.spans().filter(|s| s.2.role == Role::Ground);
+        let mut spans: Vec<(f32, f32)> = ground.map(|s| (s.0, s.1)).collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut covered = spans.first().map_or(0.0, |s| s.1);
+        for (from, to) in spans {
+            if from > covered + 0.05 {
+                return covered;
+            }
+            covered = covered.max(to);
+        }
+        self.first_edge_m()
+    }
 }
 
 /// Places boxes by how far along the station they are, to the right of its middle, and how high.
