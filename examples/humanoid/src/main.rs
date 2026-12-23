@@ -1,6 +1,7 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
 //! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS]`, or `--export FILE --seeds A..B`, or
-//! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena.
+//! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay FILE.png|FILE.mp4 --arena NAME
+//! --level L --seeds SEED --network NAME` of one try.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -144,6 +145,18 @@ fn main() {
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("networks");
     let folder = arg("--networks").map_or(folder, PathBuf::from);
+    if let Some(file) = arg("--replay") {
+        let of = exam::Try {
+            arena: arg("--arena").unwrap_or_else(|| "hurdles".into()),
+            level: number("--level", 0.5),
+            seed: seeds(EXAM_SEEDS..EXAM_SEEDS + 1).start,
+            network: arg("--network").unwrap_or_else(|| "agility".into()),
+        };
+        let mps = number("--speed", 0.8);
+        let record = or_exit(exam::replay(&of, &folder, mps, Path::new(&file)));
+        println!("{}", record.json());
+        return;
+    }
     if let Some(file) = arg("--exam") {
         return examine(&file, &folder);
     }

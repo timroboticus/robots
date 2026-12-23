@@ -53,13 +53,20 @@ floor is out of bounds, as in the practice.
 `--picture FILE.png` draws the arena of `--arena`, `--course` and `--level` without a window or a graphics card:
 its boxes, the path as dots, red where the floor is out of bounds, and something of the robot's size at the start.
 
+`--replay FILE.png --arena hurdles --level 1 --seeds 1000000 --network agility` runs that one try of the exam again
+and draws its last 12 moments, 0.13 s apart, with the robot as it really stands; `FILE.mp4` is the whole try as a
+film (needs ffmpeg). `python -m practice.compare EXAM.json --old agility --new NAME` (with the training module's
+Python) compares two networks try by try: passed with Wilson's 95 % range, and the seeds won and lost.
+
 ## The conductor
 
 `--network conductor` chooses the network and the speed for what lies ahead (`src/conductor.rs`). Each station asks
 for a skill: walk on a flat floor, weave between walls, terrain, crouch, leap or balance. The table `WAYS` has for
 each skill the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`), its share
 of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
-the first edge. While a file is missing, `walk` stands in on a flat floor and `agility` everywhere else.
+the first edge. While a file is missing, `agility` stands in at the speed at which
+it does best (`without`), so that the conductor is never worse than `agility` alone. A robot that is asked to go and
+doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns.
 
 ## What a detector sees
 
