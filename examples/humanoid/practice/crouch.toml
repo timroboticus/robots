@@ -9,7 +9,7 @@ init_std = 0.4
 quiet_start = true
 
 [env]
-episode_s = 24.0
+episode_s = 36.0
 flat = 0.3
 
 # By motor, as for getting up.

@@ -20,8 +20,8 @@ GOAL_M = 0.92
 still holds it for the time of a step."""
 EASY_M, HARD_M = 1.08, 0.95
 """Underside of the bars at levels 0 and 1. It stands 1.00 m high."""
-BARS = 5
-SLOW_MPS, QUICK_MPS = 0.2, 0.6
+BARS = 3
+SLOW_MPS, QUICK_MPS = 0.25, 0.6
 
 
 def top(r: Any) -> torch.Tensor:
