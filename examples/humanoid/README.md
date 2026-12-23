@@ -54,12 +54,16 @@ One fell at each level of the 51. At 0.4 m/s it tripped on the front edge of the
 51 passed, 13 fell); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
 does not move: the script turns into line.
 
-`--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 15 of 24 tries (level
-0.5, seeds from 2 000 000), where one warehouse alone gives 23. Most often the second parcel slips out soon
-after it is lifted. Measured over those 24: the hand meets both parcels alike (within 1 cm and 0.1 rad), but
-after the first carry the jaw opens less when told wide open (joint at 0.16 rad, 0.25 before) and closes
-further on a parcel of the same width (-0.57 rad, -0.44 before). Pressing less hard leaves the jaw as it was
-(0.24 rad) but then it holds nothing: 0 of 24. What gives way in the hand under the press is not found.
+`--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 22 of 24 tries (level
+0.5, seeds from 2 000 000). It was 15 while the jaw was shut at full speed and pressed with all it has: the hand
+has a slip clutch between the servo's horn and the jaw (1.8 N·m), and it slipped. When the jaw stops on the
+parcel the horn runs on (0.14 rad at once), and under the full press it creeps on with every step of the walk
+(0.22 rad in 3 s, about 15 mm at the pads). It does not come back, so the second parcel was held by a jaw that
+closes 0.22 rad less far. Now the jaw closes at 0.05 m/s until its servo's reading stops, and is then told 1 cm
+narrower than it reads (`carry::Grip`): 0.04 rad of slip in 4 s. `tests/jaw.rs` measures it. A press of 6 mm
+slipped less but dropped half the parcels at a walk. Known limits: the clutch still creeps while it carries;
+and after a hard press the open jaw stood at 0.40 rad, past its end of 0.3 rad (the servo pulls it there through
+the clutch: measured, not looked into).
 
 `--arena warehouse:tumbler` puts an object of the objects module in place of the parcel. Of those tried only
 the `tumbler` (7.4 cm, 120 g) works: on its mark in 19 of 24 tries, standing in 18 (level 0.5, seeds from
