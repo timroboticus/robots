@@ -125,6 +125,10 @@ class Human(Agility):
 
     def _restart(self, mask: torch.Tensor) -> None:
         super()._restart(mask)
+        self._begin(mask)
+
+    def _begin(self, mask: torch.Tensor) -> None:
+        """What a stride needs at a start."""
         self._phase = torch.where(mask, torch.rand_like(self._phase), self._phase)
         for values in (self._swing, self._step_s, self._step_m):
             values.masked_fill_(mask[:, None], 0.0)
