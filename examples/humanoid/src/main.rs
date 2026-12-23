@@ -13,6 +13,7 @@ use engine::prelude::*;
 use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
+use humanoid::conductor::Unstick;
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
@@ -417,6 +418,7 @@ fn drive(
     lane: Option<Res<Lane>>,
     mut robots: Query<(Entity, &Transform, &mut Circuit, &Brain)>,
     mut used: ResMut<Used>,
+    mut unstick: Local<(Unstick, Option<Entity>)>,
 ) {
     use KeyCode::*;
     let axis = |plus: [KeyCode; 2], minus: [KeyCode; 2]| {
@@ -434,12 +436,17 @@ fn drive(
     for (robot, at, mut circuit, brain) in &mut robots {
         let along = lane.0.along_aside(at.translation.xz()).0;
         let (legs, share) = networks.plan(&lane.0, along, speed.0);
+        if unstick.1 != Some(robot) {
+            *unstick = (Unstick::default(), Some(robot));
+        }
+        let legs = if unstick.0.backs() { &Legs::Walk } else { legs };
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;
         }
         let speeds = if by_hand == [0.0; 3] {
-            follow(&lane.0, at, share * speed.0)
+            let speeds = follow(&lane.0, at, share * speed.0);
+            unstick.0.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32)
         } else {
             by_hand
         };

@@ -6,9 +6,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bevy::prelude::*;
 use engine::prelude::*;
-use robots_gym::{Brain, Mode};
+use robots_gym::{Brain, Legs, Mode};
 
 use super::{KINDS, LANE_M};
+use crate::conductor::Unstick;
 use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
@@ -40,6 +41,9 @@ pub struct Record {
     /// The station at which it ended.
     pub at: &'static str,
     pub hottest_c: f32,
+    pub hottest: String,
+    /// It pushed against something, stepped back twice and then stood.
+    pub stuck: bool,
     pub broken: Vec<Break>,
     /// The part that came nearest to what breaks or burns it, and how near: 1 is there.
     pub most_loaded: (String, f32),
@@ -67,7 +71,7 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","hottest_c":{:.1},"most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -79,7 +83,9 @@ impl Record {
             self.far_m,
             self.course_m,
             self.at,
+            self.stuck,
             self.hottest_c,
+            self.hottest,
             self.most_loaded.0,
             self.most_loaded.1,
             broken.join(","),
@@ -121,17 +127,23 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         course_m,
         at: "",
         hottest_c: 0.0,
+        hottest: String::new(),
+        stuck: false,
         broken: Vec::new(),
         most_loaded: (String::new(), 0.0),
     };
     let mut damage: Vec<f64> = Vec::new();
-    let mut used = None;
+    let (mut used, mut unstick) = (None, Unstick::default());
     for step in 0..steps {
         let world = app.world_mut();
         let at = *world.get::<Transform>(robot).expect("the robot");
         let (along, aside) = lane.along_aside(at.translation.xz());
         let (legs, share) = world.resource::<Networks>().plan(&lane, along, mps);
-        let legs = legs.clone();
+        let legs = if unstick.backs() {
+            Legs::Walk
+        } else {
+            legs.clone()
+        };
         let brain = world.get::<Brain>(robot).expect("its brain");
         if used.as_ref() != Some(&legs) {
             brain.choose(&legs)?;
@@ -148,7 +160,9 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         let items = &circuit.health.items;
         damage.resize(items.len(), 0.0);
         for (item, before) in items.iter().zip(&mut damage) {
-            record.hottest_c = record.hottest_c.max(item.hottest_c());
+            if item.hottest_c() > record.hottest_c {
+                (record.hottest_c, record.hottest) = (item.hottest_c(), item.name.clone());
+            }
             let now: f64 = item.damage.iter().sum();
             if now >= 1.0 && *before < 1.0 {
                 let most = |a: &&Cause, b: &&Cause| {
@@ -165,10 +179,13 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
             *before = now;
         }
         record.passed = along >= course_m;
-        if record.passed || record.fell || record.off {
+        if record.passed || record.fell || record.off || record.stuck {
             break;
         }
-        let mut command = Brain::command(&legs, follow(&lane, &at, share * mps));
+        let speeds = follow(&lane, &at, share * mps);
+        let speeds = unstick.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32);
+        record.stuck = unstick.gave_up();
+        let mut command = Brain::command(&legs, speeds);
         command[5] = HEAD;
         circuit.send_command(command);
         app.update();
@@ -238,11 +255,12 @@ pub fn report(records: &[Record]) -> String {
         let count = |what: fn(&Record) -> bool| mine.iter().filter(|r| what(r)).count();
         let share: f32 = mine.iter().map(|r| (r.far_m / r.course_m).clamp(0.0, 1.0)).sum();
         format!(
-            r#"{{"arena":"{arena}","level":{level},"network":"{network}","tries":{},"passed":{},"fell":{},"off":{},"far_share":{:.3},"hottest_c":{:.1},"broken":{}}}"#,
+            r#"{{"arena":"{arena}","level":{level},"network":"{network}","tries":{},"passed":{},"fell":{},"off":{},"stuck":{},"far_share":{:.3},"hottest_c":{:.1},"broken":{}}}"#,
             mine.len(),
             count(|r| r.passed),
             count(|r| r.fell),
             count(|r| r.off),
+            count(|r| r.stuck),
             share / mine.len() as f32,
             mine.iter().map(|r| r.hottest_c).fold(0.0, f32::max),
             count(|r| !r.broken.is_empty()),
