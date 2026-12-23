@@ -70,10 +70,10 @@ tasks:
       - task: room:objects
       - scripts/local.sh install
       - task: room:model
-      - task: room:humanoid
+      - task: room:humanoid-body
       - task: room:duck
 
-  room:humanoid:
+  room:humanoid-body:
     internal: true
     status:
       - test -f artifacts/robots/humanoid/CREDITS.txt

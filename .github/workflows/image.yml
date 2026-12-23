@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
       - id: version
         run: |
-          tag=test
+          tag="test"
           if [ "$PUSH" = true ]; then tag=${GITHUB_REF_NAME#v}; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
