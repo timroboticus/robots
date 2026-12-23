@@ -153,5 +153,9 @@ class Balance(Agility):
         if stands.any():
             log["/on one leg"] = on_one[stands].float().mean()
             log["/held s"] = self._held[stands].mean()
-            self._holds = 0.98 * self._holds + 0.02 * float(self._longest[stands].mean())
+        ends = stands & (fallen | (self.episode_length_buf >= self.max_episode_length))
+        if ends.any():
+            log["/longest hold s"] = self._longest[ends].mean()
+            log["/stander fell"] = fallen[ends].float().mean()
+            self._holds = 0.9 * self._holds + 0.1 * float(self._longest[ends].mean())
         return torch.where(fallen, rewards, rewards + 0.1 * one), log
