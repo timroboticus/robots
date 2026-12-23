@@ -2,7 +2,8 @@
 
     cargo run --release -- --export layouts.json --seeds 0..1000
 
-One source: `src/arenas/` builds the stations, for the practice here and for the exam and the window there.
+One source: `src/arenas/` builds the stations, for the practice here and for the exam and the
+window there.
 
 The file is one JSON object:
 
@@ -17,19 +18,20 @@ The file is one JSON object:
               "void": [[from, to], ...],
               "path": [[along, aside], ...]}
 
-Frame: x to the right, y ahead along the lane, z up. The station begins at y = 0 on a floor at z = 0, and
-the lane is `lane_m` wide around x = 0. A box has its middle, its half sizes along its own axes, and its
-turn as a quaternion. `obstacle` is 1 for a box that is in the way (a bar, a wall) and 0 for one to step
-on. Between `from` and `to` along the lane the bare floor is out of bounds. `path` is what to follow:
-`aside` is x, to the right; it begins at along 0 and ends at `length`. Seeds are below 1 000 000: the
-exam has those from there on.
+Frame: x to the right, y ahead along the lane, z up. The station begins at y = 0 on a floor at z =
+0, and the lane is `lane_m` wide around x = 0. A box has its middle, its half sizes along its own
+axes, and its turn as a quaternion. `obstacle` is 1 for a box that is in the way (a bar, a wall)
+and 0 for one to step on. Between `from` and `to` along the lane the bare floor is out of bounds.
+`path` is what to follow: `aside` is x, to the right; it begins at along 0 and ends at `length`.
+Seeds are below 1 000 000: the exam has those from there on.
 
-NAME is one of sprint, hurdles, slabs, boxes, gaps, ramps, beam, stones, stairs, kerbs, rubble, sideslope,
-zigzag, bars, tunnel, leap, slalom, corridor. The shape of a station depends on the seed, its measures
-on the level, so the same seed at another level is the same station, easier or harder.
+NAME is one of sprint, hurdles, slabs, boxes, gaps, ramps, beam, stones, stairs, kerbs, rubble,
+sideslope, zigzag, bars, tunnel, leap, slalom, corridor. The shape of a station depends on the
+seed, its measures on the level, so the same seed at another level is the same station, easier or
+harder.
 
-Changed 2026-12-23: bars and tunnel are clear from 1.05 m (level 0) down to 0.94 m (level 1), plus up to
-3 cm by the seed; they were 0.80 to 0.62 m, lower than the motors can hold the robot.
+Changed 2026-12-23: bars and tunnel are clear from 1.05 m (level 0) down to 0.94 m (level 1), plus
+up to 3 cm by the seed; they were 0.80 to 0.62 m, lower than the motors can hold the robot.
 """
 
 import json
@@ -45,8 +47,9 @@ AWAY_M = -100.0
 
 @dataclass
 class Layouts:
-    """One station, `n` layouts sorted by level. Rows with fewer boxes are filled with tiny boxes far
-    below the floor, with fewer points with their last point again, with fewer voids with (0, 0)."""
+    """One station, `n` layouts sorted by level. Rows with fewer boxes are filled with tiny boxes
+    far below the floor, with fewer points with their last point again, with fewer voids with (0,
+    0)."""
 
     gait: str
     level: torch.Tensor  # n
