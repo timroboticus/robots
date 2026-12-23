@@ -22,6 +22,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
+| O | The lane from the side (as in a tour) or from behind the robot |
 | R, N | This course again, the next one (in a tour: the next arena) |
 
 ## Arenas
@@ -75,7 +76,20 @@ each skill the files to look for in the folder of networks (`--networks FOLDER`,
 of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
 the first edge. While a file is missing, `agility` stands in at the speed at which
 it does best (`without`), so that the conductor is never worse than `agility` alone. A robot that is asked to go and
-doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns.
+doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns. For the zigzag
+and the ice, `PACES` has the speed at which `agility` got through most often in a sweep.
+
+The conductor doesn't see. It reads from the arena itself, as a map that someone gave it, and from where the robot
+truly is, not from the camera or the robot's own senses:
+
+- where the robot is along the lane and how far beside the path, and which way it faces (the follower steers by it);
+- which station is ahead and how far, its kind, whether it has walls or uneven ground: that chooses the network;
+- the path through the station, such as the middle of the beam or the gates of the slalom;
+- where the goal is, to stop there;
+- how far the robot got in the last seconds, to notice that it is stuck.
+
+The networks themselves get only the robot's senses: joints, gyro, and for `agility` and its kind the depth
+pictures. A robot outside an arena would need the same from its camera and a map of its own.
 
 ## What a detector sees
 

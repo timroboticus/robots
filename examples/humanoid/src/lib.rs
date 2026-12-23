@@ -248,7 +248,12 @@ pub fn humanoid() -> Result<Humanoid, String> {
 }
 
 type OfTheWorld = (
-    Or<(With<StaticGeom>, With<BodyTree>, With<ShapeVisual>)>,
+    Or<(
+        With<StaticGeom>,
+        With<BodyTree>,
+        With<SimBody>,
+        With<ShapeVisual>,
+    )>,
     Without<ChildOf>,
 );
 
