@@ -38,37 +38,36 @@ should stand in; `a+b` in an exam is a lane of both. From easy to hard:
 
 | Arena | What it is | Conductor, level 0.5 / 0.75 / 1 | `agility` |
 | --- | --- | --- | --- |
-| `sprint` | 5 m of flat floor |  |  |
-| `hurdles` | bars to step over, 7 to 12 cm |  |  |
-| `slabs` | tilted slabs, up to 6 cm and 8° |  |  |
-| `boxes` | platforms to step onto and off, 10 to 16 cm |  |  |
-| `gaps` | gaps between platforms, 17 to 30 cm |  |  |
-| `ramps` | up and down, 9 to 15° |  |  |
-| `beam` | a beam, 36 to 22 cm wide |  |  |
-| `stones` | stepping stones left and right in turn, the floor between is out of bounds |  |  |
-| `stairs` | three treads up, a landing, and down; rise 4 to 15 cm |  |  |
-| `kerbs` | long steps up and down, then one alone, 3 to 14 cm |  |  |
-| `rubble` | low blocks, each at its own height, up to 8 cm |  |  |
-| `sideslope` | a bank to walk along, 3 to 14° |  |  |
-| `zigzag` | a beam that turns, 50 to 24 cm wide |  |  |
-| `bars` | bars to crouch under, clear 1.05 to 0.94 m (the robot is 1.00 m) |  |  |
-| `tunnel` | a low and narrow roof, 1 to 2.2 m long |  |  |
-| `leap` | one gap of 15 to 45 cm, with a run-up |  |  |
-| `slalom` | walls from the left and the right in turn |  |  |
-| `corridor` | between two walls, 1.0 to 0.6 m apart, not in the middle |  |  |
-| `seesaw` | a plank on a pivot |  |  |
-| `planks` | loose planks across two sleepers |  |  |
-| `bags` | bags of 3 to 9 kg that swing across the lane |  |  |
-| `carpet` | thick mats that the feet sink into |  |  |
-| `ice` | the whole floor is ice, with mats that grip |  |  |
-| `wind` | wind from the side with gusts, 3 to 14 m/s |  |  |
-| `dust` | dust in the air and on the floor: the depth camera sees 25 to 5 m |  |  |
-| `playground` | ten of these in a row, drawn anew for each course |  |  |
-| `warehouse` | a parcel from a low table, past mats and a pallet, onto another table | see below | see below |
-| `pickup`, `dropoff` | the two tables on their own, with any stations between: `pickup+carpet+dropoff` | see below | see below |
+| `sprint` | 5 m of flat floor | 50 / 50 / 50 | 50 / 50 / 50 |
+| `hurdles` | bars to step over, 7 to 12 cm | 47 / 47 / 27 | 46 / 28 / 8 |
+| `slabs` | tilted slabs, up to 6 cm and 8° | 50 / 50 / 50 | 50 / 50 / 48 |
+| `boxes` | platforms to step onto and off, 10 to 16 cm | 49 / 47 / 19 | 36 / 39 / 18 |
+| `gaps` | gaps between platforms, 17 to 30 cm | 50 / 46 / 47 | 7 / 6 / 2 |
+| `ramps` | up and down, 9 to 15° | 50 / 50 / 50 | 50 / 50 / 50 |
+| `beam` | a beam, 36 to 22 cm wide | 50 / 50 / 50 | 37 / 39 / 42 |
+| `stones` | stepping stones left and right in turn, the floor between is out of bounds | 50 / 50 / 3 | 35 / 33 / 2 |
+| `stairs` | three treads up, a landing, and down; rise 4 to 15 cm | 49 / 17 / 0 | 0 / 0 / 0 |
+| `kerbs` | long steps up and down, then one alone, 3 to 14 cm | 50 / 50 / 44 | 40 / 15 / 4 |
+| `rubble` | low blocks, each at its own height, up to 8 cm | 50 / 50 / 50 | 50 / 47 / 43 |
+| `sideslope` | a bank to walk along, 3 to 14° | 50 / 50 / 50 | 50 / 50 / 49 |
+| `zigzag` | a beam that turns, 50 to 24 cm wide | 50 / 49 / 1 | 26 / 0 / 0 |
+| `bars` | bars to crouch under, clear 1.05 to 0.94 m (the robot is 1.00 m) | 50 / 50 / 50 | 49 / 7 / 0 |
+| `tunnel` | a low and narrow roof, 1 to 2.2 m long | 50 / 49 / 50 | 45 / 2 / 0 |
+| `leap` | one gap of 15 to 45 cm, with a run-up | 48 / 47 / 44 | 7 / 3 / 0 |
+| `slalom` | walls from the left and the right in turn | 50 / 50 / 50 | 50 / 44 / 8 |
+| `corridor` | between two walls, 1.0 to 0.6 m apart, not in the middle | 50 / 50 / 46 | 33 / 7 / 1 |
+| `seesaw` | a plank on a pivot | 50 / 50 / 50 | 49 / 50 / 50 |
+| `planks` | loose planks across two sleepers | 50 / 50 / 50 | 50 / 49 / 50 |
+| `bags` | bags of 3 to 9 kg that swing across the lane | 48 / 47 / 48 | 18 / 15 / 6 |
+| `carpet` | thick mats that the feet sink into | 50 / 50 / 50 | 50 / 50 / 50 |
+| `ice` | the whole floor is ice, with mats that grip | 50 / 48 / 38 | 50 / 49 / 11 |
+| `wind` | wind from the side with gusts, 3 to 14 m/s | 50 / 36 / 4 | 49 / 18 / 0 |
+| `dust` | dust in the air and on the floor: the depth camera sees 25 to 5 m | 50 / 50 / 49 | 50 / 50 / 48 |
+| `playground` | ten of these in a row, drawn anew for each course | 21 / 11 / 0 | 6 / 0 / 0 |
+| `warehouse` | a parcel from a low table, past mats and a pallet, onto another table | 46 / 47 / 41 | 46 / 45 / 45 |
+| `pickup`, `dropoff` | the two tables on their own, with any stations between: `pickup+carpet+dropoff` | 50 / 50 / 50 | 50 / 50 / 50 |
 
-Passed of 50 tries each, at 0.8 m/s, without a fall, on seeds that nothing was tuned on. TODO: the numbers of
-the final exam (`artifacts/night/table.py` prints this table from its file).
+Passed of 50 tries each, at 0.8 m/s, without a fall, on seeds that nothing was tuned on.
 
 Which network does what, with the conductor:
 
@@ -94,13 +93,15 @@ Two things about these numbers:
 
 ## What it can't do
 
-- Stairs at level 1 (15 cm a tread): none of 20. At level 0.5 `terrain.bin` passes 20 of 20.
-- Hurdles, boxes, stones, zigzag at level 1: half or fewer.
+- Stairs of 15 cm (level 1): none of 50. At 0.75 it passes 17, at 0.5 (9.5 cm) 49.
+- Stones and zigzag at level 1: almost never. Hurdles and boxes there: about half.
+- It doesn't run: at 1.6 m/s one foot is nearly always down.
+- The playground: 21 of 50 without a fall at level 0.5, none at 1.
 - A side wind of 14 m/s blows it off the lane; 8 m/s is fine.
 - Swinging bags knock it over unless it is through before they swing.
 - It doesn't see where to go. The conductor and the follower read the arena as a map (see below).
-- The ankle pitch motors are the weak part: 1.6 breaks per 100 m of going, and about one break in two falls.
-  Damage has no effect on the robot here; a real one would stop at the first.
+- The ankle pitch motors are the weak part. In the exam 3.2 parts broke per 100 m, falls included (`agility` 4.0),
+  nearly all of them ankles. Some of that is over-counted, see ADR 0056. Damage has no effect on the robot here.
 - At the warehouse only `walk` can carry, and a script moves the arm, not a network.
 
 ## The conductor
@@ -114,13 +115,14 @@ change a line of the table `WAYS`. It has for each skill:
 - how early to switch, counted from the station's first edge or bar: a crouch 2 s before the bar, a network that
   looks down 2 m before the first edge. A network keeps its whole station: switching inside one went worse.
 
-While a file is missing, `agility` stands in at the speed at which it does best, so that the conductor is never
-worse than `agility` alone. `PACES` has that speed for the zigzag, from a sweep. `BETTER` names the stations
+While a file is missing, `agility` stands in at the speed at which it does best, so that the conductor is
+rarely worse than `agility` alone. `PACES` has that speed for the zigzag, from a sweep. `BETTER` names the stations
 that go better with another network than their skill's: the ice with `agility` at half speed, the corridor with
 `terrain`, and the bags with `terrain` at 1.4 m/s, which is through before they swing far.
 
 `walk` gives the legs to another network at a stand of 0.8 s, and takes them at one (`Handover`): taking over
-in its stride, either fell soon after. `human.bin` and `terrain.bin` change in their stride. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
+in its stride, either fell soon after. `human.bin` and `terrain.bin` change in their
+stride. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
 lanes of a corridor or a slalom and then hurdles, boxes or kerbs, 15 of 64 tries passed before these two rules
 and 52 with them (level 0.5, seeds from 2 000 000); the arenas alone went as before.
 
@@ -128,9 +130,8 @@ Stuck: a robot that is asked to go and doesn't get on for 2 s steps back and tri
 stands, so that no motor burns.
 
 Fallen: the robot's own program lies still, gets up with `getup-hands.bin` and stands. The conductor waits and
-goes on from where the robot is, at most three times a course; in a tour the next arena comes after that. It
-stood again in 160 of 170 tries with a fall, and then finished at the hurdles in 18 of 19, kerbs 13 of 24, gaps 12
-of 27, boxes 9 of 16.
+goes on from where the robot is, at most three times a course; in a tour the next arena comes after that. In
+the exam it got up in 261 of 327 tries with a fall, and 97 of those tries reached the end.
 
 The conductor doesn't see. It reads from the arena, as a map that someone gave it, and from where the robot
 truly is:

@@ -29,7 +29,27 @@ with the real motors and few changes to the modules.
 
 ## Consequences
 
-FINAL_TABLE
+In our simulator, 29 arenas, 50 seeds each that nothing was tuned on, at 0.8 m/s, passed without a fall:
+
+| Difficulty | 0.5 | 0.75 | 1 | All |
+| --- | --- | --- | --- | --- |
+| `agility.bin` alone, of 1450 | 1129 | 896 | 685 | 2710 of 4350 |
+| Conductor, of 1450 | 1408 | 1341 | 1111 | 3860 of 4350 |
+
+The conductor won 1198 tries that `agility` lost, and lost 48 that it won. Where it differs most, of 50:
+
+| | 0.5 | 0.75 | 1 |
+| --- | --- | --- | --- |
+| Stairs (up to 9.5, 12, 15 cm) | 0 → 49 | 0 → 17 | 0 → 0 |
+| Kerbs | 40 → 50 | 15 → 50 | 4 → 44 |
+| Gaps | 7 → 50 | 6 → 46 | 2 → 47 |
+| One leap (up to 45 cm) | 7 → 48 | 3 → 47 | 0 → 44 |
+| Hurdles | 46 → 47 | 28 → 47 | 8 → 27 |
+| Low bars | 49 → 50 | 7 → 50 | 0 → 50 |
+| Playground, ten stations | 6 → 21 | 0 → 11 | 0 → 0 |
+
+All arenas are in the example's README. It fell in 327 tries, got up in 261 of them, and 97 then reached the end. Parts
+broke 3.2 times per 100 m with falls (`agility` 4.0). The hottest motor had 56 °C (76).
 
 The walk on flat floor, 24 robots at each of 0.4 / 0.7 / 1.0 m/s:
 
@@ -42,7 +62,7 @@ The walk on flat floor, 24 robots at each of 0.4 / 0.7 / 1.0 m/s:
 | Energy, J per kg and m | 4.6 / 4.1 / 4.1 | 2.5 / 3.0 / 3.2 | |
 | Leans ahead | 4 / 4 / 2° | 9 / 8 / 6° | 3 to 5° |
 
-FINAL_WAREHOUSE
+At the warehouse it puts the parcel within 5 cm of its mark in 46, 47 and 41 of 50 tries.
 
 What the motors allow, measured: the top at 0.93 m of 1.00 m in a walking crouch, and 1.5 cm for a hop on the spot. So it
 leaps with a run-up, in the air for about 0.18 s, and does not hop.
@@ -52,8 +72,8 @@ What failed or is open:
 - **It doesn't run.** At 1.6 m/s it is in the air 5 to 8 % of the time.
 - Only `walk` bears an arm held out; `human`, `terrain` and `agility` fall. So it carries nothing over stairs or kerbs. A
   practice with the arms in random poses is next.
-- Stairs of 15 cm: never. Stones, zigzag and strong side wind at level 1: hardly ever.
-- **Ankles count as broken in about half of the hard tries.** In five breaks that we traced, the joint had just left its
+- Stairs of 15 cm: never. Stones, zigzag and strong side wind at difficulty 1: hardly ever.
+- **Something breaks in 283 of 1450 tries at difficulty 1,** nearly always an ankle. In five breaks that we traced, the joint had just left its
   stop: the engine's 10 ms mean of the gear's load goes on filling while the stop carries the load. Whether the gear is
   spared there depends on where the stop is, in the bracket or in the servo, and the catalog doesn't say. The limit of
   16 N·m is an estimate too. Damage has no effect on the robot in the exam.
