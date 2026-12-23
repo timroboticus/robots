@@ -34,7 +34,7 @@ their names in the order that they should stand in, or `playground`.
 | Boxes that don't move | `sprint`, `hurdles`, `slabs`, `boxes`, `gaps`, `ramps`, `beam` (those of the ninja course), `stones`, `stairs`, `kerbs`, `rubble`, `sideslope`, `zigzag`, `bars`, `tunnel`, `leap`, `slalom`, `corridor` |
 | Things that move | `seesaw`, `planks` (loose), `bags` (they swing and shove), `carpet` |
 | Weather for the whole arena | `ice` (with mats that grip), `wind`, `dust` |
-| A job for the hands | `warehouse`: a parcel from a low table, past mats and a pallet, onto another table |
+| A job for the hands | `warehouse`: a parcel from a low table, past mats and a pallet, onto another table; `pickup` and `dropoff`: the two tables on their own, with any stations between |
 
 At a `warehouse` a script does the job (`src/carry.rs`), not a network: the left forearm is held ahead, the jaw
 closes on the parcel, and the walking network carries it at 0.6 m/s. The script reads the places of the parcel,
@@ -50,8 +50,8 @@ jaws, taller ones tipped over when let go.
 | Two parcels, `warehouse+warehouse` (the same seeds) | 46 | 47 | 41 |
 
 None fell with one parcel; with two, 2, 0 and 6 fell. At 0.4 m/s it tripped on the front edge of the 2.5 cm
-mats of level 1 (30 of 51 passed, 13 fell, seeds from 1 100 000); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
-does not move: the script turns into line.
+mats of level 1 (30 of 51 passed, 13 fell, seeds from 1 100 000); at 0.6 m/s it steps over them. Told slower
+than about 0.12 m/s, or only sideways, the walk does not move: the script turns into line.
 
 `--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 22 of 24 tries (level
 0.5, seeds from 2 000 000). It was 15 while the jaw was shut at full speed and pressed with all it has: the hand
@@ -63,6 +63,27 @@ narrower than it reads (`carry::Grip`): 0.04 rad of slip in 4 s. `tests/jaw.rs` 
 slipped less but dropped half the parcels at a walk. Known limits: the clutch still creeps while it carries;
 and after a hard press the open jaw stood at 0.40 rad, past its end of 0.3 rad (the servo pulls it there through
 the clutch: measured, not looked into).
+
+`--arena pickup+carpet+dropoff` carries the parcel through the stations between the two: a `pickup` goes with
+the next `dropoff`. While a thing is in the hand the walking network has the legs, whatever the conductor would
+take for the station. On their marks of 24 tries (level 0.5, seeds from 2 000 000):
+
+| Between the tables | On its mark | Fell | |
+| --- | --- | --- | --- |
+| nothing | 23 | 0 | |
+| `corridor` | 22 | 0 | |
+| `slalom` | 20 | 0 | |
+| `sideslope` | 20 | 0 | |
+| `carpet` | 19 | 0 | |
+| `ramps` | 19 | 1 | |
+| `slabs` | 13 | 10 | the walk alone passes 11 of 24 |
+| `zigzag`, `kerbs`, `planks` | 0 | 24 | the walk alone falls in all 24 too |
+
+Known limit: what is lost on the longer ways is mostly the parcel, not the balance. In every try that was
+looked at, the parcel slides down between the pads while the robot walks, 0.6 to 1.5 mm/s, and the jaw's servo
+creeps shut 0.003 rad/s; after 12 to 15 s the fastest ones are out (3 or 4 of 24). A harder press (1.6, 2.2 and
+3 cm) changes it by two tries at most. Why a 100 to 200 g parcel slides in a jaw that presses this hard is not
+found. Two or three more are put down 6 cm from the mark, or so near the table's edge that they fall off.
 
 `--arena warehouse:tumbler` puts an object of the objects module in place of the parcel. Of those tried only
 the `tumbler` (7.4 cm, 120 g) works: on its mark in 19 of 24 tries, standing in 18 (level 0.5, seeds from

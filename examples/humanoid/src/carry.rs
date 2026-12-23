@@ -10,7 +10,7 @@ use objects::Objects;
 use robots_gym::{Brain, Orders};
 
 use crate::arenas::Arena;
-use crate::arenas::warehouse::{Layout, PARCEL, WAREHOUSE};
+use crate::arenas::warehouse::{DROPOFF, Layout, PARCEL, PICKUP, WAREHOUSE};
 use crate::{Course, HEAD};
 
 /// The left arm with its forearm ahead: the elbow's pitch and roll. The shoulder's pitch sets how high the hand is.
@@ -112,7 +112,8 @@ pub struct Grip {
 const CLOSE_MPS: f32 = 0.05;
 /// It has met the thing when it has closed slower than a quarter of that for this many steps.
 const STOPPED: usize = 6;
-/// And is then told to be this much narrower than it reads. Less (6 mm) dropped half the parcels at a walk.
+/// And is then told to be this much narrower than it reads. With 6 mm half the parcels fell at a walk; more
+/// than 1.6 cm changes nothing.
 const PRESS_M: f32 = 0.01;
 
 impl Grip {
@@ -158,7 +159,6 @@ impl Grip {
 /// One warehouse of the lane.
 #[derive(Clone)]
 struct Job {
-    layout: Layout,
     /// The station's frame in the world.
     frame: Transform,
     parcel: Entity,
@@ -168,6 +168,11 @@ struct Job {
     /// Where its middle is at first, and where it should end, in the world.
     from: Vec3,
     to: Vec3,
+    /// How far into its station it stands at first.
+    from_m: f32,
+    /// The frame of the station where it is put down, and how far into that.
+    place: Transform,
+    place_m: f32,
 }
 
 impl Job {
@@ -253,14 +258,15 @@ impl Carrier {
         let parcels = trees.iter(world).filter(|(_, tree)| tree.0.name == PARCEL);
         let parcels: Vec<(Entity, &BodyTree)> = parcels.collect();
         let mut jobs = Vec::new();
-        for (at, (station, from)) in lane.stations.iter().enumerate() {
-            if crate::arenas::KINDS[station.kind].name != WAREHOUSE {
+        let name = |at: usize| crate::arenas::KINDS[lane.stations[at].0.kind].name;
+        // As `Arena::of` seeds its stations.
+        let layout = |at: usize| Layout::new(course.seed + 7919 * at as u64, lane.level);
+        for at in 0..lane.stations.len() {
+            if name(at) != WAREHOUSE && name(at) != PICKUP {
                 continue;
             }
-            // As `Arena::of` seeds its stations.
-            let layout = Layout::new(course.seed + 7919 * at as u64, lane.level);
-            let frame = lane.frame(*from);
-            let near = frame.transform_point(layout.parcel);
+            let frame = lane.frame(lane.stations[at].1);
+            let near = frame.transform_point(layout(at).parcel);
             let far = |tree: &BodyTree| tree.0.pose.translation.distance(near);
             let nearest = parcels.iter().min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
             let (parcel, tree) = *nearest?;
@@ -270,16 +276,31 @@ impl Carrier {
                 _ => return None,
             };
             let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
-            let to = layout.place.with_y(layout.tops[1] + half.y);
+            // A pickup puts down at the next dropoff: without one the parcel stays.
+            let (place, to, top) = if name(at) == WAREHOUSE {
+                (frame, layout(at).place, layout(at).tops[1])
+            } else {
+                let Some(next) = (at + 1..lane.stations.len()).find(|i| name(*i) == DROPOFF) else {
+                    continue;
+                };
+                let there = layout(next);
+                (
+                    lane.frame(lane.stations[next].1),
+                    there.alone,
+                    there.tops[1],
+                )
+            };
             jobs.push(Job {
                 // Its entity has no place before the first step.
                 from: tree.0.pose.transform_point(middle),
-                to: frame.transform_point(to),
-                layout,
+                to: place.transform_point(to.with_y(top + half.y)),
+                from_m: -layout(at).parcel.z,
                 frame,
                 parcel,
                 middle,
                 half,
+                place,
+                place_m: -to.z,
             });
         }
         (!jobs.is_empty()).then_some(Self {
@@ -291,6 +312,11 @@ impl Carrier {
             now_s: 0.0,
             pitch: -0.1,
         })
+    }
+
+    /// Whether a thing is in its hand, or about to be.
+    pub fn holds(&self) -> bool {
+        !matches!(self.step, Step::Come | Step::Done | Step::GaveUp)
     }
 
     /// How many things it has to carry.
@@ -321,7 +347,7 @@ impl Carrier {
     pub fn report(&self, world: &World) -> String {
         let mut report = format!("{:?}", self.step);
         for job in &self.jobs {
-            let off = job.frame.rotation.inverse() * job.off(world);
+            let off = job.place.rotation.inverse() * job.off(world);
             report += &format!(" {:.3} {:.3} {:.3}", off.x, off.y, off.z);
         }
         report
@@ -357,21 +383,23 @@ impl Carrier {
             return lane;
         };
         let job = self.jobs[self.now].clone();
-        let layout = &job.layout;
         let (from, to) = (job.from, job.to);
         // Each table faces the middle of the lane.
-        let [to_first, to_second] = [Vec3::NEG_X, Vec3::X].map(|way| job.frame.rotation * way);
+        let to_first = job.frame.rotation * Vec3::NEG_X;
+        let to_second = job.place.rotation * Vec3::X;
         let stand = |thing: Vec3, way: Vec3, back: f32| {
             let left = Vec3::Y.cross(way);
             (thing - way * (HAND_M.x + back) - left * HAND_M.y).with_y(0.0)
         };
         let here_s = self.now_s - self.since_s;
-        let along = -job
-            .frame
-            .compute_affine()
-            .inverse()
-            .transform_point3(seen.trunk)
-            .z;
+        let into = |frame: Transform| {
+            -frame
+                .compute_affine()
+                .inverse()
+                .transform_point3(seen.trunk)
+                .z
+        };
+        let (along, along_to) = (into(job.frame), into(job.place));
         let open = 2.0 * job.half.z + OPEN_M;
         // From the grip to the release the jaw presses, gently.
         let holding = !matches!(
@@ -403,7 +431,7 @@ impl Carrier {
         // What the hand holds or is about to: its own height before it grips, the parcel's after.
         let (mut speeds, jaw, height) = match self.step {
             Step::Come => {
-                if along > -layout.parcel.z - 1.0 {
+                if along > job.from_m - 1.0 {
                     self.go(Step::ToParcel);
                 }
                 return lane;
@@ -460,7 +488,7 @@ impl Carrier {
                 (speeds, squeeze, from.y + LIFT_M - seen.parcel.y)
             }
             Step::Carry => {
-                if along > -layout.place.z - 0.9 {
+                if along_to > job.place_m - 0.9 {
                     self.go(Step::ToPlace);
                 }
                 let slower = (CARRY_MPS / walk[0].abs().max(CARRY_MPS)).min(1.0);
@@ -504,8 +532,9 @@ impl Carrier {
             }
             // Back to the way of the lane before it follows that again.
             Step::Face | Step::Turn => {
-                let turn = seen.turn_to(job.frame.rotation * Vec3::NEG_Z);
                 let held = self.step == Step::Face;
+                let frame = if held { job.frame } else { job.place };
+                let turn = seen.turn_to(frame.rotation * Vec3::NEG_Z);
                 if turn.abs() < 0.3 {
                     self.go(if held { Step::Carry } else { Step::Done });
                 }
@@ -517,7 +546,8 @@ impl Carrier {
                 ([0.0, -(1.5 * turn).clamp(-TURN, TURN), 0.0], jaw, height)
             }
         };
-        if self.now_s - self.since_s > PATIENCE_S {
+        // The way between the tables is as long as it is.
+        if self.step != Step::Carry && self.now_s - self.since_s > PATIENCE_S {
             self.go(Step::GaveUp);
         }
         // While it only holds the arm still, it stands.

@@ -475,7 +475,7 @@ fn drive(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     networks: Res<Networks>,
     speed: Res<Speed>,
-    lane: Option<Res<Lane>>,
+    (lane, carrier): (Option<Res<Lane>>, Option<Res<Carrier>>),
     mut robots: Query<(Entity, &Transform, &mut Circuit, &Brain)>,
     mut used: ResMut<Used>,
     mut unstick: Local<(Unstick, Option<Entity>)>,
@@ -499,7 +499,13 @@ fn drive(
         if unstick.1 != Some(robot) {
             *unstick = (Unstick::default(), Some(robot));
         }
-        let legs = if unstick.0.backs() { &Legs::Walk } else { legs };
+        // With a thing in its hand only the walk bears it, whatever the station.
+        let holds = carrier.as_ref().is_some_and(|carrier| carrier.holds());
+        let legs = if unstick.0.backs() || holds {
+            &Legs::Walk
+        } else {
+            legs
+        };
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;

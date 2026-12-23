@@ -149,7 +149,9 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         let at = *world.get::<Transform>(robot).expect("the robot");
         let (along, aside) = lane.along_aside(at.translation.xz());
         let (legs, share) = world.resource::<Networks>().plan(&lane, along, mps);
-        let legs = if unstick.backs() {
+        // With a thing in its hand only the walk bears it, whatever the station.
+        let holds = world.get_resource::<Carrier>().is_some_and(Carrier::holds);
+        let legs = if unstick.backs() || holds {
             Legs::Walk
         } else {
             legs.clone()
