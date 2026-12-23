@@ -61,8 +61,11 @@ body is as low as on the floor for a quarter of a second, so one foot down from 
   joint of the robot bends, worked out from its model, and checks it by posing the leg.
 - `human.py`, `human.toml`: the agility course with a clock for the stride that only the teacher knows, and
   rewards for joints near the curves, a straight knee under the trunk, heels that land first, arms that swing
-  against the legs, even steps, no hops, soft landings and ankles that rest.
-- `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel.
+  against the legs, even steps, no hops, soft landings on a nearly straight knee and ankles that rest, away
+  from their stops. `fast` sets how many practise at 1.0 to 1.8 m/s.
+- `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel. A foot
+  that swings towards an edge has to clear it. A student that copies it learns the moments near an edge three
+  times as hard (`matters`).
 - `look.py`: measures a network's walk on level ground at 0.4 to 1.6 m/s (distance to the curves,
   knee under the trunk, heel-first landings, arm against leg, left against right, step length and rate, energy,
   flight) and draws a strip of pictures from the side.
@@ -72,8 +75,9 @@ python -m training.gpu.train ../../examples/humanoid/practice/human.toml --robot
     --resume runs/agility-2/model.pt
 python -m practice.look runs/human-1/policy.bin --robot ROBOT.json \
     --config ../../examples/humanoid/practice/human.toml --pictures pictures/
-python -m training.gpu.copy_stairs ../../examples/humanoid/practice/human.toml --robot ROBOT.json \
-    --teacher runs/human-1/policy.bin --name human-student-1 --minutes 30
+python -m training.gpu.copy_stairs ../../examples/humanoid/practice/terrain.toml --robot ROBOT.json \
+    --teacher runs/terrain-1/policy.bin --name terrain-student-1 --minutes 55 --picture-hz 15 --led 0.05 \
+    --epochs 4 --batches 32
 ```
 
 ## What a detector sees
