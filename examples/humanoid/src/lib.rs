@@ -50,12 +50,13 @@ pub fn tiny_network(inputs: usize, outputs: usize, scale: f32, seed: u64) -> Vec
 pub struct Networks {
     pub all: Vec<(String, Legs)>,
     pub now: usize,
+    folder: PathBuf,
 }
 
 impl Networks {
     /// Those that come with the robot, then every `.bin` file in `folder`.
     pub fn find(folder: &Path) -> Self {
-        let mut all = vec![
+        let all = vec![
             ("own".to_string(), Legs::Own),
             ("walk".to_string(), Legs::Walk),
             ("stairs".to_string(), Legs::Stairs),
@@ -63,19 +64,37 @@ impl Networks {
             (LOOKOUT.to_string(), Legs::Agility),
             (conductor::CONDUCTOR.to_string(), Legs::Agility),
         ];
-        let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let mut found = Self {
+            all,
+            now: 3,
+            folder: folder.to_path_buf(),
+        };
+        found.find_new();
+        if !found.all.iter().any(|(name, _)| name == WHOLE) {
+            let whole = Legs::Whole(folder.join("whole.bin"));
+            found.all.push((WHOLE.into(), whole));
+        }
+        found
+    }
+
+    /// Adds the `.bin` files that have come into the folder since, and names them.
+    pub fn find_new(&mut self) -> Vec<String> {
+        let files = std::fs::read_dir(&self.folder)
+            .into_iter()
+            .flatten()
+            .flatten();
         let mut files: Vec<PathBuf> = files.map(|f| f.path()).collect();
         files.retain(|f| f.extension().is_some_and(|e| e == "bin"));
         files.sort();
+        let mut new = Vec::new();
         for path in files {
             let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-            let legs = file(&name, path);
-            all.push((name, legs));
+            if !self.all.iter().any(|(known, _)| *known == name) {
+                self.all.push((name.clone(), file(&name, path)));
+                new.push(name);
+            }
         }
-        if !all.iter().any(|(name, _)| name == WHOLE) {
-            all.push((WHOLE.into(), Legs::Whole(folder.join("whole.bin"))));
-        }
-        Self { all, now: 3 }
+        new
     }
 
     /// Uses one by its name, or a file.
@@ -120,6 +139,57 @@ impl Networks {
         } else {
             self.legs()
         }
+    }
+}
+
+/// Keeps the networks as their files are: those of the robot and those chosen from files, such as a `policy.bin`
+/// that a training writes anew every few minutes. A file that can't be read as a network is refused, and the robot
+/// goes on with the one before.
+#[derive(Resource)]
+pub struct Fresh {
+    watch: robots_gym::Watch,
+    /// How often it looks for new files in the folder of networks (s), and when it last did.
+    every_s: f32,
+    looked_s: f32,
+    /// The last thing that it did, for the window.
+    pub told: String,
+}
+
+impl Fresh {
+    /// Looks at the files every so often.
+    pub fn new(humanoid: &Humanoid, every_s: f32) -> Self {
+        let every = std::time::Duration::from_secs_f32(every_s.max(0.05));
+        Self {
+            watch: humanoid.legged.networks().watch(every),
+            every_s,
+            looked_s: 0.0,
+            told: String::new(),
+        }
+    }
+
+    /// What changed since the last call, each as a line. With `all`, every file is read again now.
+    pub fn look(
+        &mut self,
+        humanoid: &Humanoid,
+        networks: &mut Networks,
+        now_s: f32,
+        all: bool,
+    ) -> Vec<String> {
+        let mut reloads = self.watch.reloads();
+        if all {
+            reloads = humanoid.legged.networks().reload();
+        }
+        let mut lines: Vec<String> = reloads.iter().map(|r| r.to_string()).collect();
+        if all || now_s - self.looked_s >= self.every_s {
+            self.looked_s = now_s;
+            let new = networks.find_new();
+            lines.extend(new.iter().map(|name| format!("found {name}")));
+        }
+        let refused = reloads.iter().find(|r| r.result.is_err());
+        if let Some(line) = refused.map(|r| r.to_string()).or(lines.last().cloned()) {
+            self.told = line;
+        }
+        lines
     }
 }
 

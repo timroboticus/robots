@@ -26,6 +26,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 | Key | |
 | --- | --- |
 | 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, `lookout` (walks with its head up where it is flat, `agility` for the rest), `conductor`, then yours |
+| F5 | Read every network's file again now |
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
@@ -106,6 +107,31 @@ Two things about these numbers:
 - The ankle pitch motors are the weak part. In the exam 3.2 parts broke per 100 m, falls included (`agility` 4.0),
   nearly all of them ankles. Some of that is over-counted, see ADR 0056. Damage has no effect on the robot here.
 - At the warehouse only `walk` can carry, and a script moves the arm, not a network.
+
+## Watching a network while it trains
+
+Every network that the robot runs is read again by itself when its file changes: its own, the skills' in
+`networks/`, `whole.bin` and any `--network FILE`. The robot, the arena and the window stay as they are; it decides
+with the new network from its next decision on, and keeps what it remembers. So point a window at the file that a
+training writes every few minutes, and watch it get better:
+
+```sh
+cargo run --release -- --arena warehouse --network whole:../../modules/training/runs/NAME/policy.bin --again 60
+cargo run --release -- --arena hurdles --network ../../modules/training/runs/NAME/policy.bin --reload 30
+```
+
+- `--reload SECONDS` is how often it looks at the files, 1 if you don't say. A file is read once nothing has written
+  to it for half a second. `F5` reads all of them at once.
+- `--again SECONDS` starts the course again that often, so that a robot that fell or arrived shows what the newest
+  network does from the start. `R` does it by hand.
+- A file that is cut off, is for another robot or has numbers that are not finite is refused; the robot keeps the
+  network it had. What was read or refused is printed, and the last of it stands in the window above the keys.
+- A `.bin` file that you put into `networks/` while it runs gets the next number, and the conductor takes it if a
+  skill asks for its name. Copy a file over one that is there, and it is read like any that changed.
+- An exam (`--exam`, `--replay`, `--dump`) never looks: its numbers must not depend on what happens on the disk.
+
+`robots_gym::Networks` does this (its README, under "The humanoid from Rust"); `Fresh` in `src/lib.rs` is all that
+the example adds.
 
 ## One network for the whole body
 

@@ -1,5 +1,6 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
-//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour] [--goal once|always]`, or `--export
+//! [--networks FOLDER] [--reload SECONDS] [--again SECONDS] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour] [--goal
+//! once|always]`, or `--export
 //! FILE --seeds A..B`, or `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay
 //! FILE.png|FILE.mp4 --arena NAME --level L --seeds SEED --network NAME` of one try, or `--dump FILE.json` with the
 //! same and `--ticks N` for what a whole-body network got and answered, or `--tiny FILE.bin [--scale S]` for a
@@ -20,7 +21,9 @@ use humanoid::carry::Carrier;
 use humanoid::conductor::{CONDUCTOR, Falls, Handover, Unstick};
 use humanoid::tasks::{Told, Watch};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
-use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid, tiny_network};
+use humanoid::{
+    Course, Fresh, HEAD, Humanoid, Lane, Networks, Things, begin, follow, humanoid, tiny_network,
+};
 use objects::{Objects, default_folder};
 use robots_gym::{Brain, Legs, Orders};
 
@@ -42,6 +45,10 @@ struct Speed(f32);
 
 /// Pictures per second for the detector. The robot's own computer isn't charged for it.
 const VISION_HZ: f32 = 30.0;
+
+/// `--again SECONDS`: it starts the course again that often, and when it last did.
+#[derive(Resource)]
+struct Again(Option<f32>, f32);
 
 /// What the robot's camera takes.
 #[derive(Resource, Clone, Copy)]
@@ -208,10 +215,14 @@ fn main() {
         Some(_) => headless_app(seed),
         None => App::new(),
     };
+    let humanoid = or_exit(humanoid());
     app.insert_resource(networks)
         .insert_resource(told())
-        .insert_resource(or_exit(humanoid()))
+        .insert_resource(Fresh::new(&humanoid, number("--reload", 1.0)))
+        .insert_resource(humanoid)
+        .add_systems(Update, reload)
         .init_resource::<Used>()
+        .init_resource::<Down>()
         .insert_resource(Speed(number("--speed", 0.8)))
         .insert_resource(Course {
             seed,
@@ -280,7 +291,7 @@ fn main() {
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
         .init_resource::<FromTheSide>()
-        .init_resource::<Down>()
+        .insert_resource(Again(arg("--again").map(|_| number("--again", 0.0)), 0.0))
         .add_systems(PostUpdate, beside.before(TransformSystems::Propagate))
         .add_systems(FixedPreUpdate, (drive, carry, haul).chain())
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
@@ -435,10 +446,13 @@ fn look(
 
 /// N: the next course. R: this one again.
 fn new_course(world: &mut World) {
+    let now = world.resource::<Time>().elapsed_secs();
+    let timer = world.resource::<Again>();
+    let over = timer.0.is_some_and(|every| now - timer.1 >= every);
     let keys = world.resource::<ButtonInput<KeyCode>>();
     let (mut next, again) = (
         keys.just_pressed(KeyCode::KeyN),
-        keys.just_pressed(KeyCode::KeyR),
+        keys.just_pressed(KeyCode::KeyR) || over,
     );
     if let Some(name) = tour(world, next) {
         world.resource_mut::<Course>().arenas = vec![name];
@@ -448,6 +462,7 @@ fn new_course(world: &mut World) {
         world.resource_mut::<Course>().seed += 1;
     }
     if next || again {
+        world.resource_mut::<Again>().1 = now;
         restart(world);
     }
 }
@@ -541,7 +556,25 @@ fn tour(world: &mut World, skip: bool) -> Option<String> {
     Some(tour.arenas[tour.now].clone())
 }
 
-/// A number key switches to that network. A file is read again each time.
+/// Networks whose files changed are read again by themselves; F5 reads all of them now.
+fn reload(
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    time: Res<Time<Real>>,
+    humanoid: Res<Humanoid>,
+    mut networks: ResMut<Networks>,
+    mut fresh: ResMut<Fresh>,
+) {
+    let all = keys.is_some_and(|keys| keys.just_pressed(KeyCode::F5));
+    let networks = networks.bypass_change_detection();
+    for line in fresh
+        .bypass_change_detection()
+        .look(&humanoid, networks, time.elapsed_secs(), all)
+    {
+        println!("{line}");
+    }
+}
+
+/// A number key switches to that network. A file that has changed is read again.
 fn choose(
     keys: Res<ButtonInput<KeyCode>>,
     mut networks: ResMut<Networks>,
@@ -710,6 +743,7 @@ fn tell(
     course: Res<Course>,
     brains: Query<&Brain>,
     falls: Res<Down>,
+    fresh: Res<Fresh>,
     mut captions: Query<&mut Text, With<Caption>>,
 ) {
     let (Ok(brain), Ok(mut caption)) = (brains.single(), captions.single_mut()) else {
@@ -723,8 +757,9 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{}: {:?}, got up {} times, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course",
+        "{}\n{}\n{}: {:?}, got up {} times, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course   F5: read the networks again",
         list.join("\n"),
+        fresh.told,
         course.arenas.join(", "),
         brain.mode(),
         falls.0.ups,
