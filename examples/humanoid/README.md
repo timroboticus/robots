@@ -8,6 +8,7 @@ python -m robots_gym.get humanoid                       # once: its body
 cargo run --release                                     # the course, with agility.bin
 cargo run --release -- --level 1 --arena hurdles,gaps   # harder, and only these stations
 cargo run --release -- --arena playground --course 7    # a mix of ten stations, new for each seed
+cargo run --release -- --tour                           # every arena in turn, about 15 s each, with the conductor
 cargo run --release -- --network path/to/policy.bin     # a network of yours
 cargo run --release -- --vision path/to/yolo26n.onnx    # things beside the lane, and a detector
 cargo run --release -- --headless 20 --network walk     # no window: how far it gets, each second
@@ -21,7 +22,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
-| R, N | This course again, the next one |
+| R, N | This course again, the next one (in a tour: the next arena) |
 
 ## Arenas
 
@@ -60,13 +61,20 @@ floor is out of bounds, as in the practice.
 `--picture FILE.png` draws the arena of `--arena`, `--course` and `--level` without a window or a graphics card:
 its boxes, the path as dots, red where the floor is out of bounds, and something of the robot's size at the start.
 
+`--replay FILE.png --arena hurdles --level 1 --seeds 1000000 --network agility` runs that one try of the exam again
+and draws its last 12 moments, 0.13 s apart, with the robot as it really stands; `FILE.mp4` is the whole try as a
+film (needs ffmpeg). `python -m practice.compare EXAM.json --old agility --new NAME` (with the training module's
+Python) compares two networks try by try: passed with Wilson's 95 % range, and the seeds won and lost.
+
 ## The conductor
 
 `--network conductor` chooses the network and the speed for what lies ahead (`src/conductor.rs`). Each station asks
 for a skill: walk on a flat floor, weave between walls, terrain, crouch, leap or balance. The table `WAYS` has for
 each skill the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`), its share
 of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
-the first edge. While a file is missing, `walk` stands in on a flat floor and `agility` everywhere else.
+the first edge. While a file is missing, `agility` stands in at the speed at which
+it does best (`without`), so that the conductor is never worse than `agility` alone. A robot that is asked to go and
+doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns.
 
 ## What a detector sees
 

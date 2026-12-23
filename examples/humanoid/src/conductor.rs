@@ -1,4 +1,5 @@
-//! The conductor: which network moves the legs, and how fast, for what lies ahead on the lane.
+//! The conductor: which network moves the legs, and how fast, for what lies ahead on the lane; and what to do when
+//! it is stuck.
 
 use robots_gym::Legs;
 
@@ -26,8 +27,11 @@ pub struct Way {
     /// Files in the folder of networks, without `.bin`: the first that is there. Then `walk` for a flat floor,
     /// and `agility` for the rest.
     pub networks: &'static [&'static str],
-    /// Its speed, as a share of the speed asked for.
+    /// Its speed with one of `networks`, as a share of the speed asked for.
     pub speed: f32,
+    /// The network while none of them is there, and its speed. Measured: no arena may go worse than with
+    /// `agility` alone, which stops in front of walls when asked for less than 0.5 m/s.
+    pub without: (Legs, f32),
     /// It switches so long before it is there (s), and at least so far (m).
     pub early_s: f32,
     pub early_m: f32,
@@ -39,6 +43,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Walk,
         networks: &["human", "walk-human"],
         speed: 1.0,
+        without: (Legs::Agility, 1.0),
         early_s: 0.0,
         early_m: 0.0,
     },
@@ -46,6 +51,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Weave,
         networks: &["human", "walk-human"],
         speed: 0.6,
+        without: (Legs::Walk, 0.6),
         early_s: 0.5,
         early_m: 0.3,
     },
@@ -54,6 +60,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Terrain,
         networks: &["terrain"],
         speed: 1.0,
+        without: (Legs::Agility, 1.0),
         early_s: 0.5,
         early_m: 2.0,
     },
@@ -62,6 +69,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Crouch,
         networks: &["crouch"],
         speed: 0.5,
+        without: (Legs::Agility, 1.0),
         early_s: 2.0,
         early_m: 1.0,
     },
@@ -69,6 +77,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Leap,
         networks: &["leap", "jump", "terrain"],
         speed: 1.25,
+        without: (Legs::Agility, 1.0),
         early_s: 0.5,
         early_m: 2.0,
     },
@@ -76,6 +85,7 @@ pub const WAYS: [Way; 6] = [
         skill: Skill::Balance,
         networks: &["balance", "terrain"],
         speed: 0.75,
+        without: (Legs::Agility, 0.75),
         early_s: 0.5,
         early_m: 2.0,
     },
@@ -91,7 +101,9 @@ pub fn skill(station: &Station) -> Skill {
         let ground = &mut station.blocks.iter().filter(|b| b.role == Role::Ground);
         station.loose.is_empty() && ground.all(low)
     };
-    let walls = station.blocks.iter().any(|b| b.role == Role::Obstacle);
+    // Higher than a mat.
+    let wall = |b: &crate::arenas::Block| b.role == Role::Obstacle && b.size.y > 0.1;
+    let walls = station.blocks.iter().any(wall);
     // Its arm is busy there, which only the networks that walk have practised.
     if KINDS[station.kind].name == "warehouse" {
         return Skill::Walk;
@@ -124,13 +136,71 @@ pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
     way(Skill::Walk)
 }
 
-/// The network of a way: the first of its files that is among `networks`.
-pub fn legs<'a>(networks: &'a Networks, way: &Way) -> &'a Legs {
+/// The network of a way and its share of the speed: the first of its files that is among `networks`.
+pub fn legs<'a>(networks: &'a Networks, way: &'a Way) -> (&'a Legs, f32) {
     let named = |name: &str| networks.all.iter().find(|(n, _)| n == name).map(|(_, l)| l);
     let found = way.networks.iter().find_map(|name| named(name));
-    let builtin = match way.skill {
-        Skill::Walk | Skill::Weave => &Legs::Walk,
-        _ => &Legs::Agility,
-    };
-    found.unwrap_or(builtin)
+    found.map_or((&way.without.0, way.without.1), |legs| (legs, way.speed))
+}
+
+/// Stuck is asked for more than this (m/s) and slower than that for so long (s).
+const ASKED_MPS: f32 = 0.2;
+const STILL_MPS: f32 = 0.05;
+const STUCK_S: f32 = 2.0;
+/// It then steps back this fast for so long, and tries again so often.
+const BACK_MPS: f32 = 0.15;
+const BACK_S: f32 = 2.0;
+const TRIES: u32 = 2;
+
+/// Notices that the robot pushes against something without getting on, so that no motor burns: it steps back
+/// and tries again, and after two tries it stands.
+#[derive(Default)]
+pub struct Unstick {
+    still_s: f32,
+    back_s: f32,
+    tries: u32,
+    /// Where along the lane it was at the start of this half second, and how much of it is over.
+    from: Option<f32>,
+    window_s: f32,
+}
+
+impl Unstick {
+    /// While it steps back: with the network that walks, since `agility` falls when asked to go back.
+    pub fn backs(&self) -> bool {
+        self.back_s > 0.0 && !self.gave_up()
+    }
+
+    pub fn gave_up(&self) -> bool {
+        self.tries > TRIES
+    }
+
+    /// The speeds to command instead of `speeds`, `dt` after the last call, `along` the lane now.
+    pub fn speeds(&mut self, speeds: [f32; 3], along: f32, dt: f32) -> [f32; 3] {
+        if self.gave_up() {
+            return [0.0; 3];
+        }
+        if self.back_s > 0.0 {
+            self.back_s -= dt;
+            self.from = None;
+            return [-BACK_MPS, 0.0, 0.0];
+        }
+        // Over half a second, since a body that walks on the spot sways faster than it is stuck.
+        let from = *self.from.get_or_insert(along);
+        self.window_s += dt;
+        if self.window_s >= 0.5 {
+            let stuck = speeds[0] > ASKED_MPS && (along - from).abs() < STILL_MPS * self.window_s;
+            self.still_s = if stuck {
+                self.still_s + self.window_s
+            } else {
+                0.0
+            };
+            (self.from, self.window_s) = (Some(along), 0.0);
+        }
+        if self.still_s >= STUCK_S {
+            self.still_s = 0.0;
+            self.tries += 1;
+            self.back_s = BACK_S;
+        }
+        speeds
+    }
 }

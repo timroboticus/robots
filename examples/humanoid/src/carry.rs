@@ -152,6 +152,14 @@ impl Carrier {
         self.since_s = self.now_s;
     }
 
+    /// Whether it is at the tables, where it also stands and walks back.
+    pub fn busy(&self) -> bool {
+        !matches!(
+            self.step,
+            Step::Come | Step::Carry | Step::Done | Step::GaveUp
+        )
+    }
+
     /// Whether the parcel lies where it should, let go of.
     pub fn placed(&self, world: &World) -> bool {
         let Some(parcel) = world.get::<Transform>(self.parcel) else {
