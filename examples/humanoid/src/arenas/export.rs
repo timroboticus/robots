@@ -25,7 +25,9 @@ pub fn practice_box(pose: &Transform, size: Vec3) -> [f32; 10] {
 }
 
 fn list(numbers: impl IntoIterator<Item = f32>) -> String {
-    let numbers: Vec<String> = numbers.into_iter().map(|n| format!("{n:.5}")).collect();
+    // Without the sign of a zero.
+    let numbers = numbers.into_iter().map(|n| format!("{:.5}", (n * 1e5).round() / 1e5 + 0.0));
+    let numbers: Vec<String> = numbers.collect();
     format!("[{}]", numbers.join(","))
 }
 

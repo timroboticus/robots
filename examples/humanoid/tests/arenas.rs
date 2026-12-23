@@ -1,0 +1,108 @@
+//! The tests with the robot need its body: `python -m robots_gym.get humanoid`.
+
+use bevy::prelude::*;
+use engine::prelude::*;
+use humanoid::arenas::export::{export, practice_box};
+use humanoid::arenas::{Arena, KINDS, LANE_M, MOST_BOXES, Role, Station, exam, kind_of};
+use humanoid::{Course, Networks, begin, humanoid};
+
+#[test]
+fn the_export_has_what_is_spawned() {
+    for (name, seed, level) in [("ramps", 3, 1.0), ("zigzag", 8, 0.7), ("bars", 11, 0.2)] {
+        let kind = kind_of(name).unwrap();
+        let arena = Arena::of(&[kind], seed, level);
+        let mut world = World::new();
+        let plywood = MaterialSpec {
+            id: "plywood".into(),
+            friction: 0.5,
+            ..default()
+        };
+        arena.spawn(&mut world.commands(), &plywood);
+        world.flush();
+        let back = arena.frame(arena.stations[0].1).compute_affine().inverse();
+        let mut spawned = world.query::<(&StaticGeom, &Transform)>();
+        let spawned: Vec<[f32; 10]> = spawned
+            .iter(&world)
+            .map(|(geom, pose)| {
+                let Shape::Box(size) = geom.0.shape else {
+                    panic!("only boxes");
+                };
+                let pose = Transform::from_matrix(Mat4::from(back * pose.compute_affine()));
+                practice_box(&pose, size)
+            })
+            .collect();
+        let station = Station::new(kind, seed, level);
+        assert_eq!(spawned.len(), station.solids().count());
+        for (spawned, block) in spawned.iter().zip(station.solids()) {
+            let exported = practice_box(&block.pose, block.size);
+            for (a, b) in spawned.iter().zip(exported) {
+                assert!((a - b).abs() < 1e-4, "{name}: {spawned:?} {exported:?}");
+            }
+        }
+    }
+    // The first hurdle of seed 0 stands on the floor at the start of its station, 2 cm high at level 0.
+    let json = export(0..2);
+    let hurdles = json.split("\"hurdles\"").nth(1).unwrap();
+    let first = "\"boxes\":[[0.00000,0.02000,0.01000,0.80000,0.02000,0.01000,1.00000,";
+    assert!(hurdles.contains(first), "{}", &hurdles[..300]);
+}
+
+#[test]
+fn every_station_fits_and_leaves_the_start_free() {
+    for name in &exam::all() {
+        for seed in 0..200 {
+            let level = seed as f32 / 199.0;
+            let arena = Arena::new(std::slice::from_ref(name), seed, level).unwrap();
+            assert_eq!(arena.height_at(arena.start), 0.0);
+            assert_eq!(arena.height_at(arena.goal), 0.0);
+            for (station, from) in &arena.stations {
+                let about = &KINDS[station.kind];
+                assert!(!about.fixed || station.loose.is_empty() && station.weather.is_none());
+                assert!(!about.fixed || station.solids().count() <= MOST_BOXES);
+                let (first, last) = (station.path[0], station.path[station.path.len() - 1]);
+                assert_eq!((first, last), (Vec2::ZERO, Vec2::new(station.length_m, 0.0)));
+                assert!(station.path.is_sorted_by(|a, b| a.x < b.x), "{name}");
+                for block in station.blocks.iter().filter(|b| b.role != Role::Paint) {
+                    let turned = |axis: usize| (block.pose.rotation * Vec3::AXES[axis]).z.abs();
+                    let reach: f32 = (0..3).map(|a| turned(a) * block.size[a] / 2.0).sum();
+                    let (along, aside) = (-block.pose.translation.z, block.pose.translation.x);
+                    assert!(along + from - reach > 0.4, "{name} {seed}: at the start");
+                    assert!(along - reach > -0.31 && along + reach < station.length_m + 0.31);
+                    assert!(aside.abs() < LANE_M / 2.0 + 0.4, "{name} {seed}: {aside}");
+                }
+            }
+            for block in arena.blocks() {
+                let far = block.pose.translation.xz().abs().max_element();
+                assert!(far + block.size.length() / 2.0 < arena.size_m / 2.0, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_is_inside_anything_at_the_start() {
+    let humanoid = match humanoid() {
+        Ok(humanoid) => humanoid,
+        Err(error) => return eprintln!("skipped: {error}"),
+    };
+    let mut app = headless_app(0);
+    app.insert_resource(Networks::find("networks".as_ref()))
+        .insert_resource(humanoid);
+    app.finish();
+    app.cleanup();
+    for name in exam::all() {
+        // The robot stands on the same bare floor before every fixed station.
+        let loose = name == "playground" || !KINDS[kind_of(&name).unwrap()].fixed;
+        for seed in 0..if loose { 200 } else { 3 } {
+            app.insert_resource(Course {
+                seed,
+                level: seed as f32 % 7.0 / 6.0,
+                arenas: vec![name.clone()],
+            });
+            begin(app.world_mut()).unwrap();
+            app.update();
+            let overlaps = app.world_mut().resource_mut::<Physics>().overlaps(0.002);
+            assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
+        }
+    }
+}

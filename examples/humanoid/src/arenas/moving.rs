@@ -64,7 +64,8 @@ pub fn planks(b: &mut Builder) {
 
 /// Heavy bags that swing across the lane.
 pub fn bags(b: &mut Builder) {
-    let (top, post, long) = (1.6, LANE_M / 2.0 + 0.15, 0.9);
+    // The posts stand clear of the widest swing.
+    let (top, post, long) = (1.6, LANE_M / 2.0 + 0.35, 0.9);
     let (kg, swing) = (b.lerp(3.0, 9.0), b.lerp(0.5, 1.0));
     let mut along = 0.8;
     let mut side = b.side();

@@ -385,7 +385,7 @@ impl Arena {
     }
 
     /// The frame of a station that begins `from` along the lane, in the world.
-    fn frame(&self, from: f32) -> Transform {
+    pub fn frame(&self, from: f32) -> Transform {
         self.start_pose() * Transform::from_xyz(0.0, 0.0, -from)
     }
 
