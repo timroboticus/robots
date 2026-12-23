@@ -13,7 +13,29 @@ tasks:
     cmds:
       - cargo fmt --all
 
+  networks:
+    desc: Download the skills' networks that are missing into networks/
+    dir: "{{.TASKFILE_DIR}}/networks"
+    vars:
+      SET: https://github.com/timroboticus/robots/releases/download/humanoid-networks-1
+    status:
+      - cut -c67- SHA256SUMS | xargs ls
+    cmds:
+      # Never over a file that is there: it may be your own.
+      - |
+        new=$(mktemp -d)
+        trap 'rm -r "$new"' EXIT
+        cp SHA256SUMS "$new"
+        for file in $(cut -c67- SHA256SUMS); do
+          curl -fsSL -o "$new/$file" "{{.SET}}/$file"
+        done
+        (cd "$new" && sha256sum --check SHA256SUMS)
+        for file in $(cut -c67- SHA256SUMS); do
+          test -e "$file" || cp "$new/$file" .
+        done
+
   run:
     desc: "Run the humanoid (pass -- --course N --level 0-1 --arena NAME --network NAME|FILE)"
+    deps: [networks]
     cmds:
       - cargo run --release -- {{.CLI_ARGS}}

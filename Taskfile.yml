@@ -187,6 +187,7 @@ tasks:
     deps: [submodules]
     env: *assets
     cmds:
+      - "{{.TASK_EXE}} --dir examples/humanoid networks"
       - scripts/local.sh example humanoid {{.CLI_ARGS}}
 
   room:open:

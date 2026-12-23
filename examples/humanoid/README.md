@@ -7,6 +7,7 @@ ahead; number keys switch networks by hand, so that you can compare them or try 
 
 ```sh
 python -m robots_gym.get humanoid                         # once: its body
+go-task networks                                          # once: the skills' networks, into networks/
 cargo run --release -- --tour                                               # every arena in turn, by itself
 cargo run --release -- --network conductor --arena playground --course 7    # ten stations in a row
 cargo run --release -- --network walk --arena warehouse                     # it carries a parcel to another table
@@ -280,7 +281,10 @@ model finds, and its simulated computer isn't charged for it.
 
 ## Your own networks
 
-Put them into `networks/` as `NAME.bin`. They are the `policy.bin` of a **student** (`copy_stairs.py` in the training
+`go-task networks` gets this project's own (`human`, `terrain`, `crouch`, `jump`) from the GitHub release
+`humanoid-networks-1`, and leaves files that are there alone. Without them the conductor uses `agility`.
+
+Put yours into `networks/` as `NAME.bin`. They are the `policy.bin` of a **student** (`copy_stairs.py` in the training
 module), with the same inputs as `stairs.bin` and `agility.bin`. A teacher's `policy.bin` doesn't fit, and it tells you
 so. The file is read again each time you press its number, so you can overwrite it while the program runs.
 
