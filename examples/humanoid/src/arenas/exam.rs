@@ -6,11 +6,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use objects::{Objects, default_folder};
 use robots_gym::{Brain, Legs, Mode, Orders};
 
 use super::picture::{Drawing, Solid, sheet};
 use super::{Arena, KINDS, LANE_M};
-use crate::carry::Carrier;
+use crate::carry::{Carrier, Shelf};
 use crate::conductor::Unstick;
 use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
@@ -46,6 +47,8 @@ pub struct Record {
     pub hottest: String,
     /// It pushed against something, stepped back twice and then stood.
     pub stuck: bool,
+    /// At a warehouse: the step of its job at the end, and how far the thing is from its place (m).
+    pub job: String,
     pub broken: Vec<Break>,
     /// The part that came nearest to what breaks or burns it, and how near: 1 is there.
     pub most_loaded: (String, f32),
@@ -73,7 +76,7 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -86,6 +89,7 @@ impl Record {
             self.course_m,
             self.at,
             self.stuck,
+            self.job,
             self.hottest_c,
             self.hottest,
             self.most_loaded.0,
@@ -137,6 +141,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         hottest_c: 0.0,
         hottest: String::new(),
         stuck: false,
+        job: String::new(),
         broken: Vec::new(),
         most_loaded: (String::new(), 0.0),
     };
@@ -224,6 +229,8 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         app.update();
     }
     let world = app.world();
+    let carrier = world.get_resource::<Carrier>();
+    record.job = carrier.map_or_else(default, |c| c.report(world));
     let health = &world.get::<Circuit>(robot).expect("its circuit").health;
     let most = health.items.iter().max_by(|a, b| a.load.total_cmp(&b.load));
     record.most_loaded = most.map_or_else(default, |i| (i.name.clone(), i.load));
@@ -305,6 +312,9 @@ pub fn exam(tries: &[Try], networks: &Path, mps: f32, jobs: usize) -> Result<Vec
                     let mut app = headless_app(0);
                     app.insert_resource(Networks::find(networks))
                         .insert_resource(humanoid()?);
+                    if tries.iter().any(|of| of.arena.contains(':')) {
+                        app.insert_resource(Shelf(Objects::load(&default_folder())?));
+                    }
                     app.finish();
                     app.cleanup();
                     loop {

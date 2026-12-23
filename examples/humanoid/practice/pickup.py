@@ -14,11 +14,12 @@ task = "practice.pickup:Pickup"
 from typing import Any
 
 import torch
+
 from training.gpu import preflight
 from training.gpu.table import IN_M, TablePick, width_m, yaw_quat
 
 BELOW_M = 0.05
-"""In a try that begins gripped, the table's top is this far below the middle of the pads, or more."""
+"""In a try that begins gripped, the top of the table is this far below the pads, or more."""
 LOWER_M = 0.03
 AHEAD_M = (0.27, 0.6)
 """How far ahead of the trunk a hand may hold the block at the start."""

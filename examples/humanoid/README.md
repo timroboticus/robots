@@ -37,10 +37,35 @@ their names in the order that they should stand in, or `playground`.
 | A job for the hands | `warehouse`: a parcel from a low table, past mats and a pallet, onto another table |
 
 At a `warehouse` a script does the job (`src/carry.rs`), not a network: the left forearm is held ahead, the jaw
-closes on the parcel, and the walking network carries it. The script reads the places of the parcel, the tables
-and its own hand from the simulator, not from the camera. The exam passes only if the parcel ends within 5 cm of
-its mark, standing. Over 24 exam seeds it passed 24 at level 0, 23 at 0.5 and 16 at 1 (five falls on the mats).
-Parcels are 4 to 6 cm wide and 7.4 to 8.8 cm tall, 100 to 200 g: flatter ones slipped out, taller ones tipped.
+closes on the parcel, and the walking network carries it at 0.6 m/s. The script reads the places of the parcel,
+the tables and its own hand from the simulator, not from the camera. Only `walk` bears the arm: with `agility` or
+`stairs` it fell in all 24 tries, about 5 s in, when the arm came up. The exam passes if the parcel ends on the
+second table within 5 cm of its mark; its record has `job`, the step at the end and how far the thing is from
+its place. Parcels are 5 to 6 cm wide, 7.4 to 8.8 cm tall and 100 to 200 g: flatter ones slipped out of the
+jaws, taller ones tipped over when let go.
+
+| Parcel on its mark, `walk` | Level 0 | 0.5 | 1 |
+| --- | --- | --- | --- |
+| 24 seeds from 2 000 000 (tuned on these) | 19 | 22 | 20 |
+| 51 exam seeds from 1 100 000 (not seen before) | 47 | 45 | 47 |
+
+One fell at each level of the 51. At 0.4 m/s it tripped on the front edge of the 2.5 cm mats of level 1 (30 of
+51 passed, 13 fell); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
+does not move: the script turns into line.
+
+`--arena warehouse:tumbler` puts an object of the objects module in place of the parcel. Of those tried only
+the `tumbler` (7.4 cm, 120 g) works: on its mark in 19 of 24 tries, standing in 18 (level 0.5, seeds from
+2 000 000). These fail:
+
+| Thing | On its mark | Of those standing | Why |
+| --- | --- | --- | --- |
+| `mario` (toy figure, 50 g) | 21 | 1 | lies down when let go |
+| `crayons` (box, 3 cm thick) | 12 | 6 | falls over and off its mark |
+| `triceratops` (toy, 50 g) | 12 | 2 | falls over |
+| `baseball` | 7 | 7 | rolls away from the open jaw |
+| `block_red` (4 cm) | 7 | 7 | too low: the fingers meet the table |
+
+The mugs weigh 350 g and are wider than the jaw with their handles: not tried.
 
 Each station says how long it is, where the bare floor is out of bounds (between stones, beside a beam), which path
 to follow, and how to move there: walk, crouch, leap or balance (`Arena::gait_at`). Without keys the robot follows

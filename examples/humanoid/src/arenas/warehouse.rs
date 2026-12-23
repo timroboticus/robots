@@ -17,7 +17,7 @@ pub const IN_M: f32 = 0.06;
 /// Where everything is in the frame of its station: x to the right, y up, z back.
 #[derive(Clone, Debug)]
 pub struct Layout {
-    /// Half the size of the parcel: across the jaws, up, and deep.
+    /// Half the size of the parcel: deep, up, and across the jaws.
     pub half: Vec3,
     pub kg: f32,
     /// The middle of the parcel as it stands on the first table.
@@ -76,6 +76,7 @@ impl Layout {
 }
 
 pub const PARCEL: &str = "parcel";
+pub const WAREHOUSE: &str = "warehouse";
 
 fn cardboard(friction: f32) -> MaterialSpec {
     MaterialSpec {

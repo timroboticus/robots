@@ -184,10 +184,10 @@ fn it_carries_a_parcel_through_the_warehouse() {
     let tries: Vec<exam::Try> = seeds
         .iter()
         .map(|seed| exam::Try {
-            arena: "warehouse".into(),
+            arena: std::env::var("ARENA").unwrap_or("warehouse".into()),
             level: env("LEVEL", 0.5),
             seed: EXAM_SEEDS + seed,
-            network: "walk".into(),
+            network: std::env::var("NETWORK").unwrap_or("walk".into()),
         })
         .collect();
     let records = exam::exam(&tries, "networks".as_ref(), 0.6, 4).unwrap();
