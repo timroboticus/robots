@@ -20,14 +20,17 @@ near = 0.5
 late = 0.0
 weak = 0.85
 
-# Robots per station, 1 for the others: most where toes hit edges.
+# Robots per station, 1 for the others: most where the walk's teacher got over least.
 [env.shares]
 sprint = 2
+stairs = 4
+leap = 3
 hurdles = 3
 gaps = 3
-stairs = 3
-kerbs = 3
+stones = 2
+kerbs = 2
 boxes = 2
+corridor = 2
 
 [env.torque_limits_nm]
 mad-m6c12-150kv = 12.0
@@ -50,8 +53,8 @@ flight = 4.0
 over = 20.0
 progress = 1.5
 turning = 0.75
-# A human's trunk hardly leans.
-upright = -4.0
+# A human's trunk hardly leans: with -4 it leaned 8 degrees at a slow walk.
+upright = -8.0
 wobble = -0.05
 # The stride's clock sets the rhythm: `even` pays for feet that are down when a human's are.
 strides = 0.0
