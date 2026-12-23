@@ -41,7 +41,7 @@ WALKS_MPS = 0.15
 LANDS_RAD = (0.2, 0.45)
 """How far the knee may be bent when the foot lands, walking and running."""
 BENT_RAD = 0.45
-"""An ankle bent further than this, toes up, costs: a human's goes to 0.2 walking and 0.45 running."""
+"""An ankle bent further, toes up, costs: a human's goes to 0.2 walking and 0.45 running."""
 FAST_MPS = (1.0, 1.8)
 CHANGE = 0.04
 """Share of a stride around a foot's landing and leaving in which it may be up or down."""
@@ -268,7 +268,7 @@ class Human(Agility):
             "even": w["even"] * offbeat * walks * level,
             "hop": w["hop"] * ~down.any(1) * paced * (runs == 0),
             "quiet": w["quiet"] * (landed * sank).sum(1),
-            # A human lands on a nearly straight leg, and never walks on ankles bent as far as they go.
+            # A human lands on a nearly straight leg, and not on ankles bent as far as they go.
             "landing": w["landing"]
             * (landed * (knee - (lland + (hland - lland) * runs)[:, None]).clamp(min=0)).sum(1)
             * walks
