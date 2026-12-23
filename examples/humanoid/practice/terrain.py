@@ -12,14 +12,15 @@ import os
 from typing import Any
 
 import torch
-from practice import layouts
-from practice.human import DOWN_M, Human
 from tensordict import TensorDict
 from training.gpu import preflight
 from training.gpu.agility import BEYOND_M, STATIONS, tops
 from training.gpu.places import AWAY
 from training.gpu.robots import rotation
 from training.gpu.stairs import LOOK_RAD
+
+from practice import layouts
+from practice.human import DOWN_M, Human
 
 LEFT_OUT = ("crouch",)
 """Gaits of stations that another practice teaches."""
