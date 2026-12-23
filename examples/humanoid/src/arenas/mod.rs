@@ -255,20 +255,20 @@ impl Station {
         first.unwrap_or(0.0).max(0.0)
     }
 
-    /// How far into the station the ground first ends with nothing to step on behind it: the edge to leap from.
-    /// Where there is none, the first edge.
-    pub fn first_gap_m(&self) -> f32 {
+    /// Where along the station the ground first ends with nothing to step on behind it, and where it goes on:
+    /// the gap to leap over.
+    pub fn first_gap_m(&self) -> Option<(f32, f32)> {
         let ground = self.spans().filter(|s| s.2.role == Role::Ground);
         let mut spans: Vec<(f32, f32)> = ground.map(|s| (s.0, s.1)).collect();
         spans.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut covered = spans.first().map_or(0.0, |s| s.1);
+        let mut covered = spans.first()?.1;
         for (from, to) in spans {
             if from > covered + 0.05 {
-                return covered;
+                return Some((covered, from));
             }
             covered = covered.max(to);
         }
-        self.first_edge_m()
+        None
     }
 }
 
