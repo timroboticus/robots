@@ -38,6 +38,12 @@ STRAIGHT_RAD = (0.25, 0.75)
 HEEL_M = 0.03
 """Toes this much higher than the heel at landing count in full."""
 WALKS_MPS = 0.15
+CHANGE = 0.04
+"""Share of a stride around a foot's landing and leaving in which it may be up or down."""
+WIDE = (0.1, 0.15, 0.05)
+"""How far off its curve a hip, knee or ankle may be, rad squared: the ankle moves least."""
+PULL = 0.4
+"""What a radian off the curves costs besides, so that a joint far off is still drawn to it."""
 REST = 0.5
 """Share of an ankle servo's limit that costs nothing."""
 
@@ -101,12 +107,11 @@ class Human(Agility):
         r, n, device = self.robots, self.num_envs, self.device
         self.gait = gait.of(r)
         self.feet = Feet(r)
+        self._wide = torch.tensor(WIDE, device=device)
         legs = len(r.roles.legs)
         self._phase = torch.rand(n, device=device)
         self._rough = torch.zeros(n, dtype=torch.bool, device=device)
         self._swing, self._foot_z = torch.zeros(2, n, legs, device=device)
-        # Of each leg's last step: how long it took and how far it went.
-        self._step_s, self._step_m = torch.zeros(2, n, legs, device=device)
         self.off_rad = torch.zeros(n, device=device)
 
     def _free_elbows(self) -> None:
@@ -145,8 +150,7 @@ class Human(Agility):
         """What a stride needs at a start."""
         ankle.forget(self, mask)
         self._phase = torch.where(mask, torch.rand_like(self._phase), self._phase)
-        for values in (self._swing, self._step_s, self._step_m):
-            values.masked_fill_(mask[:, None], 0.0)
+        self._swing.masked_fill_(mask[:, None], 0.0)
 
     def _wishes(self) -> torch.Tensor:
         """On the flat floor most walk ahead at any speed up to a sprint, some in a curve."""
@@ -216,11 +220,12 @@ class Human(Agility):
         down = clear < DOWN_M
         landed = down & (self._swing > SWUNG_S)
         sank = ((self._foot_z - r.geom_pos[:, r.feet, 2]) * DECISION_HZ).clamp(0, 1)
-        self._step_s = torch.where(landed, self._swing, self._step_s)
-        reach = ahead - ahead.flip(1) if ahead.shape[1] == 2 else ahead - ahead.mean(1, True)
-        self._step_m = torch.where(landed, reach, self._step_m)
-        uneven = (self._step_s.amax(1) - self._step_s.amin(1)) / 0.1
-        uneven = uneven + (self._step_m.amax(1) - self._step_m.amin(1)) / 0.1
+        # Feet that are down when a human's would be: this is what keeps the steps even and as slow
+        # as a human's. Not near the moments when a foot lands or leaves.
+        each = (self._phase[:, None] + g.shift) % 1
+        share = g.stance_share(asked)[:, None]
+        sure = ((each - share).abs() > CHANGE) & (each > CHANGE) & (each < 1 - CHANGE)
+        offbeat = (sure & (down != (each < share))).float().sum(1)
         knee = (g.leg_sign * (legs - g.leg_zero))[..., 1]
         low, high = STRAIGHT_RAD
         bent = (knee - (low + (high - low) * runs)[:, None]).clamp(min=0)
@@ -229,15 +234,18 @@ class Human(Agility):
         self._foot_z = r.geom_pos[:, r.feet, 2].clone()
 
         parts = {
-            "human": w["human"] * torch.exp(-off.square() / 0.15).mean((1, 2)) * paced * level,
-            "arms_swing": w["arms_swing"] * torch.exp(-arms.square() / 0.1).mean((1, 2)) * paced,
+            "human": w["human"]
+            * (torch.exp(-off.square() / self._wide).mean((1, 2)) - PULL * off.abs().clamp(max=1).mean((1, 2)))
+            * paced
+            * level,
+            "arms_swing": w["arms_swing"] * torch.exp(-arms.square() / 0.03).mean((1, 2)) * paced,
             "heel_first": w["heel_first"]
             * (landed * (toes_up / HEEL_M).clamp(-1, 1)).sum(1)
             * walks
             * (1 - runs)
             * level,
             "straight": w["straight"] * (carries * bent).sum(1) * paced * level,
-            "even": w["even"] * uneven.clamp(max=2) * walks * level,
+            "even": w["even"] * offbeat * walks * level,
             "hop": w["hop"] * ~down.any(1) * paced * (runs == 0),
             "quiet": w["quiet"] * (landed * sank).sum(1),
             "ankle": w["ankle"] * ankle.cost(self, fallen, log),
@@ -284,9 +292,10 @@ class Human(Agility):
         def standing_bent() -> None:
             self._own.zero_()
 
-        def limping() -> None:
+        def offbeat() -> None:
+            """Both feet down in the middle of the first leg's swing."""
             walking()
-            self._step_s[:, 0] = 0.3
+            self._phase.fill_(0.8)
 
         def in_the_air() -> None:
             self._own[:] = torch.tensor([0.5, 0.0, 0.0], device=self.device)
@@ -300,16 +309,17 @@ class Human(Agility):
             self._swing.fill_(0.3)
 
         def stubbed() -> None:
-            # Harder than the probe's own drop, which the level floor here doesn't always return.
+            # From a little higher than the probe's own drop, which doesn't always reach the ankles
+            # within one step.
             ankle.probe(self)()
-            r.qvel[:, 2] = -4.0
+            preflight.lift(r, 0.05)
 
         return super().probes() | {
             "human": on_the_curves,
             "arms_swing": on_the_curves,
             "heel_first": heel_lands,
             "straight": standing_bent,
-            "even": limping,
+            "even": offbeat,
             "hop": in_the_air,
             "quiet": dropped,
             "ankle": stubbed,

@@ -265,6 +265,10 @@ class Gait:
         human = torch.stack([-ARM_SWING * (hip - middle), elbow.expand_as(hip)], -1)
         return (self.arm_sign * human).clamp(self.arm_low, self.arm_high)
 
+    def stance_share(self, mps: torch.Tensor) -> torch.Tensor:
+        """Share of the stride that a human's foot is down."""
+        return STANCE[0] + (STANCE[1] - STANCE[0]) * self.runs(mps)
+
     def stance(self, phase: torch.Tensor, mps: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """For each leg, whether a human's foot is down now, and whether the trunk is over it."""
         each = (phase[:, None] + self.shift) % 1

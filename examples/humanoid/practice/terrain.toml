@@ -52,8 +52,8 @@ turning = 0.75
 # A human's trunk hardly leans.
 upright = -4.0
 wobble = -0.05
-# The stride's clock sets the rhythm now.
-strides = 1.0
+# The stride's clock sets the rhythm: `even` pays for feet that are down when a human's are.
+strides = 0.0
 hanging = -0.3
 jerk = -0.006
 smooth = -0.003
@@ -68,7 +68,7 @@ human = 4.0
 arms_swing = 1.0
 heel_first = 3.0
 straight = -2.0
-even = -0.5
+even = -1.0
 hop = -1.0
 quiet = -0.5
 ankle = -1.0
