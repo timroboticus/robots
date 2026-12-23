@@ -43,7 +43,7 @@ MID_STANCE = (0.30, 0.20)
 GRAVITY = 9.81
 FREE_PACE = 0.21
 """Froude number of the walk that the curves were measured at."""
-RUNS = (0.35, 0.55)
+RUNS = (0.45, 0.55)
 """Froude numbers between which walking turns into running."""
 ARM_SWING = 0.6
 """Of the hip's swing, at the shoulder."""

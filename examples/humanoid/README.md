@@ -63,7 +63,7 @@ body is as low as on the floor for a quarter of a second, so one foot down from 
   rewards for joints near the curves, a straight knee under the trunk, heels that land first, arms that swing
   against the legs, even steps, no hops, soft landings and ankles that rest.
 - `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel.
-- `look.py`: measures a network's walk on level ground at 0.4, 0.7, 1.0 and 1.4 m/s (distance to the curves,
+- `look.py`: measures a network's walk on level ground at 0.4 to 1.6 m/s (distance to the curves,
   knee under the trunk, heel-first landings, arm against leg, left against right, step length and rate, energy,
   flight) and draws a strip of pictures from the side.
 

@@ -10,7 +10,9 @@ quiet_start = true
 [env]
 episode_s = 24.0
 # Most of them on level ground, where the look counts in full.
-flat = 0.4
+flat = 0.5
+# Of those that walk ahead there, the share at 1.0 to 1.8 m/s: the run is what isn't human yet.
+fast = 0.5
 
 [env.shares]
 sprint = 6
@@ -36,8 +38,8 @@ flight = 4.0
 over = 20.0
 progress = 1.5
 turning = 0.75
-# A human's trunk hardly leans.
-upright = -4.0
+# A human's trunk hardly leans: with -4 it leaned 8 degrees at a slow walk.
+upright = -8.0
 wobble = -0.05
 # The stride's clock sets the rhythm: `even` pays for feet that are down when a human's are.
 strides = 0.0
@@ -58,6 +60,8 @@ straight = -2.0
 even = -1.0
 hop = -1.0
 quiet = -0.5
+landing = -4.0
+ankle_bent = -2.0
 ankle = -1.0
 ankle_rest = -1.5
 

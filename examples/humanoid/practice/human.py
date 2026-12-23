@@ -38,6 +38,11 @@ STRAIGHT_RAD = (0.25, 0.75)
 HEEL_M = 0.03
 """Toes this much higher than the heel at landing count in full."""
 WALKS_MPS = 0.15
+LANDS_RAD = (0.2, 0.45)
+"""How far the knee may be bent when the foot lands, walking and running."""
+BENT_RAD = 0.45
+"""An ankle bent further than this, toes up, costs: a human's goes to 0.2 walking and 0.45 running."""
+FAST_MPS = (1.0, 1.8)
 CHANGE = 0.04
 """Share of a stride around a foot's landing and leaving in which it may be up or down."""
 WIDE = (0.1, 0.15, 0.05)
@@ -84,8 +89,15 @@ class Human(Agility):
 
     REWARD = Agility.REWARD | {
         "human": 4.0, "arms_swing": 1.0, "heel_first": 3.0, "straight": -2.0, "even": -0.5,
-        "hop": -1.0, "quiet": -0.5, "ankle": -1.0, "ankle_rest": -1.5,
+        "hop": -1.0, "quiet": -0.5, "ankle": -1.0, "ankle_rest": -1.5, "landing": -4.0,
+        "ankle_bent": -2.0,
     }  # fmt: skip
+
+    def __init__(self, *args: Any, fast: float = 0.0, **more: Any) -> None:
+        """`fast`: the share of those that walk ahead on the flat floor which are asked for
+        `FAST_MPS`."""
+        self._fast = fast
+        super().__init__(*args, **more)
 
     def _more(self) -> Row:
         if not hasattr(self, "_freed"):
@@ -157,6 +169,9 @@ class Human(Agility):
         wish = super()._wishes()
         some = torch.rand(self.num_envs, 4, device=self.device)
         ahead = 0.2 + 1.3 * some[:, 0]
+        low, high = FAST_MPS
+        quick = torch.rand(self.num_envs, device=self.device) < self._fast
+        ahead = torch.where(quick, low + (high - low) * some[:, 0], ahead)
         turn = torch.where(some[:, 1] < 0.4, 1.2 * some[:, 2] - 0.6, 0.0)
         walk = torch.stack([ahead, torch.zeros_like(ahead), turn], 1)
         return torch.where((self._flat & (some[:, 3] < 0.6))[:, None], walk, wish)
@@ -230,12 +245,17 @@ class Human(Agility):
         low, high = STRAIGHT_RAD
         bent = (knee - (low + (high - low) * runs)[:, None]).clamp(min=0)
         carries = down & (ahead.abs() < MID_M)
+        lland, hland = LANDS_RAD
+        toes_in = (g.leg_sign * (legs - g.leg_zero))[..., 2]
         self._swing = torch.where(down, 0.0, self._swing + 1 / DECISION_HZ)
         self._foot_z = r.geom_pos[:, r.feet, 2].clone()
 
         parts = {
             "human": w["human"]
-            * (torch.exp(-off.square() / self._wide).mean((1, 2)) - PULL * off.abs().clamp(max=1).mean((1, 2)))
+            * (
+                torch.exp(-off.square() / self._wide).mean((1, 2))
+                - PULL * off.abs().clamp(max=1).mean((1, 2))
+            )
             * paced
             * level,
             "arms_swing": w["arms_swing"] * torch.exp(-arms.square() / 0.03).mean((1, 2)) * paced,
@@ -248,6 +268,15 @@ class Human(Agility):
             "even": w["even"] * offbeat * walks * level,
             "hop": w["hop"] * ~down.any(1) * paced * (runs == 0),
             "quiet": w["quiet"] * (landed * sank).sum(1),
+            # A human lands on a nearly straight leg, and never walks on ankles bent as far as they go.
+            "landing": w["landing"]
+            * (landed * (knee - (lland + (hland - lland) * runs)[:, None]).clamp(min=0)).sum(1)
+            * walks
+            * level,
+            "ankle_bent": w["ankle_bent"]
+            * (toes_in - BENT_RAD).clamp(min=0).sum(1)
+            * paced
+            * level,
             "ankle": w["ankle"] * ankle.cost(self, fallen, log),
             # A human's ankle rests between its pushes: the servo's doesn't if the legs stay bent.
             "ankle_rest": w["ankle_rest"]
@@ -264,6 +293,7 @@ class Human(Agility):
         if steps:
             first = landed & walks[:, None] & (toes_up > 0.005)
             log["/heel first"] = first.sum() / steps
+            log["/knee at landing rad"] = (landed * walks[:, None] * knee).sum() / steps
         return torch.where(fallen, reward, reward + 0.1 * extra.nan_to_num()), log
 
     def probes(self) -> dict[str, preflight.Probe]:
@@ -314,6 +344,11 @@ class Human(Agility):
             ankle.probe(self)()
             preflight.lift(r, 0.05)
 
+        def ankles_bent() -> None:
+            walking()
+            r.qpos[:, r._q[g.leg_q[:, 2]]] = (g.leg_zero + 0.7 * g.leg_sign)[:, 2]
+            preflight.lift(r, 0.1)
+
         return super().probes() | {
             "human": on_the_curves,
             "arms_swing": on_the_curves,
@@ -322,6 +357,8 @@ class Human(Agility):
             "even": offbeat,
             "hop": in_the_air,
             "quiet": dropped,
+            "landing": heel_lands,
+            "ankle_bent": ankles_bent,
             "ankle": stubbed,
             "ankle_rest": lambda: torch.full(
                 (self.num_envs, self.num_actions), MOST, device=self.device

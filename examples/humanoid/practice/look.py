@@ -23,7 +23,7 @@ from training.gpu.train import make_env
 from practice import gait
 from practice.human import DOWN_M, MID_M, Feet
 
-SPEEDS = (0.4, 0.7, 1.0, 1.4)
+SPEEDS = (0.4, 0.7, 1.0, 1.4, 1.6)
 SECONDS, SKIPPED_S = 14.0, 3.0
 EACH = 24
 
@@ -108,7 +108,7 @@ def measured(seen: dict[str, Any], who: np.ndarray, mps: float, mass_kg: float) 
     phase = torch.linspace(0, 1, gait.POINTS)
     wanted = g.human(phase, torch.full_like(phase, mps))[:, 0].numpy()
 
-    curves, times, lengths, heel, first = [], [[], []], [[], []], 0, 0
+    curves, times, lengths, heel, first, knees = [], [[], []], [[], []], 0, 0, []
     for robot in range(down.shape[1]):
         for leg in range(down.shape[2]):
             d = down[:, robot, leg]
@@ -122,6 +122,7 @@ def measured(seen: dict[str, Any], who: np.ndarray, mps: float, mass_kg: float) 
             lengths[leg] += list(reach)
             heel += int((get["toes_up"][lands, robot, leg] > 0.005).sum())
             first += len(lands)
+            knees += list(get["legs"][lands, robot, leg, 1])
     speed = float(get["speed"].mean())
     out["goes m/s"] = round(speed, 2)
     if curves:
@@ -140,6 +141,8 @@ def measured(seen: dict[str, Any], who: np.ndarray, mps: float, mass_kg: float) 
         float(np.degrees(get["legs"][..., 1][carries].mean())), 1
     )
     out["heel first"] = round(heel / max(first, 1), 2)
+    if knees:
+        out["knee at landing deg"] = round(float(np.degrees(np.mean(knees))), 1)
     swings = []
     for arm in range(get["shoulder"].shape[2]):
         a, b = get["shoulder"][:, :, arm], get["legs"][:, :, 1 - arm, 0]
