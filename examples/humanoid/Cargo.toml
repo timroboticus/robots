@@ -11,6 +11,8 @@ objects = { git = "https://github.com/timroboticus/objects", tag = "v0.8.0" }
 # Without its Python bindings.
 robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.10.0", default-features = false }
 bevy = { version = "0.20.1", default-features = false }
+rand = "0.9"
+rand_chacha = "0.9"
 # Runs the detector. Building it downloads ONNX Runtime.
 ort = "=2.0.0-rc.15"
 
