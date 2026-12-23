@@ -12,6 +12,7 @@ from training.gpu import preflight
 from training.gpu.agility import HURDLES, WIDE_M, Agility
 from training.gpu.checks import Checks
 from training.gpu.curriculum import Pace
+from training.gpu.layout import mirrored as mirrored
 from training.gpu.places import AWAY
 
 GOAL_M = 0.92
