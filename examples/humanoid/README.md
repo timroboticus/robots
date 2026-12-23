@@ -18,7 +18,8 @@ cargo run --release -- --network agility --arena ice                        # on
 ```
 
 A tour runs with the conductor; elsewhere `--network` chooses, `agility` if you don't. The conductor takes the
-skills' networks from `networks/` (`--networks FOLDER` for another). `--level` goes from 0 (easy) to 1, `--course` is the seed, `--speed` the speed asked for (0.8 m/s).
+skills' networks from `networks/` (`--networks FOLDER` for another). `--level` goes from 0 (easy) to 1,
+`--course` is the seed, `--speed` the speed asked for (0.8 m/s).
 From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on the modules as they are there.
 
 | Key | |
