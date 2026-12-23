@@ -189,6 +189,7 @@ fn main() {
         let mut networks = app.world_mut().resource_mut::<Networks>();
         networks.pick(arg("--network").as_deref().unwrap_or(CONDUCTOR));
         app.world_mut().resource_mut::<Course>().arenas = vec![arenas[0].clone()];
+        app.insert_resource(FromTheSide(true, None));
         app.insert_resource(Tour {
             arenas,
             now: 0,
@@ -243,6 +244,8 @@ fn main() {
             preview: (!vision).then_some((960, 540)),
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
+        .init_resource::<FromTheSide>()
+        .add_systems(PostUpdate, beside.before(TransformSystems::Propagate))
         .add_systems(FixedPreUpdate, drive)
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
         .run();
@@ -413,6 +416,60 @@ fn new_course(world: &mut World) {
     }
 }
 
+/// Whether the window shows the lane from the side instead of from behind the robot, and from where now. O
+/// changes it.
+#[derive(Resource, Default)]
+struct FromTheSide(bool, Option<Vec3>);
+
+/// Puts the window's camera beside the lane and a bit above, so far back that 2 m behind the robot and 4 m ahead
+/// fit. The narrower the window, the more it looks along the lane instead of across it, so that the station
+/// ahead stays in view.
+fn beside(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    lane: Option<Res<Lane>>,
+    windows: Query<&bevy::window::Window>,
+    robots: Query<&Transform, (With<Brain>, Without<Camera3d>)>,
+    mut side: ResMut<FromTheSide>,
+    mut cameras: Query<(&mut Transform, &Projection), With<Camera3d>>,
+) {
+    const SPAN_M: f32 = 6.0;
+    const MOST_M: f32 = 7.0;
+    if keys.just_pressed(KeyCode::KeyO) {
+        side.0 = !side.0;
+    }
+    let (Some(lane), Ok(window), Ok(robot)) = (lane, windows.single(), robots.single()) else {
+        return;
+    };
+    let Ok((mut camera, projection)) = cameras.single_mut() else {
+        return;
+    };
+    if !side.0 {
+        side.1 = None;
+        return;
+    }
+    let half = match projection {
+        Projection::Perspective(lens) => (lens.fov / 2.0).tan(),
+        _ => 0.41,
+    };
+    let wide = half * window.width() / window.height().max(1.0);
+    // Across the lane it must show the span, and the robot from head to foot.
+    let away = (SPAN_M / 2.0 / wide).max(1.3 / half).min(MOST_M);
+    let across = (away * wide / (SPAN_M / 2.0)).min(1.0);
+    let frame = lane.0.start_pose();
+    let (ahead, right) = (frame.rotation * Vec3::NEG_Z, frame.rotation * Vec3::X);
+    let along = lane.0.along_aside(robot.translation.xz()).0;
+    let floor = lane.0.height_at(robot.translation.xz());
+    let focus = frame.translation + ahead * (along + 1.0) + Vec3::Y * (floor + 0.5);
+    let from = right * across - ahead * (1.0 - across * across).sqrt();
+    let desired = focus + from * away + Vec3::Y * (0.8 + 0.25 * away);
+    let blend = 1.0 - (-4.0 * time.delta_secs()).exp();
+    // Its own place: the engine's camera pulls behind the robot in every frame.
+    let place = side.1.unwrap_or(desired).lerp(desired, blend);
+    side.1 = Some(place);
+    *camera = Transform::from_translation(place).looking_at(focus, Vec3::Y);
+}
+
 /// `--tour`: one arena after another by itself, each for about 15 s.
 #[derive(Resource)]
 struct Tour {
@@ -552,7 +609,7 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{}: {:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   R: again   N: next course",
+        "{}\n{}: {:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course",
         list.join("\n"),
         course.arenas.join(", "),
         brain.mode(),
