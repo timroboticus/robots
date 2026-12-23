@@ -5,9 +5,9 @@ use robots_gym::Ninja;
 
 use super::{Builder, LANE_M, Role};
 
-/// Clear height under a bar or a roof: easy, and what a crouch gets under. With straight legs the robot is 1.00 m
-/// to the top of its head guard, 0.49 m above the middle of its hips.
-pub const CLEAR_M: (f32, f32) = (0.80, 0.62);
+/// Clear height under a bar or a roof, easy and hard. With straight legs the robot is 1.00 m to the top of its
+/// head guard, and with its top at 0.93 m one leg alone already takes 91 % of the knee's peak torque.
+pub const CLEAR_M: (f32, f32) = (1.05, 0.94);
 
 /// The station as `Ninja` builds it alone, moved to our frame.
 fn ninja(b: &mut Builder, name: &str) {
@@ -202,7 +202,7 @@ pub fn bars(b: &mut Builder) {
 /// A low and narrow roof, to crouch through.
 pub fn tunnel(b: &mut Builder) {
     let (lead, wall) = (0.5, 0.05);
-    let clear = b.lerp(CLEAR_M.0 + 0.02, CLEAR_M.1 + 0.02) + b.uniform(0.0, 0.03);
+    let clear = b.lerp(CLEAR_M.0, CLEAR_M.1) + b.uniform(0.0, 0.03);
     let (long, half) = (b.lerp(1.0, 2.2), b.lerp(0.8, 0.45));
     b.obstacle(lead, long, 0.0, 2.0 * (half + wall), clear, clear + wall);
     for side in [-1.0, 1.0] {

@@ -168,7 +168,7 @@ impl Things {
 #[derive(Resource)]
 pub struct Lane(pub Arena);
 
-/// The humanoid, with its body from `$ROBOTS_BODIES` or where `python -m robots_gym.get humanoid` puts it.
+/// The humanoid with its hands and knee pads, with its body from `$ROBOTS_BODIES` or where `python -m robots_gym.get humanoid` puts it.
 pub fn humanoid() -> Result<Humanoid, String> {
     let bodies = std::env::var_os("ROBOTS_BODIES").map(PathBuf::from);
     let cache = || {
@@ -177,7 +177,7 @@ pub fn humanoid() -> Result<Humanoid, String> {
         cache.unwrap_or_else(home).join("robots/robots")
     };
     let bodies = bodies.unwrap_or_else(cache);
-    Legged::load(&robots().join("humanoid.ron"), &bodies).map(Humanoid)
+    Legged::with_hands(&robots().join("humanoid.ron"), &bodies).map(Humanoid)
 }
 
 type OfTheWorld = (

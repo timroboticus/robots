@@ -27,6 +27,9 @@ exam has those from there on.
 NAME is one of sprint, hurdles, slabs, boxes, gaps, ramps, beam, stones, stairs, kerbs, rubble, sideslope,
 zigzag, bars, tunnel, leap, slalom, corridor. The shape of a station depends on the seed, its measures
 on the level, so the same seed at another level is the same station, easier or harder.
+
+Changed 2026-12-23: bars and tunnel are clear from 1.05 m (level 0) down to 0.94 m (level 1), plus up to
+3 cm by the seed; they were 0.80 to 0.62 m, lower than the motors can hold the robot.
 """
 
 import json
