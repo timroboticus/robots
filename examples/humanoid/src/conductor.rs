@@ -92,6 +92,10 @@ pub const WAYS: [Way; 6] = [
     },
 ];
 
+/// A leap is over once the robot is so far behind the gap (m): the network for it practised a gap, not the
+/// steps down.
+const LANDED_M: f32 = 0.5;
+
 /// It keeps the way of a station until it is so far behind it (m).
 const BEHIND_M: f32 = 0.4;
 
@@ -121,15 +125,18 @@ pub fn skill(station: &Station) -> Skill {
 
 /// The station that decides `along` on the lane, when it goes at `mps`, and the skill for it: the first that it
 /// hasn't left behind and is near enough to. A flat one gives way to the next. Near enough counts from the
-/// station's first edge or bar. A leap is terrain until its gap is near.
+/// station's first edge or bar. A leap is terrain but for its gap.
 fn station_at(lane: &Arena, along: f32, mps: f32) -> Option<(&Station, Skill)> {
     let early = |way: &Way| way.early_m.max(way.early_s * mps);
     let ahead = lane.stations.iter();
     let ahead = ahead.filter(|(station, from)| along < from + station.length_m + BEHIND_M);
     for (station, from) in ahead {
         let mut wants = skill(station);
-        if wants == Skill::Leap && along < from + station.first_gap_m() - early(way(wants)) {
-            wants = Skill::Terrain;
+        if let (Skill::Leap, Some((edge, far))) = (wants, station.first_gap_m()) {
+            let near = from + edge - early(way(wants))..from + far + LANDED_M;
+            if !near.contains(&along) {
+                wants = Skill::Terrain;
+            }
         }
         if along < from + station.first_edge_m() - early(way(wants)) {
             break;
