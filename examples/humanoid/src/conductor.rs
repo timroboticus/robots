@@ -111,8 +111,7 @@ pub fn skill(station: &Station) -> Skill {
     // Higher than a mat.
     let wall = |b: &crate::arenas::Block| b.role == Role::Obstacle && b.size.y > 0.1;
     let walls = station.blocks.iter().any(wall);
-    // Its arm is busy there, which only the networks that walk have practised.
-    if ["warehouse", "pickup", "dropoff"].contains(&KINDS[station.kind].name) {
+    if TABLES.contains(&KINDS[station.kind].name) {
         return Skill::Walk;
     }
     match KINDS[station.kind].gait {
@@ -165,6 +164,9 @@ pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
 /// 12 at 0.8 (`walk` 20), ice 35 and 24.
 const PACES: [(&str, Legs, f32); 2] = [("zigzag", Legs::Agility, 0.5), ("ice", Legs::Agility, 0.5)];
 
+/// Where an arm is held out, also for a moment after the job: only `walk` bears that.
+const TABLES: [&str; 3] = ["warehouse", "pickup", "dropoff"];
+
 /// The network of a way and its share of the speed: the first of its files that is among `networks`.
 pub fn legs<'a>(networks: &'a Networks, way: &'a Way) -> (&'a Legs, f32) {
     let named = |name: &str| networks.all.iter().find(|(n, _)| n == name).map(|(_, l)| l);
@@ -178,6 +180,9 @@ pub fn plan<'a>(networks: &'a Networks, lane: &Arena, along: f32, mps: f32) -> (
     let way = way(station.map_or(Skill::Walk, |s| s.1));
     let (legs, share) = legs(networks, way);
     let name = station.map_or("", |s| KINDS[s.0.kind].name);
+    if TABLES.contains(&name) {
+        return (&Legs::Walk, 1.0);
+    }
     match PACES.iter().find(|(n, _, _)| *n == name) {
         Some((_, stand_in, share)) if std::ptr::eq(legs, &way.without.0) => (stand_in, *share),
         _ => (legs, share),
