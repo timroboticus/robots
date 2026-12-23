@@ -5,8 +5,11 @@ and runs on. The motors lift it 1.5 cm from standing (`limits.py`), so there is 
         --name jump-1 --resume runs/agility-hands-1/model.pt
 """
 
+from typing import Any
+
 import torch
 from practice import ankle
+from practice.layouts import load
 from training.gpu import preflight
 from training.gpu.agility import GAPS, WIDE_M, Agility
 from training.gpu.layout import mirrored as mirrored
@@ -33,9 +36,16 @@ class Jump(Agility):
 
     REWARD = Agility.REWARD | {"leap": 6.0, "soft": -0.5, "ankle": -1.0}
 
+    def __init__(self, *args: Any, layouts: str | None = None, **more: Any) -> None:
+        """`layouts`: the file that the example exports, for its leaps and gaps instead."""
+        self._file = layouts
+        super().__init__(*args, **more)
+
     def _prepare(self) -> None:
         super()._prepare()
         n, device = self.num_envs, self.device
+        self._drawn = load(self._file, device) if self._file else None
+        self._edge = torch.zeros(n, device=device)
         self.station.fill_(GAPS)
         self._drop = torch.arange(n, device=device) % 2 == 1
         self._wide = torch.zeros(n, device=device)
@@ -52,6 +62,8 @@ class Jump(Agility):
         self, kind: torch.Tensor, start: torch.Tensor, count: int
     ) -> tuple[torch.Tensor, ...]:
         n, device, hard = self.num_envs, self.device, self.level.values
+        if self._drawn:
+            return self._from_file(start, count)
 
         def between(low: float, high: float) -> torch.Tensor:
             return low + (high - low) * torch.rand(n, device=device)
@@ -88,8 +100,39 @@ class Jump(Agility):
         void = torch.where(drop[:, None], torch.stack([edge, edge + beyond], 1), void)
         end = torch.where(drop, edge + beyond + 0.8, end)
         if count > 6:
-            self._wide = torch.where(drop, beyond, gap)
+            self._wide, self._edge = torch.where(drop, beyond, gap), edge
         return at, half, torch.zeros(n, count, 2, device=device), end, void
+
+    def _from_file(self, start: torch.Tensor, count: int) -> tuple[torch.Tensor, ...]:
+        """A leap or a row of gaps of the example's, at each robot's level."""
+        n, device = self.num_envs, self.device
+        assert self._drawn
+        leap, gaps = self._drawn["leap"], self._drawn["gaps"]
+        mine = torch.rand(n, device=device) < 0.6
+        rows = torch.where(mine, leap.near(self.level.values), gaps.near(self.level.values))
+        most = max(int(leap.count.max()), int(gaps.count.max()))
+
+        def of(name: str) -> torch.Tensor:
+            both = [getattr(station, name)[rows] for station in (leap, gaps)]
+            pick = mine.reshape(-1, *[1] * (both[0].dim() - 1))
+            return torch.where(pick, both[0], both[1])
+
+        at = torch.zeros(n, count, 3, device=device)
+        at[..., 2] = AWAY
+        half = torch.full((n, count, 3), 0.01, device=device)
+        at[:, :most], half[:, :most] = of("at")[:, :most], of("half")[:, :most]
+        # The widest gap between two boxes that follow each other, and where it begins.
+        there = at[:, :most, 2] > AWAY / 2
+        low = torch.where(there, at[:, :most, 1] - half[:, :most, 1], 1e3).sort(1).values
+        high = torch.where(there, at[:, :most, 1] + half[:, :most, 1], 1e3).sort(1).values
+        between = torch.where(low[:, 1:] < 1e2, low[:, 1:] - high[:, :-1], 0.0)
+        wide, which = between.max(1)
+        at[..., 1] += start[:, None]
+        if count > 6:
+            self._wide = wide
+            self._edge = start + high.gather(1, which[:, None])[:, 0]
+        tilt = torch.zeros(n, count, 2, device=device)
+        return at, half, tilt, start + of("length"), start[:, None] + of("void")[:, 0]
 
     def _wishes(self) -> torch.Tensor:
         wish = super()._wishes()
