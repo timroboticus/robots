@@ -14,12 +14,11 @@ flat = 0.2
 layouts_file = "layouts.json"
 # The share that starts from standing right before its station.
 near = 0.5
-# The least share of its torque that a robot gets. Measured on a level sprint at 0.8 m/s with agility.bin, the
-# example's own simulator needs 22 % more torque at the hip and 35 % more at the knee for the same walk, and has
-# them at their limits 16 % and 10 % of the time (3 % and 2 % here). `late` is the share whose actions come a
-# decision late: that simulator has no such delay (torque follows the target with none, 0.7 ms for its computer).
+# The least share of its torque that a robot gets, for some reserve, and the share whose actions come a decision
+# late. Measured on a level sprint at 0.8 m/s, the example's own simulator has the same drive law, torques within
+# noise and no delay, so neither is needed to match it.
 late = 0.0
-weak = 0.7
+weak = 0.9
 
 # Robots per station, 1 for the others: most where toes hit edges.
 [env.shares]
