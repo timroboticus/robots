@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 import torch
+from practice import ankle, gait
 from tensordict import TensorDict
 from training.gpu import preflight
 from training.gpu.agility import Agility
@@ -21,8 +22,6 @@ from training.gpu.layout import Row, negated
 from training.gpu.layout import mirrored as mirrored
 from training.gpu.robots import DECISION_HZ, rotation
 from training.gpu.stairs import MOST, Ground
-
-from practice import ankle, gait
 
 ROUGH = 0.2
 """What the look counts for where the ground ahead isn't level."""

@@ -15,13 +15,12 @@ from typing import Any
 
 import numpy as np
 import torch
+from practice import gait
+from practice.human import DOWN_M, MID_M, Feet
 from training.gpu.copy_stairs import Senses
 from training.gpu.robots import DECISION_HZ, Network, rotation
 from training.gpu.stairs import MOST
 from training.gpu.train import make_env
-
-from practice import gait
-from practice.human import DOWN_M, MID_M, Feet
 
 SPEEDS = (0.4, 0.7, 1.0, 1.4, 1.6)
 SECONDS, SKIPPED_S = 14.0, 3.0
