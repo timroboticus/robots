@@ -154,12 +154,7 @@ pub const KINDS: [Kind; 25] = [
 pub fn kind_of(name: &str) -> Result<usize, String> {
     let names = || KINDS.map(|k| k.name).join(", ");
     let at = KINDS.iter().position(|k| k.name == name);
-    at.ok_or_else(|| {
-        format!(
-            "no arena `{name}`; there is playground, warehouse, {}",
-            names()
-        )
-    })
+    at.ok_or_else(|| format!("no arena `{name}`; there is playground, {}", names()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

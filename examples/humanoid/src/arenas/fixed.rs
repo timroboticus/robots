@@ -5,7 +5,8 @@ use robots_gym::Ninja;
 
 use super::{Builder, LANE_M, Role};
 
-/// Clear height under a bar or a roof: easy, and what a crouch gets under. The robot stands 0.93 m with its guard.
+/// Clear height under a bar or a roof: easy, and what a crouch gets under. With straight legs the robot is 1.00 m
+/// to the top of its head guard, 0.49 m above the middle of its hips.
 pub const CLEAR_M: (f32, f32) = (0.80, 0.62);
 
 /// The station as `Ninja` builds it alone, moved to our frame.

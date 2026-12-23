@@ -82,6 +82,9 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
     });
     world.resource_mut::<Networks>().pick(&of.network);
     let robot = begin(world)?;
+    // It is at its start from the first step on.
+    app.update();
+    let world = app.world_mut();
     let lane = world.resource::<Lane>().0.clone();
     let (last, from) = lane.stations.last().expect("an arena has stations");
     let course_m = from + last.length_m + 0.5;

@@ -60,7 +60,10 @@ fn every_station_fits_and_leaves_the_start_free() {
                 assert!(!about.fixed || station.loose.is_empty() && station.weather.is_none());
                 assert!(!about.fixed || station.solids().count() <= MOST_BOXES);
                 let (first, last) = (station.path[0], station.path[station.path.len() - 1]);
-                assert_eq!((first, last), (Vec2::ZERO, Vec2::new(station.length_m, 0.0)));
+                assert_eq!(
+                    (first, last),
+                    (Vec2::ZERO, Vec2::new(station.length_m, 0.0))
+                );
                 assert!(station.path.is_sorted_by(|a, b| a.x < b.x), "{name}");
                 for block in station.blocks.iter().filter(|b| b.role != Role::Paint) {
                     let turned = |axis: usize| (block.pose.rotation * Vec3::AXES[axis]).z.abs();
@@ -73,7 +76,10 @@ fn every_station_fits_and_leaves_the_start_free() {
             }
             for block in arena.blocks() {
                 let far = block.pose.translation.xz().abs().max_element();
-                assert!(far + block.size.length() / 2.0 < arena.size_m / 2.0, "{name}");
+                assert!(
+                    far + block.size.length() / 2.0 < arena.size_m / 2.0,
+                    "{name}"
+                );
             }
         }
     }
@@ -104,5 +110,32 @@ fn nothing_is_inside_anything_at_the_start() {
             let overlaps = app.world_mut().resource_mut::<Physics>().overlaps(0.002);
             assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
         }
+    }
+}
+
+#[test]
+fn the_path_is_on_the_beams_and_the_bank() {
+    for seed in 0..20 {
+        let level = seed as f32 / 19.0;
+        let top = |name: &str, along: f32| {
+            let arena = Arena::of(&[kind_of(name).unwrap()], seed, level);
+            let along = arena.stations[0].1 + along;
+            let turn = Quat::from_rotation_y(arena.heading);
+            let aside = arena.path_at(along).0;
+            arena.height_at(arena.start + (turn * Vec3::new(aside, 0.0, -along)).xz())
+        };
+        for step in 0..=40 {
+            let along = 0.1 + 3.8 * step as f32 / 40.0;
+            let high = top("zigzag", along);
+            assert!((high - 0.1).abs() < 1e-3, "zigzag {seed} {along}: {high}");
+        }
+        let bank = (3.0 + 11.0 * level).to_radians();
+        let high = top("sideslope", 2.0);
+        assert!(
+            (high - 0.3 * bank.tan()).abs() < 0.005,
+            "sideslope {seed}: {high}"
+        );
+        assert_eq!(top("sideslope", 0.3), 0.0);
+        assert!(top("stairs", 1.2) > 0.15);
     }
 }

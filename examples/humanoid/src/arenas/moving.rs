@@ -159,17 +159,15 @@ pub fn wind(b: &mut Builder) {
     b.station.length_m = 5.08;
 }
 
-/// Dust in the air and on the floor.
+/// Dust in the air, which the depth camera gets echoes from, and on the floor.
 pub fn dust(b: &mut Builder) {
     b.station.weather = Some(Weather {
-        visibility_m: Some(b.lerp(8.0, 1.5)),
-        floor_friction: Some(b.lerp(0.6, 0.35)),
+        visibility_m: Some(b.lerp(20.0, 3.0)),
+        floor_friction: Some(b.lerp(0.7, 0.4)),
         ..default()
     });
-    let high = b.lerp(0.02, 0.08);
-    for kerb in 0..3 {
-        let along = 0.8 + kerb as f32 * 1.5 + b.uniform(0.0, 0.4);
-        b.ground(along, 0.3, 0.0, LANE_M, high);
+    for line in 0..6 {
+        b.line(0.04 + line as f32);
     }
-    b.station.length_m = 5.0;
+    b.station.length_m = 5.08;
 }
