@@ -99,6 +99,11 @@ change a line of the table `WAYS`. It has for each skill:
 While a file is missing, `agility` stands in at the speed at which it does best, so that the conductor is never
 worse than `agility` alone. `PACES` has that speed for the zigzag and the ice, from a sweep.
 
+`walk` gives the legs to another network at a stand of 0.8 s (`Handover`): taking over in its stride, `agility`
+fell soon after. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
+lanes of a corridor or a slalom and then hurdles, boxes or kerbs, 15 of 64 tries passed before these two rules
+and 52 with them (level 0.5, seeds from 2 000 000); the arenas alone went as before.
+
 Stuck: a robot that is asked to go and doesn't get on for 2 s steps back and tries again. After two tries it
 stands, so that no motor burns.
 
@@ -130,7 +135,7 @@ python -m practice.compare exam.json --old agility --new conductor
 ```
 
 - `--exam` tries every arena alone, at each level, for each seed and network, on `--jobs` threads (6), without a
-  window. Each try has a record: `passed` (behind the last station without a fall, on the lane), `fell`, `off`,
+  window. Each try has a record: `passed` (behind the last station without a fall, on the lane), `fell`, `fell_m` (where), `off`,
   `stuck`, time, how far, the hottest motor, each broken part with its cause and station. For the conductor also
   `got_up` and `finished` (behind the last station, fall or not).
 - Off the lane is a foot lower than 6 cm where the floor is out of bounds, or 1.1 m from the path.
@@ -150,7 +155,10 @@ python -m practice.compare exam.json --old agility --new conductor
 At a `warehouse` a script does the job (`src/carry.rs`), not a network: the left forearm is held ahead, the jaw
 closes on the parcel, and the walking network carries it at 0.6 m/s. The script reads the places of the parcel,
 the tables and its own hand from the simulator, not from the camera. Only `walk` bears the arm: with `agility` or
-`stairs` it fell in all 24 tries, about 5 s in, when the arm came up. The exam passes if the parcel ends on the
+`stairs` it fell in all 24 tries, about 5 s in, when the arm came up. So `walk` has the legs from the step to
+the first table until the arm is back at its side, for which the robot stands 1 s; before and after, the network
+is the one chosen, or the conductor's. With the conductor and hurdles behind the tables, `warehouse+hurdles`
+passed 13 of 16 and `pickup+dropoff+hurdles` 12 (level 0.5, seeds from 2 000 000; hurdles alone 14). The exam passes if the parcel ends on the
 second table within 5 cm of its mark; its record has `job`, the step at the end and how far the thing is from
 its place. Parcels are 5 to 6 cm wide, 7.4 to 8.8 cm tall and 100 to 200 g: flatter ones slipped out of the
 jaws, taller ones tipped over when let go.

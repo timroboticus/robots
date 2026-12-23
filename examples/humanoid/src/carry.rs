@@ -38,6 +38,8 @@ const SLOWEST_MPS: f32 = 0.12;
 const STOPS_M: f32 = 0.03;
 /// It gives a step up after this long.
 const PATIENCE_S: f32 = 15.0;
+/// The arm is back at its side after this long.
+const HOME_S: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
@@ -57,6 +59,8 @@ pub enum Step {
     Release,
     Leave,
     Turn,
+    /// It stands while the arm comes back to its side.
+    Home,
     Done,
     /// It ran out of patience.
     GaveUp,
@@ -314,7 +318,7 @@ impl Carrier {
         })
     }
 
-    /// Whether a thing is in its hand, or about to be.
+    /// Whether a thing is in its hand or about to be, or the arm not yet back at its side.
     pub fn holds(&self) -> bool {
         !matches!(self.step, Step::Come | Step::Done | Step::GaveUp)
     }
@@ -411,6 +415,7 @@ impl Carrier {
                 | Step::Release
                 | Step::Leave
                 | Step::Turn
+                | Step::Home
         );
         let circuit = world.get::<Circuit>(robot);
         let reading = circuit
@@ -443,6 +448,15 @@ impl Carrier {
                 return lane;
             }
             Step::Done | Step::GaveUp => return lane,
+            Step::Home => {
+                if here_s > HOME_S {
+                    self.go(Step::Done);
+                }
+                return Orders {
+                    speeds: [0.0; 3],
+                    ..lane
+                };
+            }
             Step::ToParcel => {
                 let to = stand(from, to_first, BEFORE_M);
                 let speeds = seen.walk_to(to, to_first, CARRY_MPS);
@@ -536,7 +550,7 @@ impl Carrier {
                 let frame = if held { job.frame } else { job.place };
                 let turn = seen.turn_to(frame.rotation * Vec3::NEG_Z);
                 if turn.abs() < 0.3 {
-                    self.go(if held { Step::Carry } else { Step::Done });
+                    self.go(if held { Step::Carry } else { Step::Home });
                 }
                 let (jaw, height) = if held {
                     (squeeze, to.y + OVER_M - seen.parcel.y)

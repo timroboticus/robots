@@ -15,7 +15,7 @@ use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
 use humanoid::carry::Carrier;
-use humanoid::conductor::{CONDUCTOR, Falls, Unstick};
+use humanoid::conductor::{CONDUCTOR, Falls, Handover, Unstick};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
@@ -44,9 +44,10 @@ const VISION_HZ: f32 = 30.0;
 #[derive(Resource, Clone, Copy)]
 struct Eye(PictureFormat);
 
-/// What `drive` last chose, and for which robot.
+/// What `drive` last chose, and for which robot; and whether `walk` stands now, before another network takes
+/// the legs.
 #[derive(Resource, Default)]
-struct Used(Option<(Entity, Legs)>);
+struct Used(Option<(Entity, Legs)>, Handover, bool);
 
 #[derive(Component)]
 struct Caption;
@@ -573,11 +574,15 @@ fn drive(
         } else {
             legs
         };
+        let Used(before, handover, _) = &mut *used;
+        let before = before.as_ref().filter(|u| u.0 == robot).map(|u| &u.1);
+        let (legs, stands) = handover.legs(before, legs, 1.0 / TIMESTEP_HZ as f32);
+        used.2 = stands;
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;
         }
-        let speeds = if down {
+        let speeds = if down || stands {
             [0.0; 3]
         } else if by_hand == [0.0; 3] {
             let speeds = follow(&lane.0, at, share * speed.0);
@@ -606,7 +611,12 @@ fn carry(world: &mut World) {
         let along = lane.0.along_aside(at.translation.xz()).0;
         let mps = world.resource::<Speed>().0;
         let share = world.resource::<Networks>().plan(&lane.0, along, mps).1;
-        let walk = follow(&lane.0, at, share * mps);
+        let stands = world.resource::<Used>().2;
+        let walk = if stands {
+            [0.0; 3]
+        } else {
+            follow(&lane.0, at, share * mps)
+        };
         let orders = carrier.orders(world, robot, walk);
         let command = world.get::<Brain>(robot).map(|b| b.orders(&legs, &orders));
         if let (Some(command), Some(mut circuit)) = (command, world.get_mut::<Circuit>(robot)) {

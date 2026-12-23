@@ -3,6 +3,7 @@
 use bevy::prelude::*;
 use engine::prelude::*;
 use humanoid::arenas::{EXAM_SEEDS, exam};
+use humanoid::conductor::CONDUCTOR;
 use humanoid::humanoid;
 use robots_gym::{Brain, Legs, Orders};
 
@@ -173,7 +174,7 @@ fn a_script_picks_a_block_from_a_table() {
     );
 }
 
-fn carries(arena: &str) {
+fn carries(arena: &str, network: &str) {
     if let Err(error) = humanoid() {
         return eprintln!("skipped: {error}");
     }
@@ -186,7 +187,7 @@ fn carries(arena: &str) {
             arena: std::env::var("ARENA").unwrap_or(arena.into()),
             level: env("LEVEL", 0.5),
             seed: EXAM_SEEDS + seed,
-            network: std::env::var("NETWORK").unwrap_or("walk".into()),
+            network: std::env::var("NETWORK").unwrap_or(network.into()),
         })
         .collect();
     let records = exam::exam(&tries, "networks".as_ref(), 0.6, 4).unwrap();
@@ -196,10 +197,15 @@ fn carries(arena: &str) {
 
 #[test]
 fn it_carries_a_parcel_through_the_warehouse() {
-    carries("warehouse");
+    carries("warehouse", "walk");
 }
 
 #[test]
 fn it_carries_a_parcel_from_one_station_to_another() {
-    carries("pickup+corridor+dropoff");
+    carries("pickup+corridor+dropoff", "walk");
+}
+
+#[test]
+fn the_conductor_carries_a_parcel_and_goes_on() {
+    carries("warehouse+sprint", CONDUCTOR);
 }

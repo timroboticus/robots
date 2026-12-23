@@ -130,7 +130,12 @@ pub fn skill(station: &Station) -> Skill {
 fn station_at(lane: &Arena, along: f32, mps: f32) -> Option<(&Station, Skill)> {
     let early = |way: &Way| way.early_m.max(way.early_s * mps);
     let ahead = lane.stations.iter();
-    let ahead = ahead.filter(|(station, from)| along < from + station.length_m + BEHIND_M);
+    // Walls end where their station ends: what comes next needs every metre before its first edge.
+    let behind = |station: &Station| match skill(station) {
+        Skill::Weave => 0.0,
+        _ => BEHIND_M,
+    };
+    let ahead = ahead.filter(|(station, from)| along < from + station.length_m + behind(station));
     for (station, from) in ahead {
         let mut wants = skill(station);
         if let (Skill::Leap, Some((edge, far))) = (wants, station.first_gap_m()) {
@@ -164,7 +169,8 @@ pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
 /// 12 at 0.8 (`walk` 20), ice 35 and 24.
 const PACES: [(&str, Legs, f32); 2] = [("zigzag", Legs::Agility, 0.5), ("ice", Legs::Agility, 0.5)];
 
-/// Where an arm is held out, also for a moment after the job: only `walk` bears that.
+/// Their tables are no walls to weave between: the robot goes there for its job, with `walk` while its arm is
+/// out (`Carrier::holds`), and on the floor between as anywhere.
 const TABLES: [&str; 3] = ["warehouse", "pickup", "dropoff"];
 
 /// The network of a way and its share of the speed: the first of its files that is among `networks`.
@@ -180,12 +186,35 @@ pub fn plan<'a>(networks: &'a Networks, lane: &Arena, along: f32, mps: f32) -> (
     let way = way(station.map_or(Skill::Walk, |s| s.1));
     let (legs, share) = legs(networks, way);
     let name = station.map_or("", |s| KINDS[s.0.kind].name);
-    if TABLES.contains(&name) {
-        return (&Legs::Walk, 1.0);
-    }
     match PACES.iter().find(|(n, _, _)| *n == name) {
         Some((_, stand_in, share)) if std::ptr::eq(legs, &way.without.0) => (stand_in, *share),
         _ => (legs, share),
+    }
+}
+
+/// `walk` gives the legs to another network at a stand, for so long (s): taking over in its stride, `agility`
+/// fell soon after. Of 64 tries on lanes with a corridor or a slalom before hurdles, boxes or kerbs 15 passed,
+/// and 52 with the stand (and the walls ending with their station).
+const STAND_S: f32 = 0.8;
+
+#[derive(Default)]
+pub struct Handover {
+    stood_s: f32,
+}
+
+impl Handover {
+    /// The network for now, when `used` moves the legs and `next` is wanted, and whether to stand.
+    pub fn legs<'a>(&mut self, used: Option<&Legs>, next: &'a Legs, dt: f32) -> (&'a Legs, bool) {
+        if used != Some(&Legs::Walk) || next == &Legs::Walk {
+            self.stood_s = 0.0;
+            return (next, false);
+        }
+        self.stood_s += dt;
+        if self.stood_s < STAND_S {
+            (&Legs::Walk, true)
+        } else {
+            (next, false)
+        }
     }
 }
 

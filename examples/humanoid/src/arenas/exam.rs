@@ -12,7 +12,7 @@ use robots_gym::{Brain, Legs, Orders};
 use super::picture::{Drawing, Solid, sheet};
 use super::{Arena, KINDS, LANE_M};
 use crate::carry::{Carrier, Shelf};
-use crate::conductor::{CONDUCTOR, Falls, MOST_UPS, Unstick};
+use crate::conductor::{CONDUCTOR, Falls, Handover, MOST_UPS, Unstick};
 use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
@@ -35,6 +35,8 @@ pub struct Record {
     /// Behind the last station, without a fall and without leaving the lane or stepping where it may not.
     pub passed: bool,
     pub fell: bool,
+    /// How far along the lane it was when it first fell (m).
+    pub fell_m: f32,
     /// The conductor goes on after a fall: how often it stood again, and whether it then got behind the last
     /// station. A fall still isn't `passed`.
     pub got_up: u32,
@@ -80,13 +82,14 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
             self.of.network,
             self.passed,
             self.fell,
+            self.fell_m,
             self.got_up,
             self.finished,
             self.off,
@@ -139,6 +142,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         of: of.clone(),
         passed: false,
         fell: false,
+        fell_m: 0.0,
         got_up: 0,
         finished: false,
         off: false,
@@ -155,6 +159,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     };
     let mut damage: Vec<f64> = Vec::new();
     let (mut used, mut unstick) = (None, Unstick::default());
+    let mut handover = Handover::default();
     for step in 0..steps {
         let world = app.world_mut();
         let at = *world.get::<Transform>(robot).expect("the robot");
@@ -167,12 +172,17 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         } else {
             legs.clone()
         };
+        let (legs, stands) = handover.legs(used.as_ref(), &legs, 1.0 / TIMESTEP_HZ as f32);
+        let legs = legs.clone();
         let brain = world.get::<Brain>(robot).expect("its brain");
         if used.as_ref() != Some(&legs) {
             brain.choose(&legs)?;
             used = Some(legs.clone());
         }
         let down = falls.see(brain.mode(), 1.0 / TIMESTEP_HZ as f32);
+        if falls.fell && !record.fell {
+            record.fell_m = along;
+        }
         (record.fell, record.got_up) = (falls.fell, falls.ups);
         let stepped_off = feet(world, robot)
             .iter()
@@ -221,6 +231,9 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
             break;
         }
         let mut walk = follow(&lane, &at, share * mps);
+        if stands {
+            walk = [0.0; 3];
+        }
         if down {
             (walk, unstick) = ([0.0; 3], Unstick::default());
         } else if !busy {
