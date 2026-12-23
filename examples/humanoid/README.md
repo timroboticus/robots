@@ -44,13 +44,13 @@ second table within 5 cm of its mark; its record has `job`, the step at the end 
 its place. Parcels are 5 to 6 cm wide, 7.4 to 8.8 cm tall and 100 to 200 g: flatter ones slipped out of the
 jaws, taller ones tipped over when let go.
 
-| Parcel on its mark, `walk` | Level 0 | 0.5 | 1 |
+| On their marks, `walk`, 51 exam seeds not seen before | Level 0 | 0.5 | 1 |
 | --- | --- | --- | --- |
-| 24 seeds from 2 000 000 (tuned on these) | 19 | 23 | 20 |
-| 51 exam seeds from 1 100 000 (not seen before) | 47 | 45 | 47 |
+| One parcel (seeds from 1 100 100) | 50 | 48 | 47 |
+| Two parcels, `warehouse+warehouse` (the same seeds) | 46 | 47 | 41 |
 
-One fell at each level of the 51. At 0.4 m/s it tripped on the front edge of the 2.5 cm mats of level 1 (30 of
-51 passed, 13 fell); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
+None fell with one parcel; with two, 2, 0 and 6 fell. At 0.4 m/s it tripped on the front edge of the 2.5 cm
+mats of level 1 (30 of 51 passed, 13 fell, seeds from 1 100 000); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
 does not move: the script turns into line.
 
 `--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 22 of 24 tries (level
