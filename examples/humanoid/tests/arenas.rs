@@ -151,7 +151,10 @@ fn the_conductor_switches_in_time() {
     use humanoid::conductor::{Skill, Unstick, legs, way_at};
     use robots_gym::Legs;
     let lane = Arena::new(&["sprint".into(), "bars".into(), "zigzag".into()], 3, 0.5).unwrap();
-    let bars = lane.stations[1].1;
+    let leap = Station::new(kind_of("leap").unwrap(), 3, 0.5).first_gap_m();
+    assert!((2.0..2.7).contains(&leap), "{leap}");
+    // Early counts from the first bar, not from where the station begins.
+    let bars = lane.stations[1].1 + lane.stations[1].0.first_edge_m();
     assert_eq!(way_at(&lane, 2.0, 0.8).skill, Skill::Walk);
     // A crouch takes 1.5 s: at 0.8 m/s that is 1.2 m.
     assert_eq!(way_at(&lane, bars - 1.5, 0.8).skill, Skill::Crouch);

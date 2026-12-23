@@ -109,8 +109,8 @@ Python) compares two networks try by try: passed with Wilson's 95 % range, and t
 `--network conductor` chooses the network and the speed for what lies ahead (`src/conductor.rs`). Each station asks
 for a skill: walk on a flat floor, weave between walls, terrain, crouch, leap or balance. The table `WAYS` has for
 each skill the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`), its share
-of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
-the first edge. While a file is missing, `agility` stands in at the speed at which
+of the speed asked for, and how early to switch, counted from the station's first edge or bar: a crouch 2 s before
+the bar, a network that looks down 2 m before the first edge, a leap 1 m before its gap (terrain until then). While a file is missing, `agility` stands in at the speed at which
 it does best (`without`), so that the conductor is never worse than `agility` alone. A robot that is asked to go and
 doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns. For the zigzag
 and the ice, `PACES` has the speed at which `agility` got through most often in a sweep.
