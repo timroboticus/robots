@@ -73,30 +73,26 @@ pub const WAYS: [Way; 6] = [
         early_s: 2.0,
         early_m: 1.0,
     },
-    // Measured with the teachers on 0.44 m gaps, 80 tries a speed: 66 passed at 0.8 m/s, 65 at 1.0, 59 at 1.2 and
-    // 52 at 1.5; taking over 0.8 to 1.2 m before the edge went best, and a leap's edge is 2.4 m into its station.
+    // The network that leaps has the whole station, at 1.0 m/s: alone it passed 19 and 18 of 20 at levels 0.5
+    // and 1; with `terrain` for the steps before and behind the gap, 15 and 12.
     Way {
         skill: Skill::Leap,
         networks: &["leap", "jump", "terrain"],
         speed: 1.25,
         without: (Legs::Agility, 1.0),
-        // Measured with a network that leaps: best 0.8 to 1.2 m before the edge.
         early_s: 0.5,
         early_m: 1.0,
     },
     Way {
         skill: Skill::Balance,
+        // `terrain` on the zigzag: 10 of 20 at 0.5 m/s, 7 at 0.8, 0 at 1.1; the beam goes at any.
         networks: &["balance", "terrain"],
-        speed: 0.75,
+        speed: 0.625,
         without: (Legs::Agility, 0.75),
         early_s: 0.5,
         early_m: 2.0,
     },
 ];
-
-/// A leap is over once the robot is so far behind the gap (m): the network for it practised a gap, not the
-/// steps down.
-const LANDED_M: f32 = 0.5;
 
 /// It keeps the way of a station until it is so far behind it (m).
 const BEHIND_M: f32 = 0.4;
@@ -126,7 +122,7 @@ pub fn skill(station: &Station) -> Skill {
 
 /// The station that decides `along` on the lane, when it goes at `mps`, and the skill for it: the first that it
 /// hasn't left behind and is near enough to. A flat one gives way to the next. Near enough counts from the
-/// station's first edge or bar. A leap is terrain but for its gap.
+/// station's first edge or bar.
 fn station_at(lane: &Arena, along: f32, mps: f32) -> Option<(&Station, Skill)> {
     let early = |way: &Way| way.early_m.max(way.early_s * mps);
     let ahead = lane.stations.iter();
@@ -137,13 +133,7 @@ fn station_at(lane: &Arena, along: f32, mps: f32) -> Option<(&Station, Skill)> {
     };
     let ahead = ahead.filter(|(station, from)| along < from + station.length_m + behind(station));
     for (station, from) in ahead {
-        let mut wants = skill(station);
-        if let (Skill::Leap, Some((edge, far))) = (wants, station.first_gap_m()) {
-            let near = from + edge - early(way(wants))..from + far + LANDED_M;
-            if !near.contains(&along) {
-                wants = Skill::Terrain;
-            }
-        }
+        let wants = skill(station);
         if along < from + station.first_edge_m() - early(way(wants)) {
             break;
         }
@@ -166,12 +156,23 @@ pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
 
 /// Stations where `agility` standing in does better at another share of the speed than its way says. Measured
 /// at 0.4 to 1.2 m/s on 40 courses each, with seeds that the exam doesn't use: zigzag 33 passed at 0.4 m/s and
-/// 12 at 0.8 (`walk` 20), ice 35 and 24.
-const PACES: [(&str, Legs, f32); 2] = [("zigzag", Legs::Agility, 0.5), ("ice", Legs::Agility, 0.5)];
+/// 12 at 0.8 (`walk` 20).
+const PACES: [(&str, Legs, f32); 1] = [("zigzag", Legs::Agility, 0.5)];
 
 /// Their tables are no walls to weave between: the robot goes there for its job, with `walk` while its arm is
 /// out (`Carrier::holds`), and on the floor between as anywhere.
 const TABLES: [&str; 3] = ["warehouse", "pickup", "dropoff"];
+
+/// Stations that go better with another network than their skill's, when that one is there, and its share of
+/// the speed. Ice, passed of 20 at 0.4 m/s: `agility` 15, `terrain` 11, `walk` 10. Bags: it runs through before
+/// they swing far, `terrain` passed 40 of 40 at 1.4 m/s, 11 at 1.1 and 3 of 20 at 0.8. Corridor: `terrain` 18 of
+/// 20 at 0.8 m/s, `walk` 15. Not the slalom: there `terrain` taking over from `agility` passed 29 of 40, `walk`
+/// 40.
+const BETTER: [(&str, &str, f32); 3] = [
+    ("ice", "agility", 0.5),
+    ("bags", "terrain", 1.75),
+    ("corridor", "terrain", 1.0),
+];
 
 /// The network of a way and its share of the speed: the first of its files that is among `networks`.
 pub fn legs<'a>(networks: &'a Networks, way: &'a Way) -> (&'a Legs, f32) {
@@ -186,6 +187,14 @@ pub fn plan<'a>(networks: &'a Networks, lane: &Arena, along: f32, mps: f32) -> (
     let way = way(station.map_or(Skill::Walk, |s| s.1));
     let (legs, share) = legs(networks, way);
     let name = station.map_or("", |s| KINDS[s.0.kind].name);
+    let better = BETTER.iter().find(|(n, _, _)| *n == name);
+    let better = better.and_then(|(_, network, share)| {
+        let found = networks.all.iter().find(|(n, _)| n == network);
+        found.map(|(_, legs)| (legs, *share))
+    });
+    if let Some(better) = better {
+        return better;
+    }
     match PACES.iter().find(|(n, _, _)| *n == name) {
         Some((_, stand_in, share)) if std::ptr::eq(legs, &way.without.0) => (stand_in, *share),
         _ => (legs, share),

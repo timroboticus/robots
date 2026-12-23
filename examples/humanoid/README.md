@@ -94,10 +94,12 @@ change a line of the table `WAYS`. It has for each skill:
 - the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`);
 - its share of the speed asked for;
 - how early to switch, counted from the station's first edge or bar: a crouch 2 s before the bar, a network that
-  looks down 2 m before the first edge. A leap is terrain except from 1 m before its gap to 0.5 m behind it.
+  looks down 2 m before the first edge. A network keeps its whole station: switching inside one went worse.
 
 While a file is missing, `agility` stands in at the speed at which it does best, so that the conductor is never
-worse than `agility` alone. `PACES` has that speed for the zigzag and the ice, from a sweep.
+worse than `agility` alone. `PACES` has that speed for the zigzag, from a sweep. `BETTER` names the stations
+that go better with another network than their skill's: the ice with `agility` at half speed, the corridor with
+`terrain`, and the bags with `terrain` at 1.4 m/s, which is through before they swing far.
 
 `walk` gives the legs to another network at a stand of 0.8 s (`Handover`): taking over in its stride, `agility`
 fell soon after. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
