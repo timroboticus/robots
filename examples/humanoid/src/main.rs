@@ -33,7 +33,7 @@ struct Speed(f32);
 /// Where the head looks by itself: about 12 degrees down. It rests at 30, and 1 is 30 up.
 const HEAD: f32 = 0.3;
 /// Pictures per second for the detector. The robot's own computer isn't charged for it.
-const VISION_HZ: f32 = 8.0;
+const VISION_HZ: f32 = 30.0;
 
 /// What the robot's camera takes.
 #[derive(Resource, Clone, Copy)]
