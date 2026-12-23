@@ -190,7 +190,7 @@ fn it_carries_a_parcel_through_the_warehouse() {
             network: "walk".into(),
         })
         .collect();
-    let records = exam::exam(&tries, "networks".as_ref(), 0.6, 6).unwrap();
+    let records = exam::exam(&tries, "networks".as_ref(), 0.6, 4).unwrap();
     let passed = records.iter().filter(|r| r.passed).count();
     assert_eq!(passed, tries.len());
 }

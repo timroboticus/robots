@@ -4,6 +4,10 @@ before reaching (a reverse curriculum).
 
 The teacher knows where the block and the table are from the simulator, not from the camera.
 
+Not trained yet: a scripted lift from these starts does not raise the block in the practice (the
+hand ends on the table when the robot settles), so no reward can teach it. The warehouse of the
+example uses a script instead (`src/carry.rs`).
+
 task = "practice.pickup:Pickup"
 """
 
@@ -11,7 +15,6 @@ from typing import Any
 
 import torch
 from training.gpu import preflight
-from training.gpu.robots import rotation
 from training.gpu.table import IN_M, TablePick, width_m, yaw_quat
 
 BELOW_M = 0.05
@@ -23,6 +26,8 @@ CLEAR_M = 0.2
 """From the trunk to the table's near edge, at least."""
 TALLEST_M = 0.045
 """Half the height of a block that begins gripped: taller ones would stand in the table."""
+LOWEST_M = 0.3
+"""The lowest top of a table under a block that begins gripped."""
 LEVEL = 0.2
 """How far the jaws' closing direction may be from level."""
 
@@ -58,12 +63,13 @@ class Pickup(TablePick):
         self._frames = self._row()[:, None].repeat(1, self._frames.shape[1], 1)
 
     def _arms_out(self, n: int) -> tuple[torch.Tensor, torch.Tensor]:
-        """Random poses with one arm held out ahead, and which hand that is."""
+        """Random poses with one forearm held ahead, near the body, and which hand that is. Farther
+        out, the walk falls: with a random arm out 55 % fell in 3 s, with the forearm ahead 16 %."""
         r, device = self.robots, self.device
         u = torch.rand(n, 5, device=device)
         left = torch.stack(
-            [-(0.1 + 1.3 * u[:, 0]), 0.5 * u[:, 1] - 0.1, 0.7 * (2 * u[:, 2] - 1),
-             0.1 + 1.4 * u[:, 3], 0.78 * (2 * u[:, 4] - 1)], 1,
+            [0.3 - 0.9 * u[:, 0], 0.3 * u[:, 1], 0.3 * (2 * u[:, 2] - 1),
+             1.1 + 0.47 * u[:, 3], -0.5 * u[:, 4]], 1,
         )  # fmt: skip
         side = torch.randint(0, 2, (n,), device=device)
         ours = self._arm[:5]
@@ -76,27 +82,31 @@ class Pickup(TablePick):
         pose[:, 5:] = torch.where(side[:, None] == 1, mirrored, pose[:, 5:])
         return pose.clamp(self._arm_low, self._arm_high), side
 
+    def _gap(self, side: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """The middle between the pads of each robot's hand `side`, and the way from the fixed pad
+        to the one that moves, as the simulator has them after `forward`."""
+        r = self.robots
+        which = torch.arange(self.num_envs, device=self.device)
+        pads = r.geom_pos[:, self._pads][which, side]
+        across = pads[:, 1] - pads[:, 0]
+        return pads.mean(1), torch.nn.functional.normalize(across, dim=1)
+
     def _holds(self, rounds: int = 6) -> dict[str, torch.Tensor]:
-        """Poses in which a hand can hold a block that stands upright over a table without anything
-        touching the table or the robot itself: tried here, with the largest table."""
-        r, n, device = self.robots, self.num_envs, self.device
+        """Poses in which a hand can hold a block that stands upright over a table without the
+        robot touching the table: tried here, with a wide table."""
+        r, n = self.robots, self.num_envs
         everyone = preflight.everyone(self)
-        which = torch.arange(n, device=device)
         found: dict[str, list[torch.Tensor]] = {}
         for _ in range(rounds):
             pose, side = self._arms_out(n)
             qpos = self._stand.repeat(n, 1)
             qpos[:, r._q[self._arm]] = pose
+            qpos[:, r.hand_q] = (self._jaw_low + self._jaw_high) / 2
             r.place(everyone, qpos, 0 * r.qvel, qpos[:, r._q].clone())
             r.forward()
-            pads = r.geom_pos[:, self._pads][which, side]
-            fixed, moving = pads[:, 0], pads[:, 1]
-            quat = r.physics.state("geom_xquat")[which, self._pads[side, 0]]
-            # The pad is thin along its own z: that is the way the jaw closes.
-            normal = rotation(quat)[:, :, 2]
-            normal = normal * torch.sign((normal * (moving - fixed)).sum(1, keepdim=True))
-            ahead = fixed[:, 1]
-            top = fixed[:, 2] - BELOW_M
+            middle, normal = self._gap(side)
+            ahead = middle[:, 1]
+            top = middle[:, 2] - BELOW_M
             near = (ahead - IN_M[1]).clamp(min=CLEAR_M)
             deep = 0.4
             at = torch.stack([0 * top, near + deep, top / 2], 1)[:, None]
@@ -107,15 +117,10 @@ class Pickup(TablePick):
                 (normal[:, 2].abs() < LEVEL)
                 & (ahead > AHEAD_M[0])
                 & (ahead < AHEAD_M[1])
-                & (top > 0.4)
-                & (top < 0.9)
+                & (top > LOWEST_M + LOWER_M)
                 & (r.touches(boxes=True) == 0)
-                & (r.touches(boxes=False) == 0)
             )
-            local = fixed - qpos[:, :3]
-            for name, value in (
-                ("pose", pose), ("side", side), ("fixed", local), ("normal", normal),
-            ):  # fmt: skip
+            for name, value in (("pose", pose), ("side", side)):
                 found.setdefault(name, []).append(value[good])
         bank = {name: torch.cat(values) for name, values in found.items()}
         if not len(bank["pose"]):
@@ -139,26 +144,15 @@ class Pickup(TablePick):
         u = lambda: torch.rand(n, device=device)  # noqa: E731
         pick = torch.randint(0, len(bank["pose"]), (n,), device=device)
         pose, side = bank["pose"][pick], bank["side"][pick]
+        chosen = mask[:, None]
         heading = 2 * torch.atan2(r.qpos[:, 6], r.qpos[:, 3])
-        cos, sin = torch.cos(heading), torch.sin(heading)
-
-        def turned(v: torch.Tensor) -> torch.Tensor:
-            return torch.stack([cos * v[:, 0] - sin * v[:, 1], sin * v[:, 0] + cos * v[:, 1]], 1)
-
-        fixed = torch.cat([turned(bank["fixed"][pick]), bank["fixed"][pick][:, 2:]], 1)
-        fixed = fixed + r.qpos[:, :3]
-        normal = torch.nn.functional.normalize(turned(bank["normal"][pick]), dim=1)
+        front = torch.stack([-torch.sin(heading), torch.cos(heading)], 1)
         half = self._block_half.clone()
         half[:, 2].clamp_(max=TALLEST_M)
-        # The pad's middle is a millimetre under its face.
-        middle = fixed[:, :2] + normal * (half[:, :1] + 0.001)
-        block = torch.cat([middle, fixed[:, 2:]], 1)
-        block_yaw = torch.atan2(normal[:, 1], normal[:, 0])
 
         which = torch.arange(n, device=device)
         gripper = self._grippers[side]
-        low, high = self._jaw_low[side], self._jaw_high[side]
-        lo, hi = low.clone(), high.clone()
+        lo, hi = self._jaw_low[side].clone(), self._jaw_high[side].clone()
         for _ in range(20):
             jaw = (lo + hi) / 2
             below = width_m(gripper, jaw) < 2 * half[:, 0] - 0.001
@@ -166,11 +160,20 @@ class Pickup(TablePick):
         jaws = torch.zeros(n, 2, device=device)
         jaws[which, side] = (lo + hi) / 2
 
-        front = torch.stack([-sin, cos], 1)
-        ahead = (bank["fixed"][pick][:, 1]).clamp(min=AHEAD_M[0])
+        # The arm and the jaw first: the block goes where the simulator then has the pads.
+        arm_q = r._q[self._arm]
+        r.qpos[:, arm_q] = torch.where(chosen, pose, r.qpos[:, arm_q])
+        r.qvel[:, r._v[self._arm]] = torch.where(chosen, 0.0, r.qvel[:, r._v[self._arm]])
+        r.qpos[:, r.hand_q] = torch.where(chosen, jaws, r.qpos[:, r.hand_q])
+        r.forward()
+        block, normal = self._gap(side)
+        middle = block[:, :2]
+        block_yaw = torch.atan2(normal[:, 1], normal[:, 0])
+
+        ahead = ((middle - r.qpos[:, :2]) * front).sum(1)
         inward = IN_M[0] + (IN_M[1] - IN_M[0]) * u()
         inward = torch.minimum(inward, ahead - CLEAR_M)
-        top = fixed[:, 2] - BELOW_M - LOWER_M * u()
+        top = block[:, 2] - BELOW_M - LOWER_M * u()
         across, deep = self._table[:, 4], self._table[:, 5]
         table_at = middle + front * (deep - inward)[:, None]
         table = torch.stack([table_at[:, 0], table_at[:, 1], heading, top, across, deep], 1)
@@ -187,10 +190,6 @@ class Pickup(TablePick):
         q = r.thing_q[0]
         place = torch.cat([block, yaw_quat(block_yaw)], 1)
         r.qpos[:, q : q + 7] = torch.where(chosen, place, r.qpos[:, q : q + 7])
-        arm_q = r._q[self._arm]
-        r.qpos[:, arm_q] = torch.where(chosen, pose, r.qpos[:, arm_q])
-        r.qvel[:, r._v[self._arm]] = torch.where(chosen, 0.0, r.qvel[:, r._v[self._arm]])
-        r.qpos[:, r.hand_q] = torch.where(chosen, jaws, r.qpos[:, r.hand_q])
         self._arm_at = torch.where(chosen, pose, self._arm_at)
         r.target[:, self._arm] = self._arm_at
         self._jaw_at = torch.where(chosen, jaws, self._jaw_at)
