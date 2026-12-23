@@ -10,7 +10,6 @@ import tomllib
 from pathlib import Path
 
 import torch
-
 from training.gpu.copy_stairs import Senses
 from training.gpu.robots import DECISION_HZ, Network
 from training.gpu.stairs import MOST

@@ -14,7 +14,6 @@ task = "practice.pickup:Pickup"
 from typing import Any
 
 import torch
-
 from training.gpu import preflight
 from training.gpu.table import IN_M, TablePick, width_m, yaw_quat
 

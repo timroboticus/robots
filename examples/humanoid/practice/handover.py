@@ -11,7 +11,6 @@ from pathlib import Path
 
 import torch
 from practice.crouch import top
-
 from training.gpu.copy_stairs import Senses
 from training.gpu.robots import DECISION_HZ, Network
 from training.gpu.stairs import MOST

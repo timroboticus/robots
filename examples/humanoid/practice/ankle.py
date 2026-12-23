@@ -5,7 +5,6 @@ that stubs an edge, a hard landing). For any practice on `Agility`: add `"ankle"
 from typing import Any
 
 import torch
-
 from training.gpu import preflight
 
 EASY_NM, BREAKS_NM = 12.0, 16.0

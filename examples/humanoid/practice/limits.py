@@ -11,7 +11,6 @@ from typing import Any
 
 import mujoco as mj
 import numpy as np
-
 from training.gpu.robots import Roles, host_model
 
 FRICTION = 0.45

@@ -10,7 +10,6 @@ from typing import Any
 import torch
 from practice import ankle
 from practice.layouts import load
-
 from training.gpu import preflight
 from training.gpu.agility import GAPS, WIDE_M, Agility
 from training.gpu.layout import mirrored as mirrored
