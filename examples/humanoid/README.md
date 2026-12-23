@@ -330,6 +330,12 @@ The mugs weigh 350 g and are wider than the jaw with their handles: not tried.
 - `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel. A foot
   that swings towards an edge has to clear it. A student that copies it learns the moments near an edge three
   times as hard (`matters`).
+- `motions.py`, `mocap.py`: recorded human motion (walking, turning, standing, picking up, carrying, squatting,
+  rough ground) from the CMU Graphics Lab Motion Capture Database, fitted to a robot's body for a motion prior or
+  for tracking: `python -m practice.motions --robot ROBOT.json --out DIR` downloads the clips, solves trunk and
+  joints at 50 Hz, moves the hips until the planted feet can hold the robot, drops what the motors can't do by
+  inverse dynamics, and writes `NAME.npz` (25 Hz), `hz50/`, mirrored copies, `index.json`, `CREDITS.md` (the
+  terms: free to use and to pass on, not to be sold as data) and a strip of pictures per clip.
 - `look.py`: measures a network's walk on level ground at 0.4 to 1.6 m/s (distance to the curves,
   knee under the trunk, heel-first landings, arm against leg, left against right, step length and rate, energy,
   flight) and draws a strip of pictures from the side.
