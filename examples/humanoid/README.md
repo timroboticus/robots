@@ -67,6 +67,8 @@ should stand in; `a+b` in an exam is a lane of both. From easy to hard:
 | `playground` | ten of these in a row, drawn anew for each course | 21 / 11 / 0 | 6 / 0 / 0 |
 | `warehouse` | a parcel from a low table, past mats and a pallet, onto another table | 46 / 47 / 41 | 46 / 45 / 45 |
 | `pickup`, `dropoff` | the two tables on their own, with any stations between: `pickup+carpet+dropoff` | 50 / 50 / 50 | 50 / 50 / 50 |
+| `box` | a box for two hands, 0.3 to 1 kg, from a table of 0.35 to 0.6 m onto another or onto a mark on the floor, 2 to 4 m on | not carried | not carried |
+| `floor` | a thing like the parcel that stands on the floor, to put on a table 2 to 3 m on | not carried | not carried |
 
 Passed of 50 tries each, at 0.8 m/s, without a fall, on seeds that nothing was tuned on.
 
@@ -104,6 +106,50 @@ Two things about these numbers:
 - The ankle pitch motors are the weak part. In the exam 3.2 parts broke per 100 m, falls included (`agility` 4.0),
   nearly all of them ankles. Some of that is over-counted, see ADR 0056. Damage has no effect on the robot here.
 - At the warehouse only `walk` can carry, and a script moves the arm, not a network.
+
+## One network for the whole body
+
+`--network whole` gives every joint to one network: legs, arms, jaws and head, 26 in all. No script and no
+conductor then: `src/carry.rs` is not used, and nothing follows the lane. The file is `networks/whole.bin`, any
+`networks/whole*.bin` by its name, or `--network whole:FILE`; it is a `policy.bin` with 2884 inputs and 26 outputs,
+and one of another size is refused with those numbers. What it sees and how its actions move the joints is the
+`whole` row of robots-gym's contract (its README, under `SimConfig.observation_row`).
+
+```sh
+cargo run --release -- --exam w.json --arena warehouse,pickup+dropoff --levels 0,0.5,1 --network walk,whole   # table to table, with the script to compare
+cargo run --release -- --exam b.json --arena box --levels 0,0.5,1 --network whole                             # a box, two hands
+cargo run --release -- --exam f.json --arena floor --levels 0,0.5,1 --network whole                           # from the floor
+cargo run --release -- --exam r.json --arena pickup+kerbs+dropoff,pickup+carpet+dropoff,pickup+ramps+dropoff,pickup+slabs+dropoff,pickup+planks+dropoff --network walk,whole
+cargo run --release -- --replay try.mp4 --arena box --level 0.5 --seeds 1000003 --network whole
+cargo run --release -- --dump ticks.json --arena warehouse --seeds 1000000 --network whole --ticks 50
+cargo run --release -- --tiny networks/whole.bin [--scale 0.02]
+python -m practice.carried w.json b.json f.json r.json
+```
+
+- **The goal.** The robot is told where the thing is and where it should end: each ahead, left and up from its
+  trunk. With `--goal once` (the default) it is told once for each thing, at the start, and again after it got up
+  from a fall; from then on it reckons both itself, turning as its gyroscope says and moving over the lower of its
+  feet. That drifts: after 4 m with turns the thing was 8 to 23 cm from where the robot believed it (robots-gym,
+  `it_reckons_where_it_is`). With `--goal always` it is told at every step from the simulator's truth, each of the
+  two places wrong by up to 10 cm, the same error for the whole try: a robot that knew where it is that well would
+  need more than its legs and gyroscope for it, which this one does not have.
+- **Passed** means: every thing lies on what it should stand on, within 5 cm of its mark (a box 8 cm), nothing of
+  the robot touches it, all that for 1 s, and the robot never fell. The try ends there, wherever the robot stands.
+  After a fall it gets up with its own network and goes on, up to three times; `finished` then says whether the
+  things got to their places all the same. With `walk` at the tables the script carries, and the try passes as
+  before, behind the last station.
+- **The record** of every try with something to carry, whoever carries: `things`, of each thing `lifted` (ever 3 cm
+  above where it stood), `gripped` (ever both pads of a gripper on it; a box, a finger of each hand), `dropped`
+  (after it was lifted, it fell at 0.5 m/s or faster with nothing of the robot on it), `off` (how far from its
+  mark it ended, level, m) and `there`; and for the try `lifted` and `gripped` (every thing), `dropped` (any) and
+  `off_m` (the farthest). `practice.carried` sums them up with Wilson's range.
+- `--dump` writes the first decisions of a try: every number that the network got, what it answered and what each
+  joint was then told, with the joints' names, starts and ends. Feed the same inputs to the same file elsewhere, or
+  build the same rows, and compare. `--tiny` writes a network of one layer to try things with: it answers
+  nothing, or with `--scale` anything.
+- A network that answers nothing holds every joint where it is, and the robot topples backwards after about a
+  second and a half: standing still needs balance.
+- `box` and `floor` have no script: with another network the robot walks past, and the try doesn't pass.
 
 ## The conductor
 
@@ -168,7 +214,8 @@ python -m practice.compare exam.json --old agility --new conductor
 - `--picture` draws an arena without a window or a graphics card: boxes, the path as dots, red where the floor is
   out of bounds.
 - `--export` writes the stations of boxes that don't move for the practice on the graphics card, so that they
-  exist once. `practice/layouts.py` reads the file and has its format.
+  exist once, and the stations with something to carry: their tables, things and marks with sizes and masses.
+  `practice/layouts.py` reads the first and has the format of both.
 - `practice.compare` (with the training module's Python) compares two networks try by try: passed with Wilson's
   95 % range, and the seeds won and lost.
 

@@ -170,6 +170,8 @@ impl Watch {
         let open = self.tasks.iter().position(|task| !task.there(world));
         let now = open.unwrap_or(self.tasks.len() - 1);
         let task = &self.tasks[now];
+        // Before the first step nothing has its place yet.
+        world.resource::<Physics>().body_velocity(task.thing)?;
         let truth = |wrong: [Vec3; 2]| Goal {
             thing_m: Goal::from_trunk(trunk, task.at(world) + wrong[0]),
             place_m: Goal::from_trunk(trunk, task.to + wrong[1]),

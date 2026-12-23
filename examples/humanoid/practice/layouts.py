@@ -30,6 +30,33 @@ sideslope, zigzag, bars, tunnel, leap, slalom, corridor. The shape of a station 
 seed, its measures on the level, so the same seed at another level is the same station, easier or
 harder.
 
+Beside `stations`, the file has the stations with something to carry, which `load` here does not
+read:
+
+    {"lead_m": [1.0, 1.4], "between_m": 1.0, "seed_step": 7919, "floor_friction": 0.7,
+     "carrying": {NAME: {"layouts": [CARRY, ...]}, ...}}
+
+    CARRY = LAYOUT, without the limit of 24 boxes, and
+            "what": ["table" | "shelf" | "mat" | "pallet", ...],   one for each box
+            "friction": [number, ...],                             one for each box
+            "thing": {"name": "parcel" | "box" | "floor",
+                      "at": [x, y, z],          its middle as it stands at first
+                      "half": [hx, hy, hz],     half its size, in the same frame; it is not turned
+                      "kg": number, "friction": number,
+                      "both_hands": bool,       too wide for one gripper
+                      "within": metres from its mark, level, that still count} | null,
+            "mark": [x, y, z] | null             where the middle of its bottom should end
+
+NAME is one of warehouse, pickup, dropoff, box, floor. A `pickup` has no mark and a `dropoff` no
+thing: in a lane `pickup+...+dropoff` the thing goes to the mark of the next dropoff. A lane begins
+with `lead_m` of floor (drawn from the seed), has `between_m` of floor between two stations, and
+its station number i (from 0) has the seed of the lane plus i times `seed_step`. A thing is in its
+place when its middle is within `within` of the mark, level, its middle no higher than 1 cm above
+`mark` z + hz and no lower than 5 mm above `mark` z, and nothing of the robot touches it, for 1 s.
+The exam passes a try if that holds for every thing and the robot never fell. A `box` is 0.3 kg at
+level 0 and 1 kg at level 1; nothing else of these stations depends on the level but the mats of
+the warehouse.
+
 Changed 2026-12-23: bars and tunnel are clear from 1.05 m (level 0) down to 0.94 m (level 1), plus
 up to 3 cm by the seed; they were 0.80 to 0.62 m, lower than the motors can hold the robot.
 """

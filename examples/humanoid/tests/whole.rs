@@ -61,6 +61,14 @@ fn a_box_thrown_up_was_lifted_and_dropped() {
     app.finish();
     app.cleanup();
     let robot = begin(app.world_mut()).unwrap();
+    let goal = |app: &mut App| {
+        let world = app.world_mut();
+        let mut watch = world.remove_resource::<Watch>().unwrap();
+        let goal = watch.goal(world, robot);
+        world.insert_resource(watch);
+        goal
+    };
+    assert!(goal(&mut app).is_none());
     let run = |app: &mut App, steps: usize| {
         for _ in 0..steps {
             app.update();
@@ -73,6 +81,9 @@ fn a_box_thrown_up_was_lifted_and_dropped() {
     run(&mut app, 30);
     let task = app.world().resource::<Watch>().tasks[0].clone();
     assert!(!task.lifted && !task.dropped && !task.gripped);
+    let told = goal(&mut app).unwrap();
+    assert!(told.thing_m[0] > 1.0 && told.thing_m[1] > 0.3);
+    assert!(told.place_m[0] > told.thing_m[0] + 1.5);
     let mut physics = app.world_mut().resource_mut::<Physics>();
     physics.shove(task.thing, Vec3::Y * 2.0);
     run(&mut app, 60);
