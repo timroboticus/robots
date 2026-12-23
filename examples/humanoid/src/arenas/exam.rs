@@ -157,10 +157,13 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         record.off = stepped_off || (aside - lane.path_at(along).0).abs() > OFF_M;
         record.far_m = record.far_m.max(along);
         record.time_s = step as f32 / TIMESTEP_HZ as f32;
-        if let Some(film) = film.as_mut().filter(|_| step % FILM_EVERY == 0) {
+        if let Some((film, _)) = film.as_mut().filter(|_| step % FILM_EVERY == 0) {
             film.push((along, crate::shapes(world)));
         }
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
+        if let Some((_, joints)) = film.as_mut() {
+            joints.push(moment(&circuit, record.time_s));
+        }
         let items = &circuit.health.items;
         damage.resize(items.len(), 0.0);
         for (item, before) in items.iter().zip(&mut damage) {
@@ -207,10 +210,52 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
 /// Steps between two pictures of a replay: 15 a second.
 const FILM_EVERY: usize = 4;
 /// How far along the lane the robot is, and every shape that moves, in the world.
-type Film = Vec<(f32, Vec<Solid>)>;
+type Film = (Vec<(f32, Vec<Solid>)>, Vec<String>);
+
+/// A line of JSON: the computer's last command with when it was made and how long it took, and every joint's
+/// measured angle and speed and its motor's torque, by the names of its drive and motor.
+fn moment(circuit: &Circuit, time_s: f32) -> String {
+    let name = |part: &usize| &circuit.netlist.parts[*part].0;
+    let list = |values: &[f32]| {
+        let values: Vec<String> = values.iter().map(|v| format!("{v:.4}")).collect();
+        values.join(",")
+    };
+    let state = &circuit.state;
+    let computers = state.computers.values().filter_map(|c| {
+        let (command, made) = c.command.as_ref()?;
+        let numbers = list(command);
+        Some(format!(
+            r#""command":[{numbers}],"made":{made:.4},"latency":{:.4}"#,
+            c.latency_s
+        ))
+    });
+    let joints = state.joints.iter().map(|(part, j)| {
+        let numbers = list(&[j.angle_rad, j.velocity_rad_s]);
+        format!(r#""{}":[{numbers}]"#, name(part))
+    });
+    let motors = state
+        .motors
+        .iter()
+        .map(|(part, m)| format!(r#""{}":{:.4}"#, name(part), m.torque_nm));
+    let ages = state
+        .command_age_s
+        .iter()
+        .map(|(part, age)| format!(r#""{}":{age:.4}"#, name(part)));
+    let (joints, motors, ages): (Vec<_>, Vec<_>, Vec<_>) =
+        (joints.collect(), motors.collect(), ages.collect());
+    let computers: Vec<_> = computers.collect();
+    format!(
+        r#"{{"time":{time_s:.4},{},"joints":{{{}}},"torques":{{{}}},"ages":{{{}}}}}"#,
+        computers.join(","),
+        joints.join(","),
+        motors.join(","),
+        ages.join(",")
+    )
+}
 
 /// One try again, drawn from the side with the robot as it really is: a film if `file` ends in `.mp4` (needs
-/// ffmpeg), else the last 12 pictures before its end, 0.13 s apart, on one sheet.
+/// ffmpeg), what its joints do at every step if in `.jsonl`, else the last 12 pictures before its end, 0.13 s
+/// apart, on one sheet.
 pub fn replay(of: &Try, networks: &Path, mps: f32, file: &Path) -> Result<Record, String> {
     const VIEW_M: f32 = 1.8;
     let mut app = headless_app(0);
@@ -218,7 +263,7 @@ pub fn replay(of: &Try, networks: &Path, mps: f32, file: &Path) -> Result<Record
         .insert_resource(humanoid()?);
     app.finish();
     app.cleanup();
-    let mut film = Film::new();
+    let mut film = Film::default();
     let record = one(&mut app, of, mps, Some(&mut film))?;
     let names: Vec<String> = of.arena.split('+').map(String::from).collect();
     let drawing = Drawing::of(&Arena::new(&names, of.seed, of.level)?, false);
@@ -230,6 +275,11 @@ pub fn replay(of: &Try, networks: &Path, mps: f32, file: &Path) -> Result<Record
         drawing.view(along - VIEW_M / 2.0, VIEW_M, 2.0, &shapes)
     };
     let wrong = |e: String| format!("{}: {e}", file.display());
+    let (film, joints) = film;
+    if file.extension().is_some_and(|e| e == "jsonl") {
+        std::fs::write(file, joints.join("\n")).map_err(|e| wrong(e.to_string()))?;
+        return Ok(record);
+    }
     if file.extension().is_some_and(|e| e == "mp4") {
         let folder = file.with_extension("frames");
         std::fs::create_dir_all(&folder).map_err(|e| wrong(e.to_string()))?;

@@ -56,7 +56,8 @@ its boxes, the path as dots, red where the floor is out of bounds, and something
 
 `--replay FILE.png --arena hurdles --level 1 --seeds 1000000 --network agility` runs that one try of the exam again
 and draws its last 12 moments, 0.13 s apart, with the robot as it really stands; `FILE.mp4` is the whole try as a
-film (needs ffmpeg). `python -m practice.compare EXAM.json --old agility --new NAME` (with the training module's
+film (needs ffmpeg), `FILE.jsonl` what every joint does at each step: the command, angles, speeds and torques.
+`python -m practice.compare EXAM.json --old agility --new NAME` (with the training module's
 Python) compares two networks try by try: passed with Wilson's 95 % range, and the seeds won and lost.
 
 ## The conductor
