@@ -2163,25 +2163,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crossbeam-deque"
-version = "0.8.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a"
-dependencies = [
- "crossbeam-epoch",
- "crossbeam-utils",
-]
-
-[[package]]
-name = "crossbeam-epoch"
-version = "0.9.21"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d"
-dependencies = [
- "crossbeam-utils",
-]
-
-[[package]]
 name = "crossbeam-queue"
 version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2384,23 +2365,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "engine"
-version = "0.15.0"
-source = "git+https://github.com/timroboticus/engine?tag=v0.15.0#9a099cdb632e3677ce302b13b03aec023576a14e"
-dependencies = [
- "bevy",
- "bytemuck",
- "mujoco-rs",
- "pollster",
- "rand 0.9.5",
- "rand_chacha",
- "rand_distr 0.5.1",
- "ron",
- "serde",
- "wgpu",
 ]
 
 [[package]]
@@ -2615,11 +2579,11 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "framework"
-version = "0.13.0"
-source = "git+https://github.com/timroboticus/framework?tag=v0.13.0#a96b01f36e3c5f34916112076449363294f2e9fd"
+version = "0.14.0"
+source = "git+https://github.com/timroboticus/framework?tag=v0.14.0#f9542e179aab52c8498f85384a16950c3bb8d6c4"
 dependencies = [
  "bevy",
- "engine 0.15.0",
+ "engine",
  "ron",
  "serde",
 ]
@@ -2932,12 +2896,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "heck"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2981,11 +2939,12 @@ name = "humanoid"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "engine 0.16.0",
+ "engine",
+ "framework",
  "image",
- "objects 0.8.0",
+ "objects",
  "ort",
- "parts 0.14.0",
+ "parts",
  "rand 0.9.5",
  "rand_chacha",
  "robots-gym",
@@ -3778,22 +3737,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "numpy"
-version = "0.30.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa0b9111761885449e894981fa8051dcf69e0bd114aecbd4bcdd830b6be4ed92"
-dependencies = [
- "libc",
- "ndarray",
- "num-complex",
- "num-integer",
- "num-traits",
- "pyo3",
- "pyo3-build-config",
- "rustc-hash 2.1.5",
-]
-
-[[package]]
 name = "objc-sys"
 version = "0.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4091,26 +4034,11 @@ dependencies = [
 
 [[package]]
 name = "objects"
-version = "0.7.0"
-source = "git+https://github.com/timroboticus/objects?tag=v0.7.0#b268e53ca820dcda5600d30d91321d463e36eb0a"
-dependencies = [
- "bevy",
- "engine 0.15.0",
- "gltf",
- "image",
- "rand 0.9.5",
- "rand_chacha",
- "ron",
- "serde",
-]
-
-[[package]]
-name = "objects"
 version = "0.8.0"
 source = "git+https://github.com/timroboticus/objects?tag=v0.8.0#bce46beeb60368767e74ca426b31d5d746628445"
 dependencies = [
  "bevy",
- "engine 0.16.0",
+ "engine",
  "gltf",
  "image",
  "rand 0.9.5",
@@ -4310,18 +4238,10 @@ dependencies = [
 
 [[package]]
 name = "parts"
-version = "0.13.0"
-source = "git+https://github.com/timroboticus/parts?tag=v0.13.0#f68ce7eaa36032aac2e1b7de0bbaefc0b290941d"
-dependencies = [
- "engine 0.15.0",
-]
-
-[[package]]
-name = "parts"
 version = "0.14.0"
 source = "git+https://github.com/timroboticus/parts?tag=v0.14.0#a5caa1283806ebdcf755fbb8a244d3cdd8965a4c"
 dependencies = [
- "engine 0.16.0",
+ "engine",
 ]
 
 [[package]]
@@ -4512,63 +4432,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
 
 [[package]]
-name = "pyo3"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "229ca13b8a15bb0d1487b81ab975bfcd97513416499a8312011b6036e42e0de4"
-dependencies = [
- "libc",
- "once_cell",
- "portable-atomic",
- "pyo3-build-config",
- "pyo3-ffi",
- "pyo3-macros",
-]
-
-[[package]]
-name = "pyo3-build-config"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70130e2b6dd1ee589a8788026a429561ca5c40fa7a2fa7914c2282eddae24700"
-dependencies = [
- "target-lexicon",
-]
-
-[[package]]
-name = "pyo3-ffi"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e7ff73c555c286d212d4ce7e5fbda845a973c4f61bd5f160f5f2c3c2a04d1c4"
-dependencies = [
- "libc",
- "pyo3-build-config",
-]
-
-[[package]]
-name = "pyo3-macros"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c46d2e5862c7bb8207e3b639f713dda3c499933444784154c11d013c5a691b60"
-dependencies = [
- "proc-macro2",
- "pyo3-macros-backend",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "pyo3-macros-backend"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b89f066f2ae72a2aef52d1537ca2fcd104440ebfadee06e97aa90738a25b9b"
-dependencies = [
- "heck",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4706,26 +4569,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
 
 [[package]]
-name = "rayon"
-version = "1.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"
-dependencies = [
- "either",
- "rayon-core",
-]
-
-[[package]]
-name = "rayon-core"
-version = "1.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
-dependencies = [
- "crossbeam-deque",
- "crossbeam-utils",
-]
-
-[[package]]
 name = "read-fonts"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4822,20 +4665,17 @@ dependencies = [
 
 [[package]]
 name = "robots-gym"
-version = "0.10.0"
-source = "git+https://github.com/timroboticus/robots-gym?tag=v0.10.0#92b6c6a65bbfa5ad73ca2fb8c04560d7ae35dd71"
+version = "0.11.0"
+source = "git+https://github.com/timroboticus/robots-gym?tag=v0.11.0#7494a8b6ccd708d83c9f2f63296b4cde76468e4e"
 dependencies = [
  "bevy",
- "engine 0.15.0",
+ "engine",
  "framework",
- "numpy",
- "objects 0.7.0",
- "parts 0.13.0",
- "pyo3",
+ "objects",
+ "parts",
  "rand 0.9.5",
  "rand_chacha",
  "rand_distr 0.5.1",
- "rayon",
  "ron",
  "serde",
 ]
@@ -5326,12 +5166,6 @@ dependencies = [
  "libc",
  "xattr",
 ]
-
-[[package]]
-name = "target-lexicon"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
 name = "tempfile"

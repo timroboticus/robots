@@ -9,7 +9,7 @@ engine = { git = "https://github.com/timroboticus/engine", tag = "v0.16.0" }
 parts = { git = "https://github.com/timroboticus/parts", tag = "v0.14.0" }
 objects = { git = "https://github.com/timroboticus/objects", tag = "v0.8.0" }
 # Without its Python bindings.
-robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.10.0", default-features = false }
+robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.11.0", default-features = false }
 # For the robot's roles: which links are its feet. The tag that robots-gym has.
 framework = { git = "https://github.com/timroboticus/framework", tag = "v0.14.0" }
 bevy = { version = "0.20.1", default-features = false }
