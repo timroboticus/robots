@@ -14,10 +14,10 @@ flat = 0.2
 layouts_file = "layouts.json"
 # The share that starts from standing right before its station.
 near = 0.5
-# The share whose actions come a decision late, and the least share of its torque that a robot gets:
-# what a student in the example's own simulator has to live with.
-late = 0.3
-weak = 0.8
+# The least share of its torque that a robot gets: the example's own simulator needs a quarter more torque for
+# the same walk. `late` is the share whose actions come a decision late, which that simulator has none of.
+late = 0.0
+weak = 0.7
 
 # Robots per station, 1 for the others: most where toes hit edges.
 [env.shares]
