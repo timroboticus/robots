@@ -157,7 +157,8 @@ python -m practice.compare exam.json --old agility --new conductor
 At a `warehouse` a script does the job (`src/carry.rs`), not a network: the left forearm is held ahead, the jaw
 closes on the parcel, and the walking network carries it at 0.6 m/s. The script reads the places of the parcel,
 the tables and its own hand from the simulator, not from the camera. Only `walk` bears the arm: with `agility` or
-`stairs` it fell in all 24 tries, about 5 s in, when the arm came up. So `walk` has the legs from the step to
+`stairs` it fell in all 24 tries, about 5 s in, when the arm came up; with `terrain` none of 24 reached the
+parcel (16 fell, 8 left the lane) and with `human` 22 of 24 fell. So `walk` has the legs from the step to
 the first table until the arm is back at its side, for which the robot stands 1 s; before and after, the network
 is the one chosen, or the conductor's. With the conductor and hurdles behind the tables, `warehouse+hurdles`
 passed 13 of 16 and `pickup+dropoff+hurdles` 12 (level 0.5, seeds from 2 000 000; hurdles alone 14). The exam passes if the parcel ends on the
