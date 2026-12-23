@@ -8,6 +8,7 @@ python -m robots_gym.get humanoid                       # once: its body
 cargo run --release                                     # the course, with agility.bin
 cargo run --release -- --level 1 --arena hurdles,gaps   # harder, and only these stations
 cargo run --release -- --arena playground --course 7    # a mix of ten stations, new for each seed
+cargo run --release -- --tour                           # every arena in turn, about 15 s each, with the conductor
 cargo run --release -- --network path/to/policy.bin     # a network of yours
 cargo run --release -- --vision path/to/yolo26n.onnx    # things beside the lane, and a detector
 cargo run --release -- --headless 20 --network walk     # no window: how far it gets, each second
@@ -21,7 +22,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
-| R, N | This course again, the next one |
+| R, N | This course again, the next one (in a tour: the next arena) |
 
 ## Arenas
 

@@ -1,5 +1,5 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
-//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS]`, or `--export FILE --seeds A..B`, or
+//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour]`, or `--export FILE --seeds A..B`, or
 //! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay FILE.png|FILE.mp4 --arena NAME
 //! --level L --seeds SEED --network NAME` of one try.
 
@@ -14,11 +14,11 @@ use engine::prelude::*;
 use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
-use humanoid::conductor::Unstick;
+use humanoid::conductor::{CONDUCTOR, Unstick};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
-use robots_gym::{Brain, Legs};
+use robots_gym::{Brain, Legs, Mode};
 
 const DIGITS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -184,6 +184,18 @@ fn main() {
             arenas: Course::named(arg("--arena").or(arg("--station")).as_deref()),
         });
 
+    if std::env::args().any(|a| a == "--tour") {
+        let arenas = exam::all();
+        let mut networks = app.world_mut().resource_mut::<Networks>();
+        networks.pick(arg("--network").as_deref().unwrap_or(CONDUCTOR));
+        app.world_mut().resource_mut::<Course>().arenas = vec![arenas[0].clone()];
+        app.insert_resource(Tour {
+            arenas,
+            now: 0,
+            time_s: 0.0,
+            done_s: 0.0,
+        });
+    }
     if vision {
         app.insert_resource(Things(or_exit(Objects::load(&default_folder()))));
     }
@@ -385,16 +397,50 @@ fn look(
 /// N: the next course. R: this one again.
 fn new_course(world: &mut World) {
     let keys = world.resource::<ButtonInput<KeyCode>>();
-    let (next, again) = (
+    let (mut next, again) = (
         keys.just_pressed(KeyCode::KeyN),
         keys.just_pressed(KeyCode::KeyR),
     );
+    if let Some(name) = tour(world, next) {
+        world.resource_mut::<Course>().arenas = vec![name];
+        next = true;
+    }
     if next {
         world.resource_mut::<Course>().seed += 1;
     }
     if next || again {
         restart(world);
     }
+}
+
+/// `--tour`: one arena after another by itself, each for about 15 s.
+#[derive(Resource)]
+struct Tour {
+    arenas: Vec<String>,
+    now: usize,
+    /// Since this arena began, and since the robot is over its goal or down.
+    time_s: f32,
+    done_s: f32,
+}
+
+/// The arena to go on with, if the tour is on and this one is over or `skip` says so.
+fn tour(world: &mut World, skip: bool) -> Option<String> {
+    let dt = world.resource::<Time>().delta_secs();
+    let lane = world.get_resource::<Lane>()?.0.clone();
+    let mut robots = world.query::<(&Transform, &Brain)>();
+    let (at, brain) = robots.single(world).ok()?;
+    let over = lane.along_aside(at.translation.xz()).0 > lane.length_m - 0.3;
+    let done = over || matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
+    let mut tour = world.get_resource_mut::<Tour>()?;
+    tour.time_s += dt;
+    tour.done_s = if done { tour.done_s + dt } else { 0.0 };
+    // A long lane gets the time to walk it.
+    if !skip && tour.done_s < 2.0 && tour.time_s < (lane.length_m / 0.5).max(15.0) {
+        return None;
+    }
+    tour.now = (tour.now + 1) % tour.arenas.len();
+    (tour.time_s, tour.done_s) = (0.0, 0.0);
+    Some(tour.arenas[tour.now].clone())
 }
 
 /// A number key switches to that network. A file is read again each time.
@@ -506,8 +552,9 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   R: again   N: next course",
+        "{}\n{}: {:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   R: again   N: next course",
         list.join("\n"),
+        course.arenas.join(", "),
         brain.mode(),
         course.seed,
         course.level,
