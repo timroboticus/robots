@@ -18,7 +18,7 @@ use humanoid::conductor::{CONDUCTOR, Unstick};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
-use robots_gym::{Brain, Legs, Mode};
+use robots_gym::{Brain, Legs, Mode, Orders};
 
 const DIGITS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -509,10 +509,12 @@ fn drive(
         } else {
             by_hand
         };
-        let mut command = Brain::command(legs, speeds);
-        command[4] = head[0];
-        command[5] = if head[1] == 0.0 { HEAD } else { head[1] };
-        circuit.send_command(command);
+        let orders = Orders {
+            speeds,
+            head: [head[0], if head[1] == 0.0 { HEAD } else { head[1] }],
+            ..default()
+        };
+        circuit.send_command(brain.orders(legs, &orders));
     }
 }
 

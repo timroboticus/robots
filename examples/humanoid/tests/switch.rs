@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use engine::prelude::*;
 use humanoid::{Course, Lane, Networks, begin, follow, humanoid};
-use robots_gym::{Brain, Mode, robots};
+use robots_gym::{Brain, Mode, Orders, robots};
 
 #[test]
 fn it_goes_on_with_another_network() {
@@ -36,8 +36,15 @@ fn it_goes_on_with_another_network() {
             let world = app.world_mut();
             let at = *world.get::<Transform>(robot).unwrap();
             let speeds = follow(&world.resource::<Lane>().0, &at, 0.5);
-            let mut circuit = world.get_mut::<Circuit>(robot).unwrap();
-            circuit.send_command(Brain::command(&legs, speeds));
+            let orders = Orders {
+                speeds,
+                ..default()
+            };
+            let command = world.get::<Brain>(robot).unwrap().orders(&legs, &orders);
+            world
+                .get_mut::<Circuit>(robot)
+                .unwrap()
+                .send_command(command);
             app.update();
         }
         let world = app.world();
