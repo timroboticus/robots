@@ -237,3 +237,7 @@ class Terrain(Human):
             preflight.lift(self.robots, 0.03)
 
         return inherited | {"clearance": before_an_edge}
+
+    def matters(self) -> torch.Tensor:
+        """For a student that copies: the moments near an edge count three times."""
+        return torch.where(self._rough & ~self._flat, 3.0, 1.0)
