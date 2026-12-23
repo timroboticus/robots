@@ -14,6 +14,6 @@ tasks:
       - cargo fmt --all
 
   run:
-    desc: "Run the humanoid (pass -- --course N --level 0-1 --station NAME --network NAME|FILE)"
+    desc: "Run the humanoid (pass -- --course N --level 0-1 --arena NAME --network NAME|FILE)"
     cmds:
       - cargo run --release -- {{.CLI_ARGS}}

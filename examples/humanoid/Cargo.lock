@@ -2982,9 +2982,12 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "engine 0.16.0",
+ "image",
  "objects 0.8.0",
  "ort",
  "parts 0.14.0",
+ "rand 0.9.5",
+ "rand_chacha",
  "robots-gym",
 ]
 

@@ -1,7 +1,9 @@
-//! `cargo run --release -- [--course N] [--level 0-1] [--station NAME] [--network NAME|FILE] [--speed M/S]
-//! [--vision [MODEL.onnx]] [--headless SECONDS]`
+//! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
+//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour]`, or `--export FILE --seeds A..B`, or
+//! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay FILE.png|FILE.mp4 --arena NAME
+//! --level L --seeds SEED --network NAME` of one try.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use bevy::asset::RenderAssetUsages;
@@ -9,10 +11,15 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
+use humanoid::arenas::export::export;
+use humanoid::arenas::picture::picture;
+use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
+use humanoid::carry::Carrier;
+use humanoid::conductor::{CONDUCTOR, Unstick};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
-use humanoid::{Course, Lane, Networks, Things, begin, follow, humanoid};
+use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
-use robots_gym::{Brain, Legs};
+use robots_gym::{Brain, Legs, Mode, Orders};
 
 const DIGITS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -30,8 +37,6 @@ const DIGITS: [KeyCode; 9] = [
 #[derive(Resource)]
 struct Speed(f32);
 
-/// Where the head looks by itself: about 12 degrees down. It rests at 30, and 1 is 30 up.
-const HEAD: f32 = 0.3;
 /// Pictures per second for the detector. The robot's own computer isn't charged for it.
 const VISION_HZ: f32 = 30.0;
 
@@ -68,9 +73,96 @@ fn or_exit<T>(result: Result<T, String>) -> T {
     })
 }
 
+/// `A..B`, a number for one seed, or `default`.
+fn seeds(default: std::ops::Range<u64>) -> std::ops::Range<u64> {
+    let Some(seeds) = arg("--seeds") else {
+        return default;
+    };
+    let number = |s: &str| s.parse::<u64>().expect("--seeds needs A..B");
+    match seeds.split_once("..") {
+        Some((from, to)) => number(from)..number(to),
+        None => number(&seeds)..number(&seeds) + 1,
+    }
+}
+
+/// `--exam FILE [--arena NAME,NAME|all] [--levels 0.5,1] [--seeds A..B] [--network NAME,NAME] [--jobs N]`: each
+/// arena is tried alone; `a+b` is a lane of both.
+fn examine(file: &str, networks: &Path) {
+    let split = |name: &str, default: &str| -> Vec<String> {
+        let list = arg(name).unwrap_or_else(|| default.into());
+        list.split(',').map(String::from).collect()
+    };
+    let mut arenas = split("--arena", "all");
+    if arenas == ["all"] {
+        arenas = exam::all();
+    }
+    let seeds = seeds(EXAM_SEEDS..EXAM_SEEDS + 20);
+    assert!(
+        seeds.start >= EXAM_SEEDS,
+        "exams have seeds from {EXAM_SEEDS}"
+    );
+    let mut tries = Vec::new();
+    for network in split("--network", "agility") {
+        for arena in &arenas {
+            for level in split("--levels", "0.5,1") {
+                let level = level.parse().expect("--levels needs numbers");
+                tries.extend(seeds.clone().map(|seed| exam::Try {
+                    arena: arena.clone(),
+                    level,
+                    seed,
+                    network: network.clone(),
+                }));
+            }
+        }
+    }
+    let (mps, jobs) = (number("--speed", 0.8), number("--jobs", 6.0) as usize);
+    let records = or_exit(exam::exam(&tries, networks, mps, jobs));
+    let report = exam::report(&records);
+    or_exit(std::fs::write(file, &report).map_err(|e| format!("{file}: {e}")));
+    let summary = report.split("\"tries\"").next().unwrap_or_default();
+    println!("{summary}");
+}
+
 fn main() {
+    if let Some(file) = arg("--export") {
+        let seeds = seeds(0..1000);
+        assert!(
+            seeds.end <= EXAM_SEEDS,
+            "seeds from {EXAM_SEEDS} are for exams"
+        );
+        or_exit(std::fs::write(&file, export(seeds)).map_err(|e| format!("{file}: {e}")));
+        return;
+    }
+    if let Some(file) = arg("--picture") {
+        let names = Course::named(arg("--arena").as_deref());
+        let (seed, level) = (number("--course", 5.0) as u64, number("--level", 0.5));
+        let arena = or_exit(Arena::new(&names, seed, level));
+        or_exit(
+            picture(&arena)
+                .save(&file)
+                .map_err(|e| format!("{file}: {e}")),
+        );
+        return;
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("networks");
+    let folder = arg("--networks").map_or(folder, PathBuf::from);
+    if let Some(file) = arg("--replay") {
+        let of = exam::Try {
+            arena: arg("--arena").unwrap_or_else(|| "hurdles".into()),
+            level: number("--level", 0.5),
+            seed: seeds(EXAM_SEEDS..EXAM_SEEDS + 1).start,
+            network: arg("--network").unwrap_or_else(|| "agility".into()),
+        };
+        let mps = number("--speed", 0.8);
+        let record = or_exit(exam::replay(&of, &folder, mps, Path::new(&file)));
+        println!("{}", record.json());
+        return;
+    }
+    if let Some(file) = arg("--exam") {
+        return examine(&file, &folder);
+    }
     let seed = number("--course", 5.0) as u64;
-    let mut networks = Networks::find(&Path::new(env!("CARGO_MANIFEST_DIR")).join("networks"));
+    let mut networks = Networks::find(&folder);
     let vision = std::env::args().any(|a| a == "--vision");
     if vision {
         networks.pick("lookout");
@@ -90,15 +182,28 @@ fn main() {
         .insert_resource(Course {
             seed,
             level: number("--level", 0.5),
-            stations: arg("--station").map(|s| s.split(',').map(String::from).collect()),
+            arenas: Course::named(arg("--arena").or(arg("--station")).as_deref()),
         });
 
+    if std::env::args().any(|a| a == "--tour") {
+        let arenas = exam::all();
+        let mut networks = app.world_mut().resource_mut::<Networks>();
+        networks.pick(arg("--network").as_deref().unwrap_or(CONDUCTOR));
+        app.world_mut().resource_mut::<Course>().arenas = vec![arenas[0].clone()];
+        app.insert_resource(FromTheSide(true, None));
+        app.insert_resource(Tour {
+            arenas,
+            now: 0,
+            time_s: 0.0,
+            done_s: 0.0,
+        });
+    }
     if vision {
         app.insert_resource(Things(or_exit(Objects::load(&default_folder()))));
     }
 
     if let Some(seconds) = headless_s {
-        app.add_systems(FixedPreUpdate, drive);
+        app.add_systems(FixedPreUpdate, (drive, carry).chain());
         app.finish();
         app.cleanup();
         let robot = or_exit(begin(app.world_mut()));
@@ -140,7 +245,9 @@ fn main() {
             preview: (!vision).then_some((960, 540)),
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
-        .add_systems(FixedPreUpdate, drive)
+        .init_resource::<FromTheSide>()
+        .add_systems(PostUpdate, beside.before(TransformSystems::Propagate))
+        .add_systems(FixedPreUpdate, (drive, carry).chain())
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
         .run();
 }
@@ -294,16 +401,104 @@ fn look(
 /// N: the next course. R: this one again.
 fn new_course(world: &mut World) {
     let keys = world.resource::<ButtonInput<KeyCode>>();
-    let (next, again) = (
+    let (mut next, again) = (
         keys.just_pressed(KeyCode::KeyN),
         keys.just_pressed(KeyCode::KeyR),
     );
+    if let Some(name) = tour(world, next) {
+        world.resource_mut::<Course>().arenas = vec![name];
+        next = true;
+    }
     if next {
         world.resource_mut::<Course>().seed += 1;
     }
     if next || again {
         restart(world);
     }
+}
+
+/// Whether the window shows the lane from the side instead of from behind the robot, and from where now. O
+/// changes it.
+#[derive(Resource, Default)]
+struct FromTheSide(bool, Option<Vec3>);
+
+/// Puts the window's camera beside the lane and a bit above, so far back that 2 m behind the robot and 4 m ahead
+/// fit. The narrower the window, the more it looks along the lane instead of across it, so that the station
+/// ahead stays in view.
+fn beside(
+    keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
+    lane: Option<Res<Lane>>,
+    windows: Query<&bevy::window::Window>,
+    robots: Query<&Transform, (With<Brain>, Without<Camera3d>)>,
+    mut side: ResMut<FromTheSide>,
+    mut cameras: Query<(&mut Transform, &Projection), With<Camera3d>>,
+) {
+    const SPAN_M: f32 = 6.0;
+    const MOST_M: f32 = 7.0;
+    if keys.just_pressed(KeyCode::KeyO) {
+        side.0 = !side.0;
+    }
+    let (Some(lane), Ok(window), Ok(robot)) = (lane, windows.single(), robots.single()) else {
+        return;
+    };
+    let Ok((mut camera, projection)) = cameras.single_mut() else {
+        return;
+    };
+    if !side.0 {
+        side.1 = None;
+        return;
+    }
+    let half = match projection {
+        Projection::Perspective(lens) => (lens.fov / 2.0).tan(),
+        _ => 0.41,
+    };
+    let wide = half * window.width() / window.height().max(1.0);
+    // Across the lane it must show the span, and the robot from head to foot.
+    let away = (SPAN_M / 2.0 / wide).max(1.3 / half).min(MOST_M);
+    let across = (away * wide / (SPAN_M / 2.0)).min(1.0);
+    let frame = lane.0.start_pose();
+    let (ahead, right) = (frame.rotation * Vec3::NEG_Z, frame.rotation * Vec3::X);
+    let along = lane.0.along_aside(robot.translation.xz()).0;
+    let floor = lane.0.height_at(robot.translation.xz());
+    let focus = frame.translation + ahead * (along + 1.0) + Vec3::Y * (floor + 0.5);
+    let from = right * across - ahead * (1.0 - across * across).sqrt();
+    let desired = focus + from * away + Vec3::Y * (0.8 + 0.25 * away);
+    let blend = 1.0 - (-4.0 * time.delta_secs()).exp();
+    // Its own place: the engine's camera pulls behind the robot in every frame.
+    let place = side.1.unwrap_or(desired).lerp(desired, blend);
+    side.1 = Some(place);
+    *camera = Transform::from_translation(place).looking_at(focus, Vec3::Y);
+}
+
+/// `--tour`: one arena after another by itself, each for about 15 s.
+#[derive(Resource)]
+struct Tour {
+    arenas: Vec<String>,
+    now: usize,
+    /// Since this arena began, and since the robot is over its goal or down.
+    time_s: f32,
+    done_s: f32,
+}
+
+/// The arena to go on with, if the tour is on and this one is over or `skip` says so.
+fn tour(world: &mut World, skip: bool) -> Option<String> {
+    let dt = world.resource::<Time>().delta_secs();
+    let lane = world.get_resource::<Lane>()?.0.clone();
+    let mut robots = world.query::<(&Transform, &Brain)>();
+    let (at, brain) = robots.single(world).ok()?;
+    let over = lane.along_aside(at.translation.xz()).0 > lane.length_m - 0.3;
+    let done = over || matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
+    let mut tour = world.get_resource_mut::<Tour>()?;
+    tour.time_s += dt;
+    tour.done_s = if done { tour.done_s + dt } else { 0.0 };
+    // A long lane gets the time to walk it.
+    if !skip && tour.done_s < 2.0 && tour.time_s < (lane.length_m / 0.5).max(15.0) {
+        return None;
+    }
+    tour.now = (tour.now + 1) % tour.arenas.len();
+    (tour.time_s, tour.done_s) = (0.0, 0.0);
+    Some(tour.arenas[tour.now].clone())
 }
 
 /// A number key switches to that network. A file is read again each time.
@@ -340,6 +535,7 @@ fn drive(
     lane: Option<Res<Lane>>,
     mut robots: Query<(Entity, &Transform, &mut Circuit, &Brain)>,
     mut used: ResMut<Used>,
+    mut unstick: Local<(Unstick, Option<Entity>)>,
 ) {
     use KeyCode::*;
     let axis = |plus: [KeyCode; 2], minus: [KeyCode; 2]| {
@@ -356,21 +552,50 @@ fn drive(
     let head = [axis([KeyL; 2], [KeyJ; 2]), axis([KeyI; 2], [KeyK; 2])];
     for (robot, at, mut circuit, brain) in &mut robots {
         let along = lane.0.along_aside(at.translation.xz()).0;
-        let legs = networks.legs_at(&lane.0, along);
+        let (legs, share) = networks.plan(&lane.0, along, speed.0);
+        if unstick.1 != Some(robot) {
+            *unstick = (Unstick::default(), Some(robot));
+        }
+        let legs = if unstick.0.backs() { &Legs::Walk } else { legs };
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;
         }
         let speeds = if by_hand == [0.0; 3] {
-            follow(&lane.0, at, speed.0)
+            let speeds = follow(&lane.0, at, share * speed.0);
+            unstick.0.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32)
         } else {
             by_hand
         };
-        let mut command = Brain::command(legs, speeds);
-        command[4] = head[0];
-        command[5] = if head[1] == 0.0 { HEAD } else { head[1] };
-        circuit.send_command(command);
+        let orders = Orders {
+            speeds,
+            head: [head[0], if head[1] == 0.0 { HEAD } else { head[1] }],
+            ..default()
+        };
+        circuit.send_command(brain.orders(legs, &orders));
     }
+}
+
+/// At a warehouse the carrier says what the arm does, and where to go while it picks up and puts down.
+fn carry(world: &mut World) {
+    let Some((robot, legs)) = world.resource::<Used>().0.clone() else {
+        return;
+    };
+    let Some(mut carrier) = world.remove_resource::<Carrier>() else {
+        return;
+    };
+    if let (Some(at), Some(lane)) = (world.get::<Transform>(robot), world.get_resource::<Lane>()) {
+        let along = lane.0.along_aside(at.translation.xz()).0;
+        let mps = world.resource::<Speed>().0;
+        let share = world.resource::<Networks>().plan(&lane.0, along, mps).1;
+        let walk = follow(&lane.0, at, share * mps);
+        let orders = carrier.orders(world, robot, walk);
+        let command = world.get::<Brain>(robot).map(|b| b.orders(&legs, &orders));
+        if let (Some(command), Some(mut circuit)) = (command, world.get_mut::<Circuit>(robot)) {
+            circuit.send_command(command);
+        }
+    }
+    world.insert_resource(carrier);
 }
 
 fn spawn_caption(mut commands: Commands) {
@@ -409,8 +634,9 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   R: again   N: next course",
+        "{}\n{}: {:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course",
         list.join("\n"),
+        course.arenas.join(", "),
         brain.mode(),
         course.seed,
         course.level,
