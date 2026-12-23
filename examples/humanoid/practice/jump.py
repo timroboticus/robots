@@ -135,6 +135,13 @@ class Jump(Agility):
         tilt = torch.zeros(n, count, 2, device=device)
         return at, half, tilt, start + of("length"), start[:, None] + of("void")[:, 0]
 
+    def matters(self) -> torch.Tensor:
+        """For a student that copies: the moments from 0.4 m before the widest gap to 0.4 m behind
+        it count three times."""
+        along = self.robots.qpos[:, 1] - self._edge
+        near = (along > -0.4) & (along < self._wide + 0.4)
+        return torch.where(near & ~self._flat, 3.0, 1.0)
+
     def _wishes(self) -> torch.Tensor:
         wish = super()._wishes()
         some = torch.rand(self.num_envs, device=self.device)
