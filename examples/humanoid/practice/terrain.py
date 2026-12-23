@@ -13,37 +13,58 @@ from typing import Any
 
 import torch
 from tensordict import TensorDict
+from training.gpu import preflight
 from training.gpu.agility import BEYOND_M, STATIONS, tops
 from training.gpu.places import AWAY
 from training.gpu.robots import rotation
 from training.gpu.stairs import LOOK_RAD
 
 from practice import layouts
-from practice.human import Human
+from practice.human import DOWN_M, Human
 
 LEFT_OUT = ("crouch",)
 """Gaits of stations that another practice teaches."""
 AHEAD_M = 0.5
 """It aims at the point this far ahead on its path."""
-NEAR_M = 0.3
-"""Where a station begins for those that start right before it."""
+NEAR_M = (0.3, 1.0)
+"""Where a station begins for those that start from standing right before it."""
+EDGE_M = 0.02
+"""Ground this much higher ahead of a foot is an edge."""
+REACH_M = (0.05, 0.1, 0.15, 0.2)
+"""Where ahead of its toes a swinging foot looks for one."""
+CLEAR_M = 0.04
+"""How far over an edge ahead a swinging foot should be."""
 SLOW = ("balance",)
 """Stations with this gait are walked, not run."""
 
 
 class Terrain(Human):
-    SLABS = layouts.BOXES
+    """The student in the example's own simulator loses what the teacher here has: some robots get
+    their actions a decision late, and drives that are weaker than they say."""
 
-    def __init__(self, *args: Any, layouts_file: str, near: float = 0.25, **more: Any) -> None:
+    SLABS = layouts.BOXES
+    REWARD = Human.REWARD | {"clearance": -3.0}
+
+    def __init__(
+        self,
+        *args: Any,
+        layouts_file: str,
+        near: float = 0.5,
+        late: float = 0.3,
+        weak: float = 0.8,
+        **more: Any,
+    ) -> None:
         """`layouts_file`: what `--export` wrote. `near`: the share that starts from standing right
-        before its station."""
+        before its station. `late`: the share whose actions come a decision late. `weak`: the
+        least share of its torque limits that a robot gets."""
         every = layouts.load(os.path.expandvars(layouts_file))
         kept = {name: s for name, s in every.items() if s.gait not in LEFT_OUT}
         # The agility course's own first, in its order: the first is the sprint.
         self.STATIONS = tuple(
             [n for n in STATIONS if n in kept] + sorted(set(kept) - set(STATIONS))
         )
-        self._layouts, self._near = [kept[name] for name in self.STATIONS], near
+        self._near, self._late_share, self._weak = near, late, weak
+        self._layouts = [kept[name] for name in self.STATIONS]
         super().__init__(*args, **more)
 
     def _prepare(self) -> None:
@@ -80,6 +101,9 @@ class Terrain(Human):
         self._path = torch.zeros(n, self._all["path"].shape[1], 2, device=device)
         self._obstacle = torch.zeros(n, self.SLABS, dtype=torch.bool, device=device)
         self._looking = False
+        self._late = torch.zeros(n, dtype=torch.bool, device=device)
+        self._held_back = torch.zeros(n, self.num_actions, device=device)
+        self._strength = torch.ones(n, device=device)
 
     def _restart(self, mask: torch.Tensor) -> None:
         r, n, device = self.robots, self.num_envs, self.device
@@ -94,7 +118,8 @@ class Terrain(Human):
             pick = torch.where(
                 self.station == i, self._first[i] + station.near(self.level.values), pick
             )
-        start = torch.where(torch.rand(n, device=device) < self._near, NEAR_M, between(0.5, 1.4))
+        near = torch.rand(n, device=device) < self._near
+        start = torch.where(near, between(*NEAR_M), between(0.5, 1.4))
         along = torch.stack([torch.zeros_like(start), start], 1)
         at, half, quat = (self._all[k][pick] for k in ("at", "half", "quat"))
         at = at + torch.cat([along, torch.zeros(n, 1, device=device)], 1)[:, None]
@@ -131,6 +156,12 @@ class Terrain(Human):
         for values in (self._flying, self._best_flight, self.episode_length_buf):
             values.masked_fill_(mask, 0)
         self._begin(mask)
+        self._late = torch.where(mask, torch.rand(n, device=device) < self._late_share, self._late)
+        self._held_back.masked_fill_(mask[:, None], 0.0)
+        if self.noise:
+            share = torch.where(mask, between(self._weak, 1.0), self._strength)
+            self._strength = share
+            r.use(share[:, None])
 
     def _wishes(self) -> torch.Tensor:
         wish = super()._wishes()
@@ -168,3 +199,42 @@ class Terrain(Human):
 
     def success(self) -> torch.Tensor:
         return ~self._flat & (self.robots.qpos[:, 1] > self._end + BEYOND_M)
+
+    def act(
+        self, whole: torch.Tensor, correction: torch.Tensor
+    ) -> tuple[TensorDict, torch.Tensor, torch.Tensor, dict]:
+        now = torch.where(self._late[:, None], self._held_back, whole)
+        self._held_back = whole.clone()
+        return super().act(now, correction)
+
+    def _judge(
+        self, whole: torch.Tensor, correction: torch.Tensor, fallen: torch.Tensor
+    ) -> tuple[torch.Tensor, dict]:
+        """A foot that swings towards an edge is to be well above it: toes that hit an edge are
+        how it falls at hurdles, gaps, kerbs and stairs."""
+        reward, log = super()._judge(whole, correction, fallen)
+        r = self.robots
+        lowest, toes = self.feet.lowest()
+        forward = torch.nn.functional.normalize(rotation(r.qpos[:, 3:7])[:, :2, 1], dim=1)
+        reach = torch.tensor(REACH_M, device=self.device)
+        ahead = toes[:, :, None] + reach[:, None] * forward[:, None, None]
+        tops_ahead = self.height(ahead.flatten(1, 2)).unflatten(1, ahead.shape[1:3]).amax(-1)
+        below = self.height(r.geom_pos[:, r.feet, :2])
+        swings = lowest - below > DOWN_M
+        edge = swings & (tops_ahead > below + EDGE_M)
+        short = ((CLEAR_M - (lowest - tops_ahead)) / CLEAR_M).clamp(0, 1)
+        part = self.weights["clearance"] * (edge * short).sum(1)
+        self.parts["clearance"] = part
+        log["/reward clearance"] = part.nan_to_num().mean()
+        if edge.any():
+            log["/clears edges by m"] = (lowest - tops_ahead)[edge].mean()
+        return torch.where(fallen, reward, reward + 0.1 * part.nan_to_num()), log
+
+    def probes(self) -> dict:
+        inherited = super().probes()
+
+        def before_an_edge() -> None:
+            inherited["hanging"]()
+            preflight.lift(self.robots, 0.03)
+
+        return inherited | {"clearance": before_an_edge}

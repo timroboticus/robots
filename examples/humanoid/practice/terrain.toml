@@ -9,15 +9,24 @@ quiet_start = true
 
 [env]
 episode_s = 24.0
-flat = 0.15
+flat = 0.2
 # From `cargo run --release -- --export layouts.json --seeds 0..1000` in the example.
 layouts_file = "layouts.json"
 # The share that starts from standing right before its station.
-near = 0.25
+near = 0.5
+# The share whose actions come a decision late, and the least share of its torque that a robot gets:
+# what a student in the example's own simulator has to live with.
+late = 0.3
+weak = 0.8
 
-# Robots per station, 1 for the others.
+# Robots per station, 1 for the others: most where toes hit edges.
 [env.shares]
 sprint = 2
+hurdles = 3
+gaps = 3
+stairs = 3
+kerbs = 3
+boxes = 2
 
 [env.torque_limits_nm]
 mad-m6c12-150kv = 12.0
@@ -64,6 +73,7 @@ hop = -1.0
 quiet = -0.5
 ankle = -1.0
 ankle_rest = -1.5
+clearance = -3.0
 
 [checks]
 fallen_up = 0.5

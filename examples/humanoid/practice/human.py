@@ -64,6 +64,14 @@ class Feet:
         ahead = ((middle[..., :2] - r.qpos[:, None, :2]) * forward[:, None]).sum(-1)
         return over.amin(1) - self.thick, over[:, 0] - over[:, 1], ahead
 
+    def lowest(self) -> tuple[torch.Tensor, torch.Tensor]:
+        """How high the lowest point of each foot is, and where its toes are on the plane."""
+        r = self.r
+        middle = r.geom_pos[:, r.feet]
+        long = r.geom_rotation(r.feet)[..., self.axis] * self.sign * self.long
+        low = middle[..., 2] - long[..., 2].abs() - self.thick
+        return low, (middle + long)[..., :2]
+
 
 class Human(Agility):
     """Many more robots walk and sprint on level ground than in `Agility`."""
@@ -305,5 +313,7 @@ class Human(Agility):
             "hop": in_the_air,
             "quiet": dropped,
             "ankle": stubbed,
-            "ankle_rest": lambda: torch.full((self.num_envs, self.num_actions), MOST, device=self.device),
+            "ankle_rest": lambda: torch.full(
+                (self.num_envs, self.num_actions), MOST, device=self.device
+            ),
         }
