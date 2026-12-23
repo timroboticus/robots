@@ -46,12 +46,16 @@ jaws, taller ones tipped over when let go.
 
 | Parcel on its mark, `walk` | Level 0 | 0.5 | 1 |
 | --- | --- | --- | --- |
-| 24 seeds from 2 000 000 (tuned on these) | 19 | 22 | 20 |
+| 24 seeds from 2 000 000 (tuned on these) | 19 | 23 | 20 |
 | 51 exam seeds from 1 100 000 (not seen before) | 47 | 45 | 47 |
 
 One fell at each level of the 51. At 0.4 m/s it tripped on the front edge of the 2.5 cm mats of level 1 (30 of
 51 passed, 13 fell); at 0.6 m/s it steps over them. Told slower than about 0.12 m/s, or only sideways, the walk
 does not move: the script turns into line.
+
+`--arena warehouse+warehouse` is two parcels, one after the other: both on their marks in 15 of 24 tries (level
+0.5, seeds from 2 000 000), where one warehouse alone gives 23. Most often the second parcel slips out soon
+after it is lifted, with the jaw closed almost to its end; why the second and not the first is not found.
 
 `--arena warehouse:tumbler` puts an object of the objects module in place of the parcel. Of those tried only
 the `tumbler` (7.4 cm, 120 g) works: on its mark in 19 of 24 tries, standing in 18 (level 0.5, seeds from

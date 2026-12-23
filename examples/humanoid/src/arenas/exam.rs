@@ -123,11 +123,8 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     let (last, from) = lane.stations.last().expect("an arena has stations");
     let course_m = from + last.length_m + 0.5;
     // Picking up and putting down take their time.
-    let job_s = if world.contains_resource::<Carrier>() {
-        60.0
-    } else {
-        0.0
-    };
+    let jobs = world.get_resource::<Carrier>().map_or(0, Carrier::jobs);
+    let job_s = 60.0 * jobs as f32;
     let steps = ((10.0 + job_s + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
     let mut record = Record {
         of: of.clone(),

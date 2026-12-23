@@ -97,9 +97,9 @@ pub fn load(lane: &mut Arena, course: &Course, objects: Option<&Objects>) -> Res
     Ok(())
 }
 
-/// The job of the first warehouse station of a lane.
-#[derive(Resource)]
-pub struct Carrier {
+/// One warehouse of the lane.
+#[derive(Clone)]
+struct Job {
     layout: Layout,
     /// The station's frame in the world.
     frame: Transform,
@@ -110,6 +110,27 @@ pub struct Carrier {
     /// Where its middle is at first, and where it should end, in the world.
     from: Vec3,
     to: Vec3,
+}
+
+impl Job {
+    /// How far the thing is from where it should end.
+    fn off(&self, world: &World) -> Vec3 {
+        let parcel = world.get::<Transform>(self.parcel);
+        parcel.map_or(Vec3::NAN, |p| p.transform_point(self.middle) - self.to)
+    }
+
+    fn placed(&self, world: &World) -> bool {
+        let off = self.off(world);
+        let on = -self.half.y - 0.005 < off.y && off.y < 0.01;
+        off.with_y(0.0).length() < 0.05 && on
+    }
+}
+
+/// The jobs of the warehouses of a lane, one after the other.
+#[derive(Resource)]
+pub struct Carrier {
+    jobs: Vec<Job>,
+    now: usize,
     pub step: Step,
     since_s: f32,
     now_s: f32,
@@ -169,38 +190,52 @@ impl Seen {
 impl Carrier {
     /// For a lane that was just spawned, if it has a warehouse.
     pub fn begin(world: &mut World, lane: &Arena, course: &Course) -> Option<Self> {
-        let is_one = |(s, _): &&(crate::arenas::Station, f32)| {
-            crate::arenas::KINDS[s.kind].name == WAREHOUSE
-        };
-        let at = lane.stations.iter().position(|s| is_one(&s))?;
-        let from = lane.stations[at].1;
         let mut trees = world.query::<(Entity, &BodyTree)>();
-        let mut parcels = trees.iter(world).filter(|(_, tree)| tree.0.name == PARCEL);
-        let (parcel, tree) = parcels.next()?;
-        let (low, high) = match &tree.0.geoms.first()?.shape {
-            Shape::Mesh(mesh) => mesh.bounds(),
-            Shape::Box(size) => (-*size / 2.0, *size / 2.0),
-            _ => return None,
-        };
-        // As `Arena::of` seeds its stations.
-        let layout = Layout::new(course.seed + 7919 * at as u64, lane.level);
-        let frame = lane.frame(from);
-        let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
-        let to = layout.place.with_y(layout.tops[1] + half.y);
-        Some(Self {
-            // Its entity has no place before the first step.
-            from: tree.0.pose.transform_point(middle),
-            to: frame.transform_point(to),
-            layout,
-            frame,
-            parcel,
-            middle,
-            half,
+        let parcels = trees.iter(world).filter(|(_, tree)| tree.0.name == PARCEL);
+        let parcels: Vec<(Entity, &BodyTree)> = parcels.collect();
+        let mut jobs = Vec::new();
+        for (at, (station, from)) in lane.stations.iter().enumerate() {
+            if crate::arenas::KINDS[station.kind].name != WAREHOUSE {
+                continue;
+            }
+            // As `Arena::of` seeds its stations.
+            let layout = Layout::new(course.seed + 7919 * at as u64, lane.level);
+            let frame = lane.frame(*from);
+            let near = frame.transform_point(layout.parcel);
+            let far = |tree: &BodyTree| tree.0.pose.translation.distance(near);
+            let nearest = parcels.iter().min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+            let (parcel, tree) = *nearest?;
+            let (low, high) = match &tree.0.geoms.first()?.shape {
+                Shape::Mesh(mesh) => mesh.bounds(),
+                Shape::Box(size) => (-*size / 2.0, *size / 2.0),
+                _ => return None,
+            };
+            let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
+            let to = layout.place.with_y(layout.tops[1] + half.y);
+            jobs.push(Job {
+                // Its entity has no place before the first step.
+                from: tree.0.pose.transform_point(middle),
+                to: frame.transform_point(to),
+                layout,
+                frame,
+                parcel,
+                middle,
+                half,
+            });
+        }
+        (!jobs.is_empty()).then_some(Self {
+            jobs,
+            now: 0,
             step: Step::Come,
             since_s: 0.0,
             now_s: 0.0,
             pitch: -0.1,
         })
+    }
+
+    /// How many things it has to carry.
+    pub fn jobs(&self) -> usize {
+        self.jobs.len()
     }
 
     fn go(&mut self, step: Step) {
@@ -216,26 +251,24 @@ impl Carrier {
         )
     }
 
-    /// Whether the thing is on the second table within 5 cm of its mark, let go of. It may have fallen over.
+    /// Whether every thing is on its second table within 5 cm of its mark, let go of. It may have fallen over.
     pub fn placed(&self, world: &World) -> bool {
-        let Some(parcel) = world.get::<Transform>(self.parcel) else {
-            return false;
-        };
-        let off = parcel.transform_point(self.middle) - self.to;
-        let on = -self.half.y - 0.005 < off.y && off.y < 0.01;
-        self.step == Step::Done && off.with_y(0.0).length() < 0.05 && on
+        self.step == Step::Done && self.jobs.iter().all(|job| job.placed(world))
     }
 
-    /// The step it is at, and how far the thing is from where it should end: to the right, up and back (m).
-    /// It stands if it is no lower than 1 cm.
+    /// The step it is at, and for each thing how far it is from where it should end: to the right, up and back
+    /// (m). It stands if it is no lower than 1 cm.
     pub fn report(&self, world: &World) -> String {
-        let parcel = world.get::<Transform>(self.parcel);
-        let off = parcel.map_or(Vec3::NAN, |p| p.transform_point(self.middle) - self.to);
-        let off = self.frame.rotation.inverse() * off;
-        format!("{:?} {:.3} {:.3} {:.3}", self.step, off.x, off.y, off.z)
+        let mut report = format!("{:?}", self.step);
+        for job in &self.jobs {
+            let off = job.frame.rotation.inverse() * job.off(world);
+            report += &format!(" {:.3} {:.3} {:.3}", off.x, off.y, off.z);
+        }
+        report
     }
 
     fn see(&self, world: &World, robot: Entity) -> Option<Seen> {
+        let job = &self.jobs[self.now];
         let trunk = world.get::<Transform>(robot)?;
         let hands = world.get::<Brain>(robot)?.hands()?;
         Some(Seen {
@@ -243,8 +276,8 @@ impl Carrier {
             ahead: (trunk.rotation * Vec3::NEG_Z).with_y(0.0).normalize(),
             hand: hands.places(world, robot)?[0],
             parcel: world
-                .get::<Transform>(self.parcel)?
-                .transform_point(self.middle),
+                .get::<Transform>(job.parcel)?
+                .transform_point(job.middle),
         })
     }
 
@@ -263,22 +296,23 @@ impl Carrier {
         let Some(hands) = brain.hands() else {
             return lane;
         };
-        let layout = &self.layout;
-        let (from, to) = (self.from, self.to);
+        let job = self.jobs[self.now].clone();
+        let layout = &job.layout;
+        let (from, to) = (job.from, job.to);
         // Each table faces the middle of the lane.
-        let [to_first, to_second] = [Vec3::NEG_X, Vec3::X].map(|way| self.frame.rotation * way);
+        let [to_first, to_second] = [Vec3::NEG_X, Vec3::X].map(|way| job.frame.rotation * way);
         let stand = |thing: Vec3, way: Vec3, back: f32| {
             let left = Vec3::Y.cross(way);
             (thing - way * (HAND_M.x + back) - left * HAND_M.y).with_y(0.0)
         };
         let here_s = self.now_s - self.since_s;
-        let along = -self
+        let along = -job
             .frame
             .compute_affine()
             .inverse()
             .transform_point3(seen.trunk)
             .z;
-        let open = 2.0 * self.half.z + OPEN_M;
+        let open = 2.0 * job.half.z + OPEN_M;
 
         // What the hand holds or is about to: its own height before it grips, the parcel's after.
         let (mut speeds, jaw, height) = match self.step {
@@ -286,6 +320,12 @@ impl Carrier {
                 if along > -layout.parcel.z - 1.0 {
                     self.go(Step::ToParcel);
                 }
+                return lane;
+            }
+            // On to the next warehouse.
+            Step::Done if self.now + 1 < self.jobs.len() => {
+                self.now += 1;
+                self.go(Step::Come);
                 return lane;
             }
             Step::Done | Step::GaveUp => return lane,
@@ -300,7 +340,7 @@ impl Carrier {
             }
             Step::Reach => {
                 let (speeds, to_go, aside) = seen.bring(seen.hand, seen.parcel, to_first);
-                if to_go < 0.005 {
+                if to_go < STOPS_M {
                     let beside = aside.abs() > OPEN_M / 2.0 - 0.01;
                     self.go(if beside { Step::Again } else { Step::Grip });
                 }
@@ -378,7 +418,7 @@ impl Carrier {
             }
             // Back to the way of the lane before it follows that again.
             Step::Face | Step::Turn => {
-                let turn = seen.turn_to(self.frame.rotation * Vec3::NEG_Z);
+                let turn = seen.turn_to(job.frame.rotation * Vec3::NEG_Z);
                 let held = self.step == Step::Face;
                 if turn.abs() < 0.3 {
                     self.go(if held { Step::Carry } else { Step::Done });
