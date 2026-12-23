@@ -73,13 +73,15 @@ pub const WAYS: [Way; 6] = [
         early_s: 2.0,
         early_m: 1.0,
     },
+    // Measured with the teachers on 0.44 m gaps, 80 tries a speed: 66 passed at 0.8 m/s, 65 at 1.0, 59 at 1.2 and
+    // 52 at 1.5; taking over 0.8 to 1.2 m before the edge went best, and a leap's edge is 2.4 m into its station.
     Way {
         skill: Skill::Leap,
         networks: &["leap", "jump", "terrain"],
         speed: 1.25,
         without: (Legs::Agility, 1.0),
         early_s: 0.5,
-        early_m: 2.0,
+        early_m: 1.0,
     },
     Way {
         skill: Skill::Balance,
