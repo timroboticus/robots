@@ -65,7 +65,7 @@ impl Networks {
     /// The network and the share of the speed asked for, `along` this far on the lane at `mps`.
     pub fn plan(&self, lane: &Arena, along: f32, mps: f32) -> (&Legs, f32) {
         if self.all[self.now].0 == conductor::CONDUCTOR {
-            conductor::legs(self, conductor::way_at(lane, along, mps))
+            conductor::plan(self, lane, along, mps)
         } else {
             (self.legs_at(lane, along), 1.0)
         }

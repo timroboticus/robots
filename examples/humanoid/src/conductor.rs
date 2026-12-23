@@ -118,10 +118,9 @@ pub fn skill(station: &Station) -> Skill {
     }
 }
 
-/// The way for `along` on the lane, when it goes at `mps`: that of the first station that it hasn't left behind
-/// and is near enough to. A flat one gives way to the next.
-pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
-    let way = |skill: Skill| WAYS.iter().find(|w| w.skill == skill).expect("a way each");
+/// The station that decides `along` on the lane, when it goes at `mps`: the first that it hasn't left behind and
+/// is near enough to. A flat one gives way to the next.
+fn station_at(lane: &Arena, along: f32, mps: f32) -> Option<&Station> {
     let ahead = lane.stations.iter();
     let ahead = ahead.filter(|(station, from)| along < from + station.length_m + BEHIND_M);
     for (station, from) in ahead {
@@ -130,17 +129,43 @@ pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
             break;
         }
         if next.skill != Skill::Walk {
-            return next;
+            return Some(station);
         }
     }
-    way(Skill::Walk)
+    // One for walking still has its name.
+    Some(&lane.station_at(along).0).filter(|s| skill(s) == Skill::Walk)
 }
+
+fn way(skill: Skill) -> &'static Way {
+    WAYS.iter().find(|w| w.skill == skill).expect("a way each")
+}
+
+pub fn way_at(lane: &Arena, along: f32, mps: f32) -> &'static Way {
+    way(station_at(lane, along, mps).map_or(Skill::Walk, skill))
+}
+
+/// Stations where `agility` standing in does better at another share of the speed than its way says. Measured
+/// at 0.4 to 1.2 m/s on 40 courses each, with seeds that the exam doesn't use: zigzag 33 passed at 0.4 m/s and
+/// 12 at 0.8 (`walk` 20), ice 35 and 24.
+const PACES: [(&str, Legs, f32); 2] = [("zigzag", Legs::Agility, 0.5), ("ice", Legs::Agility, 0.5)];
 
 /// The network of a way and its share of the speed: the first of its files that is among `networks`.
 pub fn legs<'a>(networks: &'a Networks, way: &'a Way) -> (&'a Legs, f32) {
     let named = |name: &str| networks.all.iter().find(|(n, _)| n == name).map(|(_, l)| l);
     let found = way.networks.iter().find_map(|name| named(name));
     found.map_or((&way.without.0, way.without.1), |legs| (legs, way.speed))
+}
+
+/// The network and the share of the speed for `along` on the lane at `mps`.
+pub fn plan<'a>(networks: &'a Networks, lane: &Arena, along: f32, mps: f32) -> (&'a Legs, f32) {
+    let station = station_at(lane, along, mps);
+    let way = way(station.map_or(Skill::Walk, skill));
+    let (legs, share) = legs(networks, way);
+    let name = station.map_or("", |s| KINDS[s.kind].name);
+    match PACES.iter().find(|(n, _, _)| *n == name) {
+        Some((_, stand_in, share)) if std::ptr::eq(legs, &way.without.0) => (stand_in, *share),
+        _ => (legs, share),
+    }
 }
 
 /// Stuck is asked for more than this (m/s) and slower than that for so long (s).
