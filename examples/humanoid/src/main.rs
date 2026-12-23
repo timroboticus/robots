@@ -1,5 +1,6 @@
-//! `cargo run --release -- [--course N] [--level 0-1] [--station NAME] [--network NAME|FILE] [--speed M/S]
-//! [--vision [MODEL.onnx]] [--headless SECONDS]`
+//! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
+//! [--vision [MODEL.onnx]] [--headless SECONDS]`, or `--export FILE --seeds A..B`, or `--exam FILE` (see
+//! `arenas/exam.rs`).
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -9,8 +10,10 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
+use humanoid::arenas::export::export;
+use humanoid::arenas::{EXAM_SEEDS, exam};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
-use humanoid::{Course, Lane, Networks, Things, begin, follow, humanoid};
+use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
 use robots_gym::{Brain, Legs};
 
@@ -30,8 +33,6 @@ const DIGITS: [KeyCode; 9] = [
 #[derive(Resource)]
 struct Speed(f32);
 
-/// Where the head looks by itself: about 12 degrees down. It rests at 30, and 1 is 30 up.
-const HEAD: f32 = 0.3;
 /// Pictures per second for the detector. The robot's own computer isn't charged for it.
 const VISION_HZ: f32 = 30.0;
 
@@ -68,9 +69,72 @@ fn or_exit<T>(result: Result<T, String>) -> T {
     })
 }
 
+/// `A..B`, a number for one seed, or `default`.
+fn seeds(default: std::ops::Range<u64>) -> std::ops::Range<u64> {
+    let Some(seeds) = arg("--seeds") else {
+        return default;
+    };
+    let number = |s: &str| s.parse::<u64>().expect("--seeds needs A..B");
+    match seeds.split_once("..") {
+        Some((from, to)) => number(from)..number(to),
+        None => number(&seeds)..number(&seeds) + 1,
+    }
+}
+
+/// `--exam FILE [--arena NAME,NAME|all] [--levels 0.5,1] [--seeds A..B] [--network NAME,NAME] [--jobs N]`: each
+/// arena is tried alone; `a+b` is a lane of both.
+fn examine(file: &str, networks: &Path) {
+    let split = |name: &str, default: &str| -> Vec<String> {
+        let list = arg(name).unwrap_or_else(|| default.into());
+        list.split(',').map(String::from).collect()
+    };
+    let mut arenas = split("--arena", "all");
+    if arenas == ["all"] {
+        arenas = exam::all();
+    }
+    let seeds = seeds(EXAM_SEEDS..EXAM_SEEDS + 20);
+    assert!(
+        seeds.start >= EXAM_SEEDS,
+        "exams have seeds from {EXAM_SEEDS}"
+    );
+    let mut tries = Vec::new();
+    for network in split("--network", "agility") {
+        for arena in &arenas {
+            for level in split("--levels", "0.5,1") {
+                let level = level.parse().expect("--levels needs numbers");
+                tries.extend(seeds.clone().map(|seed| exam::Try {
+                    arena: arena.clone(),
+                    level,
+                    seed,
+                    network: network.clone(),
+                }));
+            }
+        }
+    }
+    let (mps, jobs) = (number("--speed", 0.8), number("--jobs", 6.0) as usize);
+    let records = or_exit(exam::exam(&tries, networks, mps, jobs));
+    let report = exam::report(&records);
+    or_exit(std::fs::write(file, &report).map_err(|e| format!("{file}: {e}")));
+    let summary = report.split("\"tries\"").next().unwrap_or_default();
+    println!("{summary}");
+}
+
 fn main() {
+    if let Some(file) = arg("--export") {
+        let seeds = seeds(0..1000);
+        assert!(
+            seeds.end <= EXAM_SEEDS,
+            "seeds from {EXAM_SEEDS} are for exams"
+        );
+        or_exit(std::fs::write(&file, export(seeds)).map_err(|e| format!("{file}: {e}")));
+        return;
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("networks");
+    if let Some(file) = arg("--exam") {
+        return examine(&file, &folder);
+    }
     let seed = number("--course", 5.0) as u64;
-    let mut networks = Networks::find(&Path::new(env!("CARGO_MANIFEST_DIR")).join("networks"));
+    let mut networks = Networks::find(&folder);
     let vision = std::env::args().any(|a| a == "--vision");
     if vision {
         networks.pick("lookout");
@@ -90,7 +154,7 @@ fn main() {
         .insert_resource(Course {
             seed,
             level: number("--level", 0.5),
-            stations: arg("--station").map(|s| s.split(',').map(String::from).collect()),
+            arenas: Course::named(arg("--arena").or(arg("--station")).as_deref()),
         });
 
     if vision {

@@ -2985,6 +2985,8 @@ dependencies = [
  "objects 0.8.0",
  "ort",
  "parts 0.14.0",
+ "rand 0.9.5",
+ "rand_chacha",
  "robots-gym",
 ]
 

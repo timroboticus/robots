@@ -1,0 +1,221 @@
+//! The exam: arenas × levels × seeds × networks without a window, several at once, one record for each try.
+
+use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use bevy::prelude::*;
+use engine::prelude::*;
+use robots_gym::{Brain, Mode};
+
+use super::{KINDS, LANE_M};
+use crate::{Course, HEAD, Lane, Networks, begin, follow, humanoid};
+
+/// Farther than this from the path, it has left the lane.
+const OFF_M: f32 = LANE_M / 2.0 + 0.3;
+/// So long with its body as low as on the bare floor, where that is out of bounds, and it stepped off.
+const ON_FLOOR_S: f32 = 0.25;
+
+#[derive(Clone, Debug)]
+pub struct Try {
+    /// One station, several joined by `+`, or `playground`.
+    pub arena: String,
+    pub level: f32,
+    pub seed: u64,
+    pub network: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Record {
+    pub of: Try,
+    /// Behind the last station, without a fall and without leaving the lane or stepping where it may not.
+    pub passed: bool,
+    pub fell: bool,
+    /// It left the lane, or stood on the floor where that is out of bounds.
+    pub off: bool,
+    pub time_s: f32,
+    /// The farthest that it got along the lane, and where the last station ends.
+    pub far_m: f32,
+    pub course_m: f32,
+    /// The station at which it ended.
+    pub at: &'static str,
+    pub hottest_c: f32,
+    pub broken: Vec<String>,
+}
+
+impl Record {
+    pub fn json(&self) -> String {
+        let broken: Vec<String> = self.broken.iter().map(|b| format!("{b:?}")).collect();
+        format!(
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","hottest_c":{:.1},"broken":[{}]}}"#,
+            self.of.arena,
+            self.of.level,
+            self.of.seed,
+            self.of.network,
+            self.passed,
+            self.fell,
+            self.off,
+            self.time_s,
+            self.far_m,
+            self.course_m,
+            self.at,
+            self.hottest_c,
+            broken.join(","),
+        )
+    }
+}
+
+/// Every arena alone, and the playground.
+pub fn all() -> Vec<String> {
+    let mut all: Vec<String> = KINDS.iter().map(|k| k.name.to_string()).collect();
+    all.push("playground".into());
+    all
+}
+
+/// One try in a world that may have had others. `networks` is the folder with the `.bin` files of the example.
+fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
+    let world = app.world_mut();
+    world.insert_resource(Course {
+        seed: of.seed,
+        level: of.level,
+        arenas: of.arena.split('+').map(String::from).collect(),
+    });
+    world.resource_mut::<Networks>().pick(&of.network);
+    let robot = begin(world)?;
+    let lane = world.resource::<Lane>().0.clone();
+    let (last, from) = lane.stations.last().expect("an arena has stations");
+    let course_m = from + last.length_m + 0.5;
+    let steps = ((10.0 + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
+    let mut record = Record {
+        of: of.clone(),
+        passed: false,
+        fell: false,
+        off: false,
+        time_s: 0.0,
+        far_m: 0.0,
+        course_m,
+        at: "",
+        hottest_c: 0.0,
+        broken: Vec::new(),
+    };
+    let (mut used, mut stands_m, mut on_floor) = (None, 0.0, 0);
+    for step in 0..steps {
+        let world = app.world_mut();
+        let at = *world.get::<Transform>(robot).expect("the robot");
+        let (along, aside) = lane.along_aside(at.translation.xz());
+        let legs = world.resource::<Networks>().legs_at(&lane, along).clone();
+        let brain = world.get::<Brain>(robot).expect("its brain");
+        if used.as_ref() != Some(&legs) {
+            brain.choose(&legs)?;
+            used = Some(legs.clone());
+        }
+        record.fell = matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
+        if step == TIMESTEP_HZ as usize / 2 {
+            stands_m = at.translation.y;
+        }
+        let low = stands_m > 0.0 && at.translation.y < stands_m + 0.05;
+        on_floor = if lane.void_at(along) && low {
+            on_floor + 1
+        } else {
+            0
+        };
+        record.off = (aside - lane.path_at(along).0).abs() > OFF_M
+            || on_floor as f32 > ON_FLOOR_S * TIMESTEP_HZ as f32;
+        record.far_m = record.far_m.max(along);
+        record.time_s = step as f32 / TIMESTEP_HZ as f32;
+        let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
+        let items = circuit.health.items.iter();
+        record.hottest_c = items
+            .map(|i| i.hottest_c())
+            .fold(record.hottest_c, f32::max);
+        record.passed = along >= course_m;
+        if record.passed || record.fell || record.off {
+            break;
+        }
+        let mut command = Brain::command(&legs, follow(&lane, &at, mps));
+        command[5] = HEAD;
+        circuit.send_command(command);
+        app.update();
+    }
+    let world = app.world();
+    let health = &world.get::<Circuit>(robot).expect("its circuit").health;
+    let broken = health.items.iter().filter(|i| i.broken());
+    record.broken = broken.map(|i| i.name.clone()).collect();
+    let far = record.far_m.min(lane.length_m);
+    record.at = KINDS[lane.station_at(far).0.kind].name;
+    Ok(record)
+}
+
+/// Runs `tries` on `jobs` threads, each with a world of its own, and returns the records in their order.
+pub fn exam(tries: &[Try], networks: &Path, mps: f32, jobs: usize) -> Result<Vec<Record>, String> {
+    let next = AtomicUsize::new(0);
+    let records = Mutex::new(vec![None; tries.len()]);
+    let failed = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..jobs.clamp(1, tries.len().max(1)) {
+            scope.spawn(|| {
+                let run = || -> Result<(), String> {
+                    let mut app = headless_app(0);
+                    app.insert_resource(Networks::find(networks))
+                        .insert_resource(humanoid()?);
+                    app.finish();
+                    app.cleanup();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(of) = tries.get(i) else {
+                            return Ok(());
+                        };
+                        let record = one(&mut app, of, mps)?;
+                        eprintln!("{}", record.json());
+                        records.lock().expect("no thread panics with it")[i] = Some(record);
+                    }
+                };
+                if let Err(error) = run() {
+                    *failed.lock().expect("no thread panics with it") = Some(error);
+                    next.store(tries.len(), Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    if let Some(error) = failed.into_inner().expect("the threads are done") {
+        return Err(error);
+    }
+    let records = records.into_inner().expect("the threads are done");
+    Ok(records.into_iter().flatten().collect())
+}
+
+/// The records and, for each arena, level and network, how many passed.
+pub fn report(records: &[Record]) -> String {
+    let rows: Vec<String> = records.iter().map(Record::json).collect();
+    let mut groups: Vec<(String, f32, String)> = Vec::new();
+    for r in records {
+        let group = (r.of.arena.clone(), r.of.level, r.of.network.clone());
+        if !groups.contains(&group) {
+            groups.push(group);
+        }
+    }
+    let sums = groups.iter().map(|(arena, level, network)| {
+        let mine = |r: &&Record| {
+            r.of.arena == *arena && r.of.level == *level && r.of.network == *network
+        };
+        let mine: Vec<&Record> = records.iter().filter(mine).collect();
+        let count = |what: fn(&Record) -> bool| mine.iter().filter(|r| what(r)).count();
+        let share: f32 = mine.iter().map(|r| (r.far_m / r.course_m).clamp(0.0, 1.0)).sum();
+        format!(
+            r#"{{"arena":"{arena}","level":{level},"network":"{network}","tries":{},"passed":{},"fell":{},"off":{},"far_share":{:.3},"hottest_c":{:.1},"broken":{}}}"#,
+            mine.len(),
+            count(|r| r.passed),
+            count(|r| r.fell),
+            count(|r| r.off),
+            share / mine.len() as f32,
+            mine.iter().map(|r| r.hottest_c).fold(0.0, f32::max),
+            count(|r| !r.broken.is_empty()),
+        )
+    });
+    let sums: Vec<String> = sums.collect();
+    format!(
+        "{{\"summary\":[\n{}],\n\"tries\":[\n{}]}}\n",
+        sums.join(",\n"),
+        rows.join(",\n")
+    )
+}
