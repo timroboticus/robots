@@ -63,7 +63,7 @@ const fn kind(
 }
 
 /// Every station. The first seven are those of `robots_gym::Ninja`.
-pub const KINDS: [Kind; 25] = [
+pub const KINDS: [Kind; 26] = [
     kind(
         "sprint",
         true,
@@ -145,6 +145,13 @@ pub const KINDS: [Kind; 25] = [
         Gait::Walk,
         [0.6, 0.15, 0.2],
         moving::carpet,
+    ),
+    kind(
+        "warehouse",
+        false,
+        Gait::Walk,
+        [0.85, 0.3, 0.2],
+        warehouse::warehouse,
     ),
     kind("ice", false, Gait::Walk, [0.7, 0.9, 1.0], moving::ice),
     kind("wind", false, Gait::Walk, [0.6, 0.85, 0.95], moving::wind),

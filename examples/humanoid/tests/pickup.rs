@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use humanoid::arenas::{EXAM_SEEDS, exam};
 use humanoid::humanoid;
 use robots_gym::{Brain, Legs, Orders};
 
@@ -112,7 +113,7 @@ fn a_script_picks_a_block_from_a_table() {
             ..default()
         };
         let facing = trunk.rotation * Vec3::NEG_Z;
-        let turn_right = -1.5 * f32::atan2(-facing.x, -facing.z) * -1.0;
+        let turn_right = 1.5 * f32::atan2(-facing.x, -facing.z);
         match phase {
             // Up to the block, the hand kept in line with it.
             0 => {
@@ -170,4 +171,26 @@ fn a_script_picks_a_block_from_a_table() {
     assert!(
         phase == 3 && thing.y - place.y > 0.03 && thing.z > place.z + 0.3 && trunk.up().y > 0.9
     );
+}
+
+#[test]
+fn it_carries_a_parcel_through_the_warehouse() {
+    if let Err(error) = humanoid() {
+        return eprintln!("skipped: {error}");
+    }
+    let seeds: Vec<u64> = std::env::var("SEEDS").map_or(vec![0, 1], |s| {
+        s.split(',').map(|s| s.parse().unwrap()).collect()
+    });
+    let tries: Vec<exam::Try> = seeds
+        .iter()
+        .map(|seed| exam::Try {
+            arena: "warehouse".into(),
+            level: env("LEVEL", 0.5),
+            seed: EXAM_SEEDS + seed,
+            network: "walk".into(),
+        })
+        .collect();
+    let records = exam::exam(&tries, "networks".as_ref(), 0.6, 6).unwrap();
+    let passed = records.iter().filter(|r| r.passed).count();
+    assert_eq!(passed, tries.len());
 }

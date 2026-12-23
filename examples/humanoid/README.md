@@ -33,6 +33,13 @@ their names in the order that they should stand in, or `playground`.
 | Boxes that don't move | `sprint`, `hurdles`, `slabs`, `boxes`, `gaps`, `ramps`, `beam` (those of the ninja course), `stones`, `stairs`, `kerbs`, `rubble`, `sideslope`, `zigzag`, `bars`, `tunnel`, `leap`, `slalom`, `corridor` |
 | Things that move | `seesaw`, `planks` (loose), `bags` (they swing and shove), `carpet` |
 | Weather for the whole arena | `ice` (with mats that grip), `wind`, `dust` |
+| A job for the hands | `warehouse`: a parcel from a low table, past mats and a pallet, onto another table |
+
+At a `warehouse` a script does the job (`src/carry.rs`), not a network: the left forearm is held ahead, the jaw
+closes on the parcel, and the walking network carries it. The script reads the places of the parcel, the tables
+and its own hand from the simulator, not from the camera. The exam passes only if the parcel ends within 5 cm of
+its mark, standing. Over 24 exam seeds it passed 24 at level 0, 23 at 0.5 and 16 at 1 (five falls on the mats).
+Parcels are 4 to 6 cm wide and 7.4 to 8.8 cm tall, 100 to 200 g: flatter ones slipped out, taller ones tipped.
 
 Each station says how long it is, where the bare floor is out of bounds (between stones, beside a beam), which path
 to follow, and how to move there: walk, crouch, leap or balance (`Arena::gait_at`). Without keys the robot follows

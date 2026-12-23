@@ -11,6 +11,7 @@ use robots_gym::{Brain, Legged, Legs, robots};
 use arenas::{Arena, KINDS};
 
 pub mod arenas;
+pub mod carry;
 pub mod conductor;
 pub mod vision;
 
@@ -261,6 +262,10 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
         world.flush();
         robot
     });
+    match carry::Carrier::begin(world, &lane, &course) {
+        Some(carrier) => world.insert_resource(carrier),
+        None => drop(world.remove_resource::<carry::Carrier>()),
+    }
     world.insert_resource(Lane(lane));
     let brain = world.get::<Brain>(robot).expect("a humanoid has one");
     brain.choose(world.resource::<Networks>().legs())?;

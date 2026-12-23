@@ -92,6 +92,10 @@ pub fn skill(station: &Station) -> Skill {
         station.loose.is_empty() && ground.all(low)
     };
     let walls = station.blocks.iter().any(|b| b.role == Role::Obstacle);
+    // Its arm is busy there, which only the networks that walk have practised.
+    if KINDS[station.kind].name == "warehouse" {
+        return Skill::Walk;
+    }
     match KINDS[station.kind].gait {
         Gait::Crouch => Skill::Crouch,
         Gait::Leap => Skill::Leap,

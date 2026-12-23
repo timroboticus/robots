@@ -13,6 +13,7 @@ use engine::prelude::*;
 use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
+use humanoid::carry::Carrier;
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
@@ -175,7 +176,7 @@ fn main() {
     }
 
     if let Some(seconds) = headless_s {
-        app.add_systems(FixedPreUpdate, drive);
+        app.add_systems(FixedPreUpdate, (drive, carry).chain());
         app.finish();
         app.cleanup();
         let robot = or_exit(begin(app.world_mut()));
@@ -217,7 +218,7 @@ fn main() {
             preview: (!vision).then_some((960, 540)),
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
-        .add_systems(FixedPreUpdate, drive)
+        .add_systems(FixedPreUpdate, (drive, carry).chain())
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
         .run();
 }
@@ -450,6 +451,28 @@ fn drive(
         };
         circuit.send_command(brain.orders(legs, &orders));
     }
+}
+
+/// At a warehouse the carrier says what the arm does, and where to go while it picks up and puts down.
+fn carry(world: &mut World) {
+    let Some((robot, legs)) = world.resource::<Used>().0.clone() else {
+        return;
+    };
+    let Some(mut carrier) = world.remove_resource::<Carrier>() else {
+        return;
+    };
+    if let (Some(at), Some(lane)) = (world.get::<Transform>(robot), world.get_resource::<Lane>()) {
+        let along = lane.0.along_aside(at.translation.xz()).0;
+        let mps = world.resource::<Speed>().0;
+        let share = world.resource::<Networks>().plan(&lane.0, along, mps).1;
+        let walk = follow(&lane.0, at, share * mps);
+        let orders = carrier.orders(world, robot, walk);
+        let command = world.get::<Brain>(robot).map(|b| b.orders(&legs, &orders));
+        if let (Some(command), Some(mut circuit)) = (command, world.get_mut::<Circuit>(robot)) {
+            circuit.send_command(command);
+        }
+    }
+    world.insert_resource(carrier);
 }
 
 fn spawn_caption(mut commands: Commands) {

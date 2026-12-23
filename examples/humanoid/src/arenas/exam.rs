@@ -6,9 +6,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use bevy::prelude::*;
 use engine::prelude::*;
-use robots_gym::{Brain, Mode};
+use robots_gym::{Brain, Mode, Orders};
 
 use super::{KINDS, LANE_M};
+use crate::carry::Carrier;
 use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
@@ -110,7 +111,13 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
     let lane = world.resource::<Lane>().0.clone();
     let (last, from) = lane.stations.last().expect("an arena has stations");
     let course_m = from + last.length_m + 0.5;
-    let steps = ((10.0 + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
+    // Picking up and putting down take their time.
+    let job_s = if world.contains_resource::<Carrier>() {
+        60.0
+    } else {
+        0.0
+    };
+    let steps = ((10.0 + job_s + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
     let mut record = Record {
         of: of.clone(),
         passed: false,
@@ -144,7 +151,7 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         record.off = stepped_off || (aside - lane.path_at(along).0).abs() > OFF_M;
         record.far_m = record.far_m.max(along);
         record.time_s = step as f32 / TIMESTEP_HZ as f32;
-        let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
+        let circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
         let items = &circuit.health.items;
         damage.resize(items.len(), 0.0);
         for (item, before) in items.iter().zip(&mut damage) {
@@ -164,12 +171,33 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
             }
             *before = now;
         }
-        record.passed = along >= course_m;
-        if record.passed || record.fell || record.off {
+        // With a parcel to carry, only if that lies where it should.
+        let carried = world
+            .get_resource::<Carrier>()
+            .is_none_or(|c| c.placed(world));
+        record.passed = along >= course_m && carried;
+        let over = along >= course_m && !carried;
+        if record.passed || record.fell || record.off || over {
             break;
         }
-        let mut command = Brain::command(&legs, follow(&lane, &at, share * mps));
-        command[5] = HEAD;
+        let walk = follow(&lane, &at, share * mps);
+        let orders = match world.remove_resource::<Carrier>() {
+            Some(mut carrier) => {
+                let orders = carrier.orders(world, robot, walk);
+                world.insert_resource(carrier);
+                orders
+            }
+            None => Orders {
+                speeds: walk,
+                head: [0.0, HEAD],
+                ..default()
+            },
+        };
+        let command = world
+            .get::<Brain>(robot)
+            .expect("its brain")
+            .orders(&legs, &orders);
+        let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
         circuit.send_command(command);
         app.update();
     }
