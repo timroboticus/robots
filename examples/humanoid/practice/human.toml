@@ -58,6 +58,8 @@ straight = -2.0
 even = -0.5
 hop = -1.0
 quiet = -0.5
+ankle = -1.0
+ankle_rest = -1.5
 
 [checks]
 fallen_up = 0.5

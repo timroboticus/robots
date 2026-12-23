@@ -22,7 +22,7 @@ from training.gpu.layout import mirrored as mirrored
 from training.gpu.robots import DECISION_HZ, rotation
 from training.gpu.stairs import MOST, Ground
 
-from practice import gait
+from practice import ankle, gait
 
 ROUGH = 0.2
 """What the look counts for where the ground ahead isn't level."""
@@ -38,6 +38,8 @@ STRAIGHT_RAD = (0.25, 0.75)
 HEEL_M = 0.03
 """Toes this much higher than the heel at landing count in full."""
 WALKS_MPS = 0.15
+REST = 0.5
+"""Share of an ankle servo's limit that costs nothing."""
 
 
 class Feet:
@@ -68,7 +70,7 @@ class Human(Agility):
 
     REWARD = Agility.REWARD | {
         "human": 4.0, "arms_swing": 1.0, "heel_first": 3.0, "straight": -2.0, "even": -0.5,
-        "hop": -1.0, "quiet": -0.5,
+        "hop": -1.0, "quiet": -0.5, "ankle": -1.0, "ankle_rest": -1.5,
     }  # fmt: skip
 
     def _more(self) -> Row:
@@ -129,6 +131,7 @@ class Human(Agility):
 
     def _begin(self, mask: torch.Tensor) -> None:
         """What a stride needs at a start."""
+        ankle.forget(self, mask)
         self._phase = torch.where(mask, torch.rand_like(self._phase), self._phase)
         for values in (self._swing, self._step_s, self._step_m):
             values.masked_fill_(mask[:, None], 0.0)
@@ -225,6 +228,10 @@ class Human(Agility):
             "even": w["even"] * uneven.clamp(max=2) * walks * level,
             "hop": w["hop"] * ~down.any(1) * paced * (runs == 0),
             "quiet": w["quiet"] * (landed * sank).sum(1),
+            "ankle": w["ankle"] * ankle.cost(self, fallen, log),
+            # A human's ankle rests between its pushes: the servo's doesn't if the legs stay bent.
+            "ankle_rest": w["ankle_rest"]
+            * ((r.torques / r.limits)[:, g.leg_q[:, 2]].abs() - REST).clamp(min=0).sum(1),
         }
         extra = sum(parts.values())
         assert isinstance(extra, torch.Tensor)
@@ -280,6 +287,11 @@ class Human(Agility):
             self._foot_z = r.geom_pos[:, r.feet, 2].clone()
             self._swing.fill_(0.3)
 
+        def stubbed() -> None:
+            # Harder than the probe's own drop, which the level floor here doesn't always return.
+            ankle.probe(self)()
+            r.qvel[:, 2] = -4.0
+
         return super().probes() | {
             "human": on_the_curves,
             "arms_swing": on_the_curves,
@@ -288,4 +300,6 @@ class Human(Agility):
             "even": limping,
             "hop": in_the_air,
             "quiet": dropped,
+            "ankle": stubbed,
+            "ankle_rest": lambda: torch.full((self.num_envs, self.num_actions), MOST, device=self.device),
         }

@@ -16,6 +16,7 @@ import json
 import math
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import mujoco as mj
@@ -281,7 +282,7 @@ def of(robots: Any) -> Gait:
 def main() -> None:
     from training.gpu.robots import Roles, body_joints, host_model
 
-    robot = json.loads(open(sys.argv[1]).read())
+    robot = json.loads(Path(sys.argv[1]).read_text())
     everything = robot["joints"]
     host = host_model(robot["mjcf"], everything, [j["torque_limit_nm"] for j in everything])
     gait = Gait(host, Roles.of(robot), [j["name"] for j in body_joints(robot)], "cpu")
