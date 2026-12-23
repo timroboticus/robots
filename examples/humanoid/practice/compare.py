@@ -53,15 +53,15 @@ def main() -> None:
         counts = [len(rows), sum(a for _, a, _ in rows), sum(b for _, _, b in rows)]
         total = [x + y for x, y in zip(total, [*counts, len(won), len(lost)], strict=True)]
         print(
-            f"{arena:13}{level:<7}{share(counts[1], counts[0]):>20}{share(counts[2], counts[0]):>20}"
-            f"   {len(won):3} {len(lost):4}   {share(len(won), len(won) + len(lost))}"
+            f"{arena:13}{level:<7}{share(counts[1], counts[0]):>20}"
+            f"{share(counts[2], counts[0]):>20}   {len(won):3} {len(lost):4}   "
+            f"{share(len(won), len(won) + len(lost))}"
         )
         if args.seeds:
             print(f"    won {won}\n    lost {lost}")
     n, a, b, won, lost = total
-    print(
-        f"{'all':20}{share(a, n):>20}{share(b, n):>20}   {won:3} {lost:4}   {share(won, won + lost)}"
-    )
+    both = share(won, won + lost)
+    print(f"{'all':20}{share(a, n):>20}{share(b, n):>20}   {won:3} {lost:4}   {both}")
 
 
 if __name__ == "__main__":
