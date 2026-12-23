@@ -1,8 +1,8 @@
 """Standing on one leg, and walking heel to toe on a narrow beam. With no wish ahead or to turn, the
 sideways wish says which leg to stand on: left of it for the left leg, exactly 0 for both.
 
-In 10 minutes of practice it learned the beam and not the leg: it stood on both. Lifting a foot needs
-the trunk over the other one first, and no term pays for that yet.
+In 10 minutes of practice it learned the beam and not the leg: it stood on both. Lifting a foot
+needs the trunk over the other one first, and no term pays for that yet.
 
     python -m training.gpu.train ../../examples/humanoid/practice/balance.toml --robot ROBOT.json \\
         --name balance-1 --resume runs/agility-hands-1/model.pt
