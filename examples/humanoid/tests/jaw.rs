@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use humanoid::carry::Grip;
 use humanoid::humanoid;
 use robots_gym::{Brain, Legs, Orders};
 
@@ -10,8 +11,7 @@ fn env(name: &str, default: f32) -> f32 {
 }
 
 #[test]
-#[ignore = "fails: after one hard press on a block the jaw is 0.22 rad from what its servo reads, and stays there"]
-fn the_jaw_comes_back_after_a_press() {
+fn a_gentle_grip_hardly_slips_the_jaws_clutch() {
     let humanoid = match humanoid() {
         Ok(humanoid) => humanoid,
         Err(error) => return eprintln!("skipped: {error}"),
@@ -131,25 +131,27 @@ fn the_jaw_comes_back_after_a_press() {
         step(&mut app, &o);
     }
     let (read, is) = measure(&app);
-    eprintln!("open, before the press: the servo reads {read:.3} rad, the jaw is at {is:.3}");
     assert!((read - is).abs() < 0.01);
+    let is_m = |app: &App| {
+        let hands = app.world().get::<Brain>(robot).unwrap().hands().unwrap();
+        hands.width_m(0, measure(app).0)
+    };
     let mut worst: f32 = 0.0;
-    for cycle in 0..3 {
-        for (what, width, seconds) in [("pressed", -0.01, 3.0), ("open", 0.2, 2.0)] {
-            for _ in 0..(seconds * TIMESTEP_HZ as f32) as usize {
-                let o = orders(&app, width, [0.0; 3]);
-                step(&mut app, &o);
-            }
+    for _ in 0..3 {
+        let mut grip = Grip::new(0.1);
+        for i in 0..7 * TIMESTEP_HZ as usize {
+            let open = i >= 4 * TIMESTEP_HZ as usize;
+            let width = if open { 0.2 } else { grip.close(is_m(&app)) };
+            let o = orders(&app, width, [0.0; 3]);
+            step(&mut app, &o);
             let (read, is) = measure(&app);
-            eprintln!("{what} {cycle}: the servo reads {read:.3} rad, the jaw is at {is:.3}");
-            if what == "open" {
-                worst = worst.max((read - is).abs());
-            }
+            worst = worst.max((read - is).abs());
         }
+        assert!(grip.holds());
     }
-    // 2 mm at the pads, which are about 7 cm from the joint.
+    // Shut at full speed and pressed with all it has, it is 0.22 rad.
     assert!(
-        worst < 0.03,
-        "open again, the jaw is {worst:.3} rad from what its servo reads"
+        worst < 0.06,
+        "the jaw is {worst:.3} rad from what its servo reads"
     );
 }

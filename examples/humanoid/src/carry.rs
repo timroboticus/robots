@@ -27,7 +27,6 @@ const LIFT_M: f32 = 0.08;
 const OVER_M: f32 = 0.04;
 /// The jaw is this much wider than the parcel on the way to it.
 const OPEN_M: f32 = 0.05;
-const SQUEEZE_M: f32 = -0.01;
 const CARRY_MPS: f32 = 0.6;
 /// It turns no faster with the parcel (rad/s): it slips out of a hand that swings.
 const TURN: f32 = 0.5;
@@ -97,6 +96,65 @@ pub fn load(lane: &mut Arena, course: &Course, objects: Option<&Objects>) -> Res
     Ok(())
 }
 
+/// Closing a jaw on a thing so that its slip clutch slips little: slowly until the jaw stops, then a little
+/// narrower than it reads. The clutch between the servo's horn and the jaw holds 1.8 N·m. Shut at full speed,
+/// the horn runs on when the jaw stops (0.14 rad at once) and creeps on with every step of the walk (0.22 rad
+/// in 3 s); from then on the jaw closes that much less far. Closed like this it is 0.04 rad in 4 s.
+#[derive(Clone, Copy, Debug)]
+pub struct Grip {
+    told_m: f32,
+    was_m: f32,
+    stopped: usize,
+    held_m: Option<f32>,
+}
+
+/// How fast the jaw is told to close (m/s between the pads; about 0.5 rad/s).
+const CLOSE_MPS: f32 = 0.05;
+/// It has met the thing when it has closed slower than a quarter of that for this many steps.
+const STOPPED: usize = 6;
+/// And is then told to be this much narrower than it reads. Less (6 mm) dropped half the parcels at a walk.
+const PRESS_M: f32 = 0.01;
+
+impl Grip {
+    /// From a jaw that is `open_m` wide.
+    pub fn new(open_m: f32) -> Self {
+        Self {
+            told_m: open_m,
+            was_m: open_m,
+            stopped: 0,
+            held_m: None,
+        }
+    }
+
+    /// The width to tell the jaw now, once for each step of the simulation. `is_m` is how wide it is by its
+    /// servo's reading ([`robots_gym::Hands::width_m`]).
+    pub fn close(&mut self, is_m: f32) -> f32 {
+        // The servo creeps on while the jaw stays: the press is kept, not the width.
+        if let Some(held) = self.held_m {
+            let held = held.min(is_m - PRESS_M);
+            self.held_m = Some(held);
+            return held;
+        }
+        let step = CLOSE_MPS / TIMESTEP_HZ as f32;
+        self.told_m -= step;
+        let behind = is_m > self.told_m + 0.004;
+        self.stopped = if behind && self.was_m - is_m < step / 4.0 {
+            self.stopped + 1
+        } else {
+            0
+        };
+        self.was_m = is_m;
+        if self.stopped >= STOPPED || self.told_m < 0.0 {
+            self.held_m = Some(is_m - PRESS_M);
+        }
+        self.held_m.unwrap_or(self.told_m)
+    }
+
+    pub fn holds(&self) -> bool {
+        self.held_m.is_some()
+    }
+}
+
 /// One warehouse of the lane.
 #[derive(Clone)]
 struct Job {
@@ -132,6 +190,7 @@ pub struct Carrier {
     jobs: Vec<Job>,
     now: usize,
     pub step: Step,
+    grip: Option<Grip>,
     since_s: f32,
     now_s: f32,
     pitch: f32,
@@ -227,6 +286,7 @@ impl Carrier {
             jobs,
             now: 0,
             step: Step::Come,
+            grip: None,
             since_s: 0.0,
             now_s: 0.0,
             pitch: -0.1,
@@ -313,6 +373,32 @@ impl Carrier {
             .transform_point3(seen.trunk)
             .z;
         let open = 2.0 * job.half.z + OPEN_M;
+        // From the grip to the release the jaw presses, gently.
+        let holding = !matches!(
+            self.step,
+            Step::Come
+                | Step::ToParcel
+                | Step::Reach
+                | Step::Again
+                | Step::Release
+                | Step::Leave
+                | Step::Turn
+        );
+        let circuit = world.get::<Circuit>(robot);
+        let reading = circuit
+            .and_then(|c| hands.gripper_joints(c))
+            .map(|j| j[0].angle_rad);
+        let squeeze = match (holding, reading) {
+            (true, Some(angle)) => {
+                let grip = self.grip.get_or_insert(Grip::new(open));
+                grip.close(hands.width_m(0, angle))
+            }
+            _ => {
+                self.grip = None;
+                open
+            }
+        };
+        let gripped = self.grip.is_some_and(|grip| grip.holds());
 
         // What the hand holds or is about to: its own height before it grips, the parcel's after.
         let (mut speeds, jaw, height) = match self.step {
@@ -354,16 +440,16 @@ impl Carrier {
                 ([-0.2, 0.0, 0.0], open, from.y - seen.hand.y)
             }
             Step::Grip => {
-                if here_s > 1.0 {
+                if (gripped && here_s > 1.4) || here_s > 3.0 {
                     self.go(Step::Lift);
                 }
-                ([0.0; 3], SQUEEZE_M, 0.0)
+                ([0.0; 3], squeeze, 0.0)
             }
             Step::Lift => {
                 if here_s > 1.0 {
                     self.go(Step::Away);
                 }
-                ([0.0; 3], SQUEEZE_M, from.y + LIFT_M - seen.parcel.y)
+                ([0.0; 3], squeeze, from.y + LIFT_M - seen.parcel.y)
             }
             Step::Away => {
                 if here_s > 2.0 {
@@ -371,7 +457,7 @@ impl Carrier {
                 }
                 let turn = seen.turn_to(to_first);
                 let speeds = [-0.2, -(1.5 * turn).clamp(-0.3, 0.3), 0.0];
-                (speeds, SQUEEZE_M, from.y + LIFT_M - seen.parcel.y)
+                (speeds, squeeze, from.y + LIFT_M - seen.parcel.y)
             }
             Step::Carry => {
                 if along > -layout.place.z - 0.9 {
@@ -379,7 +465,7 @@ impl Carrier {
                 }
                 let slower = (CARRY_MPS / walk[0].abs().max(CARRY_MPS)).min(1.0);
                 let speeds = [walk[0] * slower, walk[1], walk[2].clamp(-0.1, 0.1)];
-                (speeds, SQUEEZE_M, to.y + OVER_M - seen.parcel.y)
+                (speeds, squeeze, to.y + OVER_M - seen.parcel.y)
             }
             Step::ToPlace => {
                 let at = stand(to, to_second, BEFORE_M);
@@ -388,21 +474,21 @@ impl Carrier {
                 if there && seen.turn_to(to_second).abs() < 0.1 {
                     self.go(Step::Over);
                 }
-                (speeds, SQUEEZE_M, to.y + OVER_M - seen.parcel.y)
+                (speeds, squeeze, to.y + OVER_M - seen.parcel.y)
             }
             Step::Over => {
                 let (speeds, to_go, _) = seen.bring(seen.parcel, to, to_second);
                 if to_go < STOPS_M {
                     self.go(Step::Lower);
                 }
-                (speeds, SQUEEZE_M, to.y + OVER_M - seen.parcel.y)
+                (speeds, squeeze, to.y + OVER_M - seen.parcel.y)
             }
             Step::Lower => {
                 let over = seen.parcel.y - to.y;
                 if over < 0.006 || here_s > 1.5 {
                     self.go(Step::Release);
                 }
-                ([0.0; 3], SQUEEZE_M, 0.002 - over)
+                ([0.0; 3], squeeze, 0.002 - over)
             }
             Step::Release => {
                 if here_s > 0.8 {
@@ -424,7 +510,7 @@ impl Carrier {
                     self.go(if held { Step::Carry } else { Step::Done });
                 }
                 let (jaw, height) = if held {
-                    (SQUEEZE_M, to.y + OVER_M - seen.parcel.y)
+                    (squeeze, to.y + OVER_M - seen.parcel.y)
                 } else {
                     (WIDE_M, 0.0)
                 };
