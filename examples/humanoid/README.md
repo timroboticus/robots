@@ -12,7 +12,7 @@ cargo run --release -- --network conductor --arena playground --course 7    # te
 cargo run --release -- --network walk --arena warehouse                     # it carries a parcel to another table
 cargo run --release -- --network conductor --arena bars,tunnel              # crouch
 cargo run --release -- --network conductor --arena hurdles,gaps --level 1   # hard hurdles and gaps
-cargo run --release -- --network conductor --arena beam,zigzag              # balance
+cargo run --release -- --network conductor --arena beam,zigzag              # narrow beams
 cargo run --release -- --network conductor --arena leap                     # one gap with a run-up
 cargo run --release -- --network agility --arena ice                        # one network alone, to compare
 ```
@@ -36,50 +36,68 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 `src/arenas/` builds a lane of stations from a seed and a level. `--arena` takes names in the order that they
 should stand in; `a+b` in an exam is a lane of both. From easy to hard:
 
-| Arena | What it is | Conductor passed, of 20, level 0.5 / 1 |
+| Arena | What it is | Conductor, level 0.5 / 0.75 / 1 | `agility` |
+| --- | --- | --- | --- |
+| `sprint` | 5 m of flat floor |  |  |
+| `hurdles` | bars to step over, 7 to 12 cm |  |  |
+| `slabs` | tilted slabs, up to 6 cm and 8° |  |  |
+| `boxes` | platforms to step onto and off, 10 to 16 cm |  |  |
+| `gaps` | gaps between platforms, 17 to 30 cm |  |  |
+| `ramps` | up and down, 9 to 15° |  |  |
+| `beam` | a beam, 36 to 22 cm wide |  |  |
+| `stones` | stepping stones left and right in turn, the floor between is out of bounds |  |  |
+| `stairs` | three treads up, a landing, and down; rise 4 to 15 cm |  |  |
+| `kerbs` | long steps up and down, then one alone, 3 to 14 cm |  |  |
+| `rubble` | low blocks, each at its own height, up to 8 cm |  |  |
+| `sideslope` | a bank to walk along, 3 to 14° |  |  |
+| `zigzag` | a beam that turns, 50 to 24 cm wide |  |  |
+| `bars` | bars to crouch under, clear 1.05 to 0.94 m (the robot is 1.00 m) |  |  |
+| `tunnel` | a low and narrow roof, 1 to 2.2 m long |  |  |
+| `leap` | one gap of 15 to 45 cm, with a run-up |  |  |
+| `slalom` | walls from the left and the right in turn |  |  |
+| `corridor` | between two walls, 1.0 to 0.6 m apart, not in the middle |  |  |
+| `seesaw` | a plank on a pivot |  |  |
+| `planks` | loose planks across two sleepers |  |  |
+| `bags` | bags of 3 to 9 kg that swing across the lane |  |  |
+| `carpet` | thick mats that the feet sink into |  |  |
+| `ice` | the whole floor is ice, with mats that grip |  |  |
+| `wind` | wind from the side with gusts, 3 to 14 m/s |  |  |
+| `dust` | dust in the air and on the floor: the depth camera sees 25 to 5 m |  |  |
+| `playground` | ten of these in a row, drawn anew for each course |  |  |
+| `warehouse` | a parcel from a low table, past mats and a pallet, onto another table | see below | see below |
+| `pickup`, `dropoff` | the two tables on their own, with any stations between: `pickup+carpet+dropoff` | see below | see below |
+
+Passed of 50 tries each, at 0.8 m/s, without a fall, on seeds that nothing was tuned on. TODO: the numbers of
+the final exam (`artifacts/night/table.py` prints this table from its file).
+
+Which network does what, with the conductor:
+
+| Where | Network | Speed, of the one asked for |
 | --- | --- | --- |
-| `sprint` | 5 m of flat floor | 20 / 20 |
-| `hurdles` | bars to step over, 7 to 12 cm | 14 / 3 |
-| `slabs` | tilted slabs, up to 6 cm and 8° | 20 / 20 |
-| `boxes` | platforms to step onto and off, 10 to 16 cm | 13 / 10 |
-| `gaps` | gaps between platforms, 17 to 30 cm | 5 / 2 |
-| `ramps` | up and down, 9 to 15° | 20 / 20 |
-| `beam` | a beam, 36 to 22 cm wide | 20 / 18 |
-| `stones` | stepping stones left and right in turn, the floor between is out of bounds | 20 / 0 |
-| `stairs` | three treads up, a landing, and down; rise 4 to 15 cm | 0 / 0 |
-| `kerbs` | long steps up and down, then one alone, 3 to 14 cm | 14 / 1 |
-| `rubble` | low blocks, each at its own height, up to 8 cm | 20 / 16 |
-| `sideslope` | a bank to walk along, 3 to 14° | 20 / 20 |
-| `zigzag` | a beam that turns, 50 to 24 cm wide | 20 / 11 |
-| `bars` | bars to crouch under, clear 1.05 to 0.94 m (the robot is 1.00 m) | 20 / 20 with `crouch.bin` |
-| `tunnel` | a low and narrow roof, 1 to 2.2 m long | 20 / 20 with `crouch.bin` |
-| `leap` | one gap of 15 to 45 cm, with a run-up | 3 / 0 |
-| `slalom` | walls from the left and the right in turn | 19 / 19 |
-| `corridor` | between two walls, 1.0 to 0.6 m apart, not in the middle | 20 / 0 |
-| `seesaw` | a plank on a pivot | 20 / 20 |
-| `planks` | loose planks across two sleepers | 20 / 20 |
-| `bags` | bags of 3 to 9 kg that swing across the lane | 6 / 1 |
-| `carpet` | thick mats that the feet sink into | 20 / 20 |
-| `ice` | the whole floor is ice, with mats that grip | 20 / 17 |
-| `wind` | wind from the side with gusts, 3 to 14 m/s | 20 / 0 |
-| `dust` | dust in the air and on the floor: the depth camera sees 25 to 5 m | 20 / 18 |
-| `playground` | ten of these in a row, drawn anew for each course | 3 / 0 |
-| `warehouse` | a parcel from a low table, past mats and a pallet, onto another table | see below |
-| `pickup`, `dropoff` | the two tables on their own, with any stations between: `pickup+carpet+dropoff` | see below |
+| even floor, and between walls (slalom) | `human.bin` | all; 0.6 between walls |
+| steps, edges, slopes, stones, the corridor | `terrain.bin` | all |
+| beam and zigzag | `terrain.bin` | 0.625 |
+| bars and tunnel | `crouch.bin` | 0.5 |
+| leap | `jump.bin`, the whole station | 1.25 |
+| ice | `agility` | 0.5 |
+| bags | `terrain.bin` | 1.75 |
+| at the tables | `walk`, the whole station | all |
 
-The numbers are from 20 exam seeds at 0.8 m/s, without a fall, with `agility` standing in for the networks that
-were not there yet.
+Two things about these numbers:
 
-- TODO: numbers with `terrain.bin` (hurdles, boxes, gaps, stones, stairs, kerbs, rubble).
-- TODO: numbers with `leap.bin` (leap).
-- TODO: numbers with `balance.bin` (beam, zigzag).
+- Bags pass when they are the first station: at 1.4 m/s the robot is through before they swing far (40 of 40
+  alone). Behind another station they are in full swing and it passes 6 to 11 of 20, with any network at any
+  speed.
+- The wall around the floor stood 0.5 m behind the goal until the last morning. A network that looks saw it:
+  `terrain.bin` fell at the hurdles' last bar, which is 2 cm before the station's end (11 of 20 passed, 20
+  with the wall 2 m off). Numbers from before are with the near wall.
 
 ## What it can't do
 
-- Stairs: none of 40, at any speed. No network has learnt them on this body.
-- Step-ups of about 5 cm and more often catch a toe: hurdles, kerbs, boxes and gaps at level 1.
+- Stairs at level 1 (15 cm a tread): none of 20. At level 0.5 `terrain.bin` passes 20 of 20.
+- Hurdles, boxes, stones, zigzag at level 1: half or fewer.
 - A side wind of 14 m/s blows it off the lane; 8 m/s is fine.
-- Swinging bags knock it over.
+- Swinging bags knock it over unless it is through before they swing.
 - It doesn't see where to go. The conductor and the follower read the arena as a map (see below).
 - The ankle pitch motors are the weak part: 1.6 breaks per 100 m of going, and about one break in two falls.
   Damage has no effect on the robot here; a real one would stop at the first.
