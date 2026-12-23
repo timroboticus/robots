@@ -92,10 +92,11 @@ class Human(Agility):
         "ankle_bent": -2.0,
     }  # fmt: skip
 
-    def __init__(self, *args: Any, fast: float = 0.0, **more: Any) -> None:
+    def __init__(self, *args: Any, fast: float = 0.0, follows: bool = False, **more: Any) -> None:
         """`fast`: the share of those that walk ahead on the flat floor which are asked for
-        `FAST_MPS`."""
-        self._fast = fast
+        `FAST_MPS`. `follows`: the clock starts again whenever a foot lands on even ground. For
+        a student that copies: it can't see the clock, but it can feel its feet."""
+        self._fast, self._follows = fast, follows
         super().__init__(*args, **more)
 
     def _more(self) -> Row:
@@ -234,6 +235,10 @@ class Human(Agility):
         down = clear < DOWN_M
         landed = down & (self._swing > SWUNG_S)
         sank = ((self._foot_z - r.geom_pos[:, r.feet, 2]) * DECISION_HZ).clamp(0, 1)
+        if self._follows:
+            for leg in range(landed.shape[1]):
+                again = landed[:, leg] & ~self._rough
+                self._phase = torch.where(again, (-g.shift[leg]) % 1, self._phase)
         # Feet that are down when a human's would be: this is what keeps the steps even and as slow
         # as a human's. Not near the moments when a foot lands or leaves.
         each = (self._phase[:, None] + g.shift) % 1
