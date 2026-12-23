@@ -64,8 +64,7 @@ impl Networks {
     /// The network and the share of the speed asked for, `along` this far on the lane at `mps`.
     pub fn plan(&self, lane: &Arena, along: f32, mps: f32) -> (&Legs, f32) {
         if self.all[self.now].0 == conductor::CONDUCTOR {
-            let way = conductor::way_at(lane, along, mps);
-            (conductor::legs(self, way), way.speed)
+            conductor::legs(self, conductor::way_at(lane, along, mps))
         } else {
             (self.legs_at(lane, along), 1.0)
         }
@@ -112,6 +111,32 @@ pub struct Humanoid {
     pub legged: Legged,
     /// The links that its roles call feet, left first.
     pub feet: Vec<String>,
+}
+
+/// Every shape of everything that moves, as a box around it in the world: for drawing.
+pub fn shapes(world: &mut World) -> Vec<(Transform, Vec3, Color)> {
+    let mut bodies = world.query_filtered::<(&Transform, &Children), With<SimBody>>();
+    let mut shapes = world.query::<(&Transform, &ShapeVisual)>();
+    let mut found = Vec::new();
+    for (pose, children) in bodies.iter(world) {
+        for (local, visual) in children.iter().filter_map(|c| shapes.get(world, c).ok()) {
+            let (size, middle) = match &visual.shape {
+                Shape::Box(size) => (*size, Vec3::ZERO),
+                Shape::Sphere(radius) => (Vec3::splat(2.0 * radius), Vec3::ZERO),
+                Shape::Cylinder { radius, length } => {
+                    (Vec3::new(2.0 * radius, *length, 2.0 * radius), Vec3::ZERO)
+                }
+                Shape::Mesh(mesh) => {
+                    let (low, high) = mesh.bounds();
+                    (high - low, (low + high) / 2.0)
+                }
+                Shape::Heightfield(_) => continue,
+            };
+            let pose = *pose * *local * Transform::from_translation(middle);
+            found.push((pose, size, visual.color));
+        }
+    }
+    found
 }
 
 /// The lowest middle of a shape of each foot of `robot` in the world, left first. The practice has the same.

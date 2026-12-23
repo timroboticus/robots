@@ -148,7 +148,7 @@ fn the_path_is_on_the_beams_and_the_bank() {
 
 #[test]
 fn the_conductor_switches_in_time() {
-    use humanoid::conductor::{Skill, legs, way_at};
+    use humanoid::conductor::{Skill, Unstick, legs, way_at};
     use robots_gym::Legs;
     let lane = Arena::new(&["sprint".into(), "bars".into(), "zigzag".into()], 3, 0.5).unwrap();
     let bars = lane.stations[1].1;
@@ -162,7 +162,19 @@ fn the_conductor_switches_in_time() {
 
     let mut networks = Networks::find("no such folder".as_ref());
     let crouch = way_at(&lane, bars, 0.8);
-    assert_eq!(*legs(&networks, crouch), Legs::Agility);
+    assert_eq!(legs(&networks, crouch), (&Legs::Agility, 1.0));
     networks.pick("crouch");
-    assert!(matches!(legs(&networks, crouch), Legs::File(_)));
+    assert!(matches!(legs(&networks, crouch), (Legs::File(_), 0.5)));
+
+    // Asked to go and not moving for 2 s, it steps back, twice; then it stands.
+    let mut unstick = Unstick::default();
+    let mut commands = Vec::new();
+    for _ in 0..14 * 60 {
+        commands.push(unstick.speeds([0.8, 0.0, 0.0], 3.0, 1.0 / 60.0)[0]);
+    }
+    assert_eq!(
+        (commands[60], commands[130], commands[300]),
+        (0.8, -0.15, 0.8)
+    );
+    assert!(unstick.gave_up() && commands[839] == 0.0);
 }
