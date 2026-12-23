@@ -50,6 +50,32 @@ each try (passed, fell, left the lane, time, how far, the hottest motor, broken 
 1 000 000 are for practice, those from there on for exams. It stepped off where the floor is out of bounds if its
 body is as low as on the floor for a quarter of a second, so one foot down from a beam doesn't count.
 
+## Practice: walking as a human does
+
+`practice/` has the practices for the graphics card, as classes on `training.gpu.agility.Agility` (run from
+`modules/training`, with this folder on `PYTHONPATH`; a config names its class as `task = "practice.human:Human"`):
+
+- `gait.py`: how a human's hip, knee and ankle bend over a stride, walking and running, typed in from published
+  averages (Winter; Perry & Burnfield; Novacheck) and good to a few degrees. Speed, stride length and step rate
+  are scaled to the robot's leg by the Froude number. `python -m practice.gait ROBOT.json` prints which way each
+  joint of the robot bends, worked out from its model, and checks it by posing the leg.
+- `human.py`, `human.toml`: the agility course with a clock for the stride that only the teacher knows, and
+  rewards for joints near the curves, a straight knee under the trunk, heels that land first, arms that swing
+  against the legs, even steps, no hops, soft landings and ankles that rest.
+- `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel.
+- `look.py`: measures a network's walk on level ground at 0.4, 0.7, 1.0 and 1.4 m/s (distance to the curves,
+  knee under the trunk, heel-first landings, arm against leg, left against right, step length and rate, energy,
+  flight) and draws a strip of pictures from the side.
+
+```sh
+python -m training.gpu.train ../../examples/humanoid/practice/human.toml --robot ROBOT.json --name human-1 \
+    --resume runs/agility-2/model.pt
+python -m practice.look runs/human-1/policy.bin --robot ROBOT.json \
+    --config ../../examples/humanoid/practice/human.toml --pictures pictures/
+python -m training.gpu.copy_stairs ../../examples/humanoid/practice/human.toml --robot ROBOT.json \
+    --teacher runs/human-1/policy.bin --name human-student-1 --minutes 30
+```
+
 ## What a detector sees
 
 `--vision` puts real things beside the lane and runs a YOLO model (an ONNX file from Ultralytics, by default
