@@ -47,8 +47,8 @@ cargo run --release -- --exam exam.json --arena all --levels 0.5,1 --seeds 10000
 `practice/layouts.py` reads the file and has its format. `--exam` tries every arena alone (`a+b` is a lane of
 both), at each level, for each seed and network, on `--jobs` threads (6), without a window. It writes a record for
 each try (passed, fell, left the lane, time, how far, the hottest motor, broken parts) and a summary. Seeds below
-1 000 000 are for practice, those from there on for exams. It stepped off where the floor is out of bounds if its
-body is as low as on the floor for a quarter of a second, so one foot down from a beam doesn't count.
+1 000 000 are for practice, those from there on for exams. It stepped off if a foot is lower than 6 cm where the
+floor is out of bounds, as in the practice.
 
 ## What a detector sees
 

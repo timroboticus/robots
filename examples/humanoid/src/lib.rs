@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use engine::prelude::*;
+use framework::prelude::JointedDesign;
 use objects::Objects;
 use robots_gym::{Brain, Legged, Legs, robots};
 
@@ -95,7 +96,28 @@ impl Course {
 }
 
 #[derive(Resource)]
-pub struct Humanoid(pub Legged);
+pub struct Humanoid {
+    pub legged: Legged,
+    /// The links that its roles call feet, left first.
+    pub feet: Vec<String>,
+}
+
+/// The lowest middle of a shape of each foot of `robot` in the world, left first. The practice has the same.
+pub fn feet(world: &mut World, robot: Entity) -> Vec<Vec3> {
+    let names = world.resource::<Humanoid>().feet.clone();
+    let mut bodies = world.query::<(&SimBody, &Transform, &Children)>();
+    let mut shapes = world.query_filtered::<&Transform, With<ShapeVisual>>();
+    let lowest = |name: &String| {
+        let mut mine = bodies
+            .iter(world)
+            .filter(|(b, ..)| b.tree == robot && b.name == *name);
+        let (_, pose, children) = mine.next()?;
+        let middles = children.iter().filter_map(|c| shapes.get(world, c).ok());
+        let middles = middles.map(|shape| pose.transform_point(shape.translation));
+        middles.min_by(|a, b| a.y.total_cmp(&b.y))
+    };
+    names.iter().filter_map(lowest).collect()
+}
 
 /// Real things to put beside the lane.
 #[derive(Resource)]
@@ -177,7 +199,14 @@ pub fn humanoid() -> Result<Humanoid, String> {
         cache.unwrap_or_else(home).join("robots/robots")
     };
     let bodies = bodies.unwrap_or_else(cache);
-    Legged::with_hands(&robots().join("humanoid.ron"), &bodies).map(Humanoid)
+    let file = robots().join("humanoid.ron");
+    let wrong = |e: String| format!("{}: {e}", file.display());
+    let design = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
+    let design = JointedDesign::from_ron(&design).map_err(|e| wrong(e.to_string()))?;
+    Ok(Humanoid {
+        legged: Legged::with_hands(&file, &bodies)?,
+        feet: design.roles.legs.into_iter().map(|leg| leg.foot).collect(),
+    })
 }
 
 type OfTheWorld = (
@@ -216,7 +245,7 @@ pub fn begin(world: &mut World) -> Result<Entity, String> {
         let mut commands = world.commands();
         arena.spawn(&mut commands, &floor);
         lane.spawn(&mut commands, wood);
-        let robot = humanoid.0.spawn(&mut commands, start);
+        let robot = humanoid.legged.spawn(&mut commands, start);
         world.flush();
         robot
     });

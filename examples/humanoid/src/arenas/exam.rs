@@ -9,12 +9,12 @@ use engine::prelude::*;
 use robots_gym::{Brain, Mode};
 
 use super::{KINDS, LANE_M};
-use crate::{Course, HEAD, Lane, Networks, begin, follow, humanoid};
+use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
 const OFF_M: f32 = LANE_M / 2.0 + 0.3;
-/// So long with its body as low as on the bare floor, where that is out of bounds, and it stepped off.
-const ON_FLOOR_S: f32 = 0.25;
+/// A foot lower than this where the bare floor is out of bounds has stepped off. The practice has the same.
+const FOOT_M: f32 = 0.06;
 
 #[derive(Clone, Debug)]
 pub struct Try {
@@ -125,7 +125,7 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         most_loaded: (String::new(), 0.0),
     };
     let mut damage: Vec<f64> = Vec::new();
-    let (mut used, mut stands_m, mut on_floor) = (None, 0.0, 0);
+    let mut used = None;
     for step in 0..steps {
         let world = app.world_mut();
         let at = *world.get::<Transform>(robot).expect("the robot");
@@ -137,17 +137,10 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
             used = Some(legs.clone());
         }
         record.fell = matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
-        if step == TIMESTEP_HZ as usize / 2 {
-            stands_m = at.translation.y;
-        }
-        let low = stands_m > 0.0 && at.translation.y < stands_m + 0.05;
-        on_floor = if lane.void_at(along) && low {
-            on_floor + 1
-        } else {
-            0
-        };
-        record.off = (aside - lane.path_at(along).0).abs() > OFF_M
-            || on_floor as f32 > ON_FLOOR_S * TIMESTEP_HZ as f32;
+        let stepped_off = feet(world, robot)
+            .iter()
+            .any(|foot| foot.y < FOOT_M && lane.void_at(lane.along_aside(foot.xz()).0));
+        record.off = stepped_off || (aside - lane.path_at(along).0).abs() > OFF_M;
         record.far_m = record.far_m.max(along);
         record.time_s = step as f32 / TIMESTEP_HZ as f32;
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");

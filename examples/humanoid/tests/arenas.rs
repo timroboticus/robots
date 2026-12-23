@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use engine::prelude::*;
 use humanoid::arenas::export::{export, practice_box};
 use humanoid::arenas::{Arena, KINDS, LANE_M, MOST_BOXES, Role, Station, exam, kind_of};
-use humanoid::{Course, Networks, begin, humanoid};
+use humanoid::{Course, Networks, begin, feet, humanoid};
 
 #[test]
 fn the_export_has_what_is_spawned() {
@@ -105,8 +105,14 @@ fn nothing_is_inside_anything_at_the_start() {
                 level: seed as f32 % 7.0 / 6.0,
                 arenas: vec![name.clone()],
             });
-            begin(app.world_mut()).unwrap();
+            let robot = begin(app.world_mut()).unwrap();
             app.update();
+            // On the bare floor both feet are as low as the exam's test for stepping off needs.
+            let feet = feet(app.world_mut(), robot);
+            assert!(
+                feet.len() == 2 && feet.iter().all(|f| f.y > 0.0 && f.y < 0.05),
+                "{feet:?}"
+            );
             let overlaps = app.world_mut().resource_mut::<Physics>().overlaps(0.002);
             assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
         }
