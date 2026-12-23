@@ -13,6 +13,8 @@ robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/ro
 # For the robot's roles: which links are its feet. The tag that robots-gym has.
 framework = { git = "https://github.com/timroboticus/framework", tag = "v0.14.0" }
 bevy = { version = "0.20.1", default-features = false }
+# Writes the pictures of arenas.
+image = { version = "0.25", default-features = false, features = ["png"] }
 rand = "0.9"
 rand_chacha = "0.9"
 # Runs the detector. Building it downloads ONNX Runtime.

@@ -11,6 +11,7 @@ use robots_gym::{Brain, Legged, Legs, robots};
 use arenas::{Arena, KINDS};
 
 pub mod arenas;
+pub mod conductor;
 pub mod vision;
 
 /// Walks with its head up where the floor is flat, and takes `agility.bin`, which looks down, for the rest.
@@ -32,6 +33,7 @@ impl Networks {
             ("stairs".to_string(), Legs::Stairs),
             ("agility".to_string(), Legs::Agility),
             (LOOKOUT.to_string(), Legs::Agility),
+            (conductor::CONDUCTOR.to_string(), Legs::Agility),
         ];
         let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
         let mut files: Vec<PathBuf> = files.map(|f| f.path()).collect();
@@ -57,6 +59,16 @@ impl Networks {
 
     pub fn legs(&self) -> &Legs {
         &self.all[self.now].1
+    }
+
+    /// The network and the share of the speed asked for, `along` this far on the lane at `mps`.
+    pub fn plan(&self, lane: &Arena, along: f32, mps: f32) -> (&Legs, f32) {
+        if self.all[self.now].0 == conductor::CONDUCTOR {
+            let way = conductor::way_at(lane, along, mps);
+            (conductor::legs(self, way), way.speed)
+        } else {
+            (self.legs_at(lane, along), 1.0)
+        }
     }
 
     /// The same, `along` this far on the lane.
@@ -266,5 +278,9 @@ pub fn follow(lane: &Arena, robot: &Transform, mps: f32) -> [f32; 3] {
     let off = lane.heading - way + (aside - path).clamp(-0.4, 0.4) - heading;
     let off = f32::atan2(off.sin(), off.cos());
     let mps = if along < lane.length_m { mps } else { 0.0 };
-    [mps, -(1.5 * off).clamp(-0.75, 0.75), 0.0]
+    // Sideways too once it is 2 cm off, as far as it faces along the lane.
+    let beside = aside - lane.path_at(along).0;
+    let beside = beside - beside.clamp(-0.02, 0.02);
+    let aside_mps = -beside.clamp(-0.2, 0.2) * off.cos().max(0.0);
+    [mps, -(1.5 * off).clamp(-0.75, 0.75), aside_mps]
 }

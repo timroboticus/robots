@@ -130,7 +130,8 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         let world = app.world_mut();
         let at = *world.get::<Transform>(robot).expect("the robot");
         let (along, aside) = lane.along_aside(at.translation.xz());
-        let legs = world.resource::<Networks>().legs_at(&lane, along).clone();
+        let (legs, share) = world.resource::<Networks>().plan(&lane, along, mps);
+        let legs = legs.clone();
         let brain = world.get::<Brain>(robot).expect("its brain");
         if used.as_ref() != Some(&legs) {
             brain.choose(&legs)?;
@@ -167,7 +168,7 @@ fn one(app: &mut App, of: &Try, mps: f32) -> Result<Record, String> {
         if record.passed || record.fell || record.off {
             break;
         }
-        let mut command = Brain::command(&legs, follow(&lane, &at, mps));
+        let mut command = Brain::command(&legs, follow(&lane, &at, share * mps));
         command[5] = HEAD;
         circuit.send_command(command);
         app.update();

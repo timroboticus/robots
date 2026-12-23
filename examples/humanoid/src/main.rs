@@ -1,8 +1,8 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
-//! [--vision [MODEL.onnx]] [--headless SECONDS]`, or `--export FILE --seeds A..B`, or `--exam FILE` (see
-//! `arenas/exam.rs`).
+//! [--networks FOLDER] [--vision [MODEL.onnx]] [--headless SECONDS]`, or `--export FILE --seeds A..B`, or
+//! `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use bevy::asset::RenderAssetUsages;
@@ -11,7 +11,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
 use humanoid::arenas::export::export;
-use humanoid::arenas::{EXAM_SEEDS, exam};
+use humanoid::arenas::picture::picture;
+use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
@@ -129,7 +130,19 @@ fn main() {
         or_exit(std::fs::write(&file, export(seeds)).map_err(|e| format!("{file}: {e}")));
         return;
     }
+    if let Some(file) = arg("--picture") {
+        let names = Course::named(arg("--arena").as_deref());
+        let (seed, level) = (number("--course", 5.0) as u64, number("--level", 0.5));
+        let arena = or_exit(Arena::new(&names, seed, level));
+        or_exit(
+            picture(&arena)
+                .save(&file)
+                .map_err(|e| format!("{file}: {e}")),
+        );
+        return;
+    }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("networks");
+    let folder = arg("--networks").map_or(folder, PathBuf::from);
     if let Some(file) = arg("--exam") {
         return examine(&file, &folder);
     }
@@ -420,13 +433,13 @@ fn drive(
     let head = [axis([KeyL; 2], [KeyJ; 2]), axis([KeyI; 2], [KeyK; 2])];
     for (robot, at, mut circuit, brain) in &mut robots {
         let along = lane.0.along_aside(at.translation.xz()).0;
-        let legs = networks.legs_at(&lane.0, along);
+        let (legs, share) = networks.plan(&lane.0, along, speed.0);
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;
         }
         let speeds = if by_hand == [0.0; 3] {
-            follow(&lane.0, at, speed.0)
+            follow(&lane.0, at, share * speed.0)
         } else {
             by_hand
         };

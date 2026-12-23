@@ -17,7 +17,7 @@ From a checkout of the whole project, `go-task room:humanoid -- ...` runs it on 
 
 | Key | |
 | --- | --- |
-| 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, `lookout` (walks with its head up where it is flat, `agility` for the rest), then yours |
+| 1 to 9 | `own` (walks, and climbs where it sees steps), `walk`, `stairs`, `agility`, `lookout` (walks with its head up where it is flat, `agility` for the rest), `conductor` (see below), then yours |
 | WASD or arrows, Q, E | Steer. Otherwise it follows the lane |
 | I, J, K, L | Turn the head while it walks; `agility` and `stairs` keep it down |
 | C | The view of the robot's camera: in the corner, over the whole window or away. V hides the panels |
@@ -49,6 +49,17 @@ both), at each level, for each seed and network, on `--jobs` threads (6), withou
 each try (passed, fell, left the lane, time, how far, the hottest motor, broken parts) and a summary. Seeds below
 1 000 000 are for practice, those from there on for exams. It stepped off if a foot is lower than 6 cm where the
 floor is out of bounds, as in the practice.
+
+`--picture FILE.png` draws the arena of `--arena`, `--course` and `--level` without a window or a graphics card:
+its boxes, the path as dots, red where the floor is out of bounds, and something of the robot's size at the start.
+
+## The conductor
+
+`--network conductor` chooses the network and the speed for what lies ahead (`src/conductor.rs`). Each station asks
+for a skill: walk on a flat floor, weave between walls, terrain, crouch, leap or balance. The table `WAYS` has for
+each skill the files to look for in the folder of networks (`--networks FOLDER`, by default `networks/`), its share
+of the speed asked for, and how early to switch: a crouch 2 s before the bar, a network that looks down 2 m before
+the first edge. While a file is missing, `walk` stands in on a flat floor and `agility` everywhere else.
 
 ## What a detector sees
 

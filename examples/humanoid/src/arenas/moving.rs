@@ -155,6 +155,12 @@ pub fn wind(b: &mut Builder) {
     });
     for line in 0..6 {
         b.line(0.04 + line as f32);
+        // A flag beside the lane, which points where the wind goes.
+        let (aside, along) = (-mps.signum() * (LANE_M / 2.0 + 0.2), 0.04 + line as f32);
+        let pole = Transform::from_xyz(aside, 0.6, -along);
+        b.block(pole, Vec3::new(0.02, 1.2, 0.02), Role::Paint).color = Color::srgb(0.3, 0.3, 0.3);
+        let flag = Transform::from_xyz(aside + mps.signum() * 0.16, 1.1, -along);
+        b.block(flag, Vec3::new(0.3, 0.18, 0.01), Role::Paint);
     }
     b.station.length_m = 5.08;
 }
@@ -162,12 +168,18 @@ pub fn wind(b: &mut Builder) {
 /// Dust in the air, which the depth camera gets echoes from, and on the floor.
 pub fn dust(b: &mut Builder) {
     b.station.weather = Some(Weather {
-        visibility_m: Some(b.lerp(20.0, 3.0)),
-        floor_friction: Some(b.lerp(0.7, 0.4)),
+        visibility_m: Some(b.lerp(25.0, 5.0)),
+        floor_friction: Some(b.lerp(0.7, 0.45)),
         ..default()
     });
-    for line in 0..6 {
-        b.line(0.04 + line as f32);
+    // Only to see: sand that the wind left.
+    for _ in 0..14 {
+        let (along, aside) = (b.uniform(0.0, 4.4), b.uniform(-0.7, 0.4));
+        let size = Vec3::new(b.uniform(0.2, 0.5), 0.002, b.uniform(0.2, 0.7));
+        let pose = Transform::from_xyz(aside + size.x / 2.0, 0.001, -along - size.z / 2.0);
+        let shade = b.uniform(0.8, 1.0);
+        let color = b.color.to_srgba() * shade;
+        b.block(pose, size, Role::Paint).color = color.with_alpha(1.0).into();
     }
     b.station.length_m = 5.08;
 }

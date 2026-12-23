@@ -145,3 +145,24 @@ fn the_path_is_on_the_beams_and_the_bank() {
         assert!(top("stairs", 1.2) > 0.15);
     }
 }
+
+#[test]
+fn the_conductor_switches_in_time() {
+    use humanoid::conductor::{Skill, legs, way_at};
+    use robots_gym::Legs;
+    let lane = Arena::new(&["sprint".into(), "bars".into(), "zigzag".into()], 3, 0.5).unwrap();
+    let bars = lane.stations[1].1;
+    assert_eq!(way_at(&lane, 2.0, 0.8).skill, Skill::Walk);
+    // A crouch takes 1.5 s: at 0.8 m/s that is 1.2 m.
+    assert_eq!(way_at(&lane, bars - 1.5, 0.8).skill, Skill::Crouch);
+    assert_eq!(way_at(&lane, bars + 1.0, 0.8).skill, Skill::Crouch);
+    let beam = lane.stations[2].1;
+    assert_eq!(way_at(&lane, beam + 1.0, 0.8).skill, Skill::Balance);
+    assert_eq!(way_at(&lane, lane.length_m, 0.8).skill, Skill::Walk);
+
+    let mut networks = Networks::find("no such folder".as_ref());
+    let crouch = way_at(&lane, bars, 0.8);
+    assert_eq!(*legs(&networks, crouch), Legs::Agility);
+    networks.pick("crouch");
+    assert!(matches!(legs(&networks, crouch), Legs::File(_)));
+}

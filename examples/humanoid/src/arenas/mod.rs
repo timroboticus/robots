@@ -13,6 +13,7 @@ pub mod exam;
 pub mod export;
 mod fixed;
 mod moving;
+pub mod picture;
 pub mod warehouse;
 
 /// Practice uses the seeds below, exams those from here on.
@@ -314,15 +315,10 @@ pub fn kinds(names: &[String], seed: u64) -> Result<Vec<usize>, String> {
     for name in names {
         if name == "playground" {
             let mut rng = ChaCha8Rng::seed_from_u64(seed ^ 0x706c6179);
-            let mut last = usize::MAX;
+            // Each at most once. Ice, wind and dust are weather for the whole arena: only by their own names.
+            let mut all: Vec<usize> = (1..KINDS.len() - 3).collect();
             for _ in 0..PLAYGROUND {
-                // Ice, wind and dust are weather for the whole arena: only by their own names.
-                let mut kind = rng.random_range(1..KINDS.len() - 3);
-                if kind == last {
-                    kind = 1 + kind % (KINDS.len() - 4);
-                }
-                kinds.push(kind);
-                last = kind;
+                kinds.push(all.swap_remove(rng.random_range(0..all.len())));
             }
         } else {
             kinds.push(kind_of(name)?);

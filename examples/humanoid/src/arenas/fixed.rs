@@ -207,6 +207,7 @@ pub fn tunnel(b: &mut Builder) {
     b.obstacle(lead, long, 0.0, 2.0 * (half + wall), clear, clear + wall);
     for side in [-1.0, 1.0] {
         b.obstacle(lead, long, side * (half + wall / 2.0), wall, 0.0, clear);
+        b.station.blocks.last_mut().expect("just added").color = Color::srgb(0.7, 0.45, 0.3);
     }
     b.station.length_m = long + 2.0 * lead;
 }
