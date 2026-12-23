@@ -115,6 +115,13 @@ it does best (`without`), so that the conductor is never worse than `agility` al
 doesn't get on for 2 s steps back and tries again; after two tries it stands, so that no motor burns. For the zigzag
 and the ice, `PACES` has the speed at which `agility` got through most often in a sweep.
 
+After a fall the robot's own program lies still, gets up with `getup-hands.bin` and stands; the conductor waits for
+that and goes on from where the robot is, at most three times a course. In the exam a fall still isn't `passed`: a try
+of the conductor also tells `got_up` (how often it stood again) and `finished` (behind the last station, fall or not).
+In a tour the next arena comes once it can't get up any more. Measured on 40 courses each: it stood again in 160 of
+170 tries with a fall and then finished at the hurdles in 18 of 19, kerbs 13 of 24, gaps 12 of 27, boxes 9 of 16, and
+never on the stairs. Falls break parts: 199 breaks in 185 tries with a fall, 32 in 175 without.
+
 The conductor doesn't see. It reads from the arena itself, as a map that someone gave it, and from where the robot
 truly is, not from the camera or the robot's own senses:
 

@@ -1,7 +1,7 @@
 //! The conductor: which network moves the legs, and how fast, for what lies ahead on the lane; and what to do when
 //! it is stuck.
 
-use robots_gym::Legs;
+use robots_gym::{Legs, Mode};
 
 use crate::Networks;
 use crate::arenas::{Arena, Gait, KINDS, Role, Station};
@@ -178,6 +178,42 @@ const STUCK_S: f32 = 2.0;
 const BACK_MPS: f32 = 0.15;
 const BACK_S: f32 = 2.0;
 const TRIES: u32 = 2;
+
+/// How often it gets up in a course before it gives up, and how long it may lie (s).
+pub const MOST_UPS: u32 = 3;
+const DOWN_S: f32 = 20.0;
+
+/// Follows the falls of a course. The robot's own program lies still, gets up with its network and stands; the
+/// conductor waits for that and goes on from where the robot is.
+#[derive(Default)]
+pub struct Falls {
+    down: bool,
+    down_s: f32,
+    pub fell: bool,
+    /// How often it stood again.
+    pub ups: u32,
+}
+
+impl Falls {
+    /// Whether it is down in this `mode`, `dt` after the last call.
+    pub fn see(&mut self, mode: Mode, dt: f32) -> bool {
+        let down = matches!(mode, Mode::Fallen | Mode::GettingUp);
+        if down {
+            self.fell = true;
+            self.down_s += dt;
+        } else {
+            self.ups += u32::from(self.down);
+            self.down_s = 0.0;
+        }
+        self.down = down;
+        down
+    }
+
+    /// Down once too often, or for too long.
+    pub fn lost(&self) -> bool {
+        self.down && (self.ups >= MOST_UPS || self.down_s > DOWN_S)
+    }
+}
 
 /// Notices that the robot pushes against something without getting on, so that no motor burns: it steps back
 /// and tries again, and after two tries it stands.

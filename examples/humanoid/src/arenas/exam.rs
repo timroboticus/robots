@@ -7,12 +7,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use bevy::prelude::*;
 use engine::prelude::*;
 use objects::{Objects, default_folder};
-use robots_gym::{Brain, Legs, Mode, Orders};
+use robots_gym::{Brain, Legs, Orders};
 
 use super::picture::{Drawing, Solid, sheet};
 use super::{Arena, KINDS, LANE_M};
 use crate::carry::{Carrier, Shelf};
-use crate::conductor::Unstick;
+use crate::conductor::{CONDUCTOR, Falls, MOST_UPS, Unstick};
 use crate::{Course, HEAD, Lane, Networks, begin, feet, follow, humanoid};
 
 /// Farther than this from the path, it has left the lane.
@@ -35,6 +35,10 @@ pub struct Record {
     /// Behind the last station, without a fall and without leaving the lane or stepping where it may not.
     pub passed: bool,
     pub fell: bool,
+    /// The conductor goes on after a fall: how often it stood again, and whether it then got behind the last
+    /// station. A fall still isn't `passed`.
+    pub got_up: u32,
+    pub finished: bool,
     /// It left the lane, or stood on the floor where that is out of bounds.
     pub off: bool,
     pub time_s: f32,
@@ -76,13 +80,15 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
             self.of.network,
             self.passed,
             self.fell,
+            self.got_up,
+            self.finished,
             self.off,
             self.time_s,
             self.far_m,
@@ -125,11 +131,16 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     // Picking up and putting down take their time.
     let jobs = world.get_resource::<Carrier>().map_or(0, Carrier::jobs);
     let job_s = 60.0 * jobs as f32;
-    let steps = ((10.0 + job_s + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
+    let goes_on = of.network == CONDUCTOR;
+    let up_s = if goes_on { 15.0 * MOST_UPS as f32 } else { 0.0 };
+    let steps = ((10.0 + job_s + up_s + 3.0 * course_m / mps) * TIMESTEP_HZ as f32) as usize;
+    let mut falls = Falls::default();
     let mut record = Record {
         of: of.clone(),
         passed: false,
         fell: false,
+        got_up: 0,
+        finished: false,
         off: false,
         time_s: 0.0,
         far_m: 0.0,
@@ -159,7 +170,8 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
             brain.choose(&legs)?;
             used = Some(legs.clone());
         }
-        record.fell = matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
+        let down = falls.see(brain.mode(), 1.0 / TIMESTEP_HZ as f32);
+        (record.fell, record.got_up) = (falls.fell, falls.ups);
         let stepped_off = feet(world, robot)
             .iter()
             .any(|foot| foot.y < FOOT_M && lane.void_at(lane.along_aside(foot.xz()).0));
@@ -199,14 +211,18 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         let carrier = world.get_resource::<Carrier>();
         let carried = carrier.is_none_or(|c| c.placed(world));
         let busy = carrier.is_some_and(Carrier::busy);
-        record.passed = along >= course_m && carried;
+        record.finished = along >= course_m && carried;
+        record.passed = record.finished && !record.fell;
         let over = along >= course_m && !carried;
-        if record.passed || record.fell || record.off || record.stuck || over {
+        let lost = record.fell && (!goes_on || falls.lost());
+        if record.finished || lost || record.off || record.stuck || over {
             break;
         }
         let mut walk = follow(&lane, &at, share * mps);
-        // At its job it stands where it must.
-        if !busy {
+        if down {
+            (walk, unstick) = ([0.0; 3], Unstick::default());
+        } else if !busy {
+            // At its job it stands where it must.
             walk = unstick.speeds(walk, along, 1.0 / TIMESTEP_HZ as f32);
             record.stuck = unstick.gave_up();
         }

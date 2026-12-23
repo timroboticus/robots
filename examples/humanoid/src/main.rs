@@ -15,11 +15,11 @@ use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
 use humanoid::carry::Carrier;
-use humanoid::conductor::{CONDUCTOR, Unstick};
+use humanoid::conductor::{CONDUCTOR, Falls, Unstick};
 use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
 use humanoid::{Course, HEAD, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
-use robots_gym::{Brain, Legs, Mode, Orders};
+use robots_gym::{Brain, Legs, Orders};
 
 const DIGITS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -246,6 +246,7 @@ fn main() {
         })
         .add_systems(Startup, (spawn_eyes, spawn_caption, restart).chain())
         .init_resource::<FromTheSide>()
+        .init_resource::<Down>()
         .add_systems(PostUpdate, beside.before(TransformSystems::Propagate))
         .add_systems(FixedPreUpdate, (drive, carry).chain())
         .add_systems(Update, (choose, tell, new_course, (resize, look).chain()))
@@ -471,6 +472,10 @@ fn beside(
     *camera = Transform::from_translation(place).looking_at(focus, Vec3::Y);
 }
 
+/// The falls of this course and what it does when stuck, of this robot.
+#[derive(Resource, Default)]
+struct Down(Falls, Unstick, Option<Entity>);
+
 /// `--tour`: one arena after another by itself, each for about 15 s.
 #[derive(Resource)]
 struct Tour {
@@ -485,10 +490,11 @@ struct Tour {
 fn tour(world: &mut World, skip: bool) -> Option<String> {
     let dt = world.resource::<Time>().delta_secs();
     let lane = world.get_resource::<Lane>()?.0.clone();
-    let mut robots = world.query::<(&Transform, &Brain)>();
-    let (at, brain) = robots.single(world).ok()?;
+    let mut robots = world.query_filtered::<&Transform, With<Brain>>();
+    let at = robots.single(world).ok()?;
     let over = lane.along_aside(at.translation.xz()).0 > lane.length_m - 0.3;
-    let done = over || matches!(brain.mode(), Mode::Fallen | Mode::GettingUp);
+    // After a fall it gets up and goes on, until it can't.
+    let done = over || world.resource::<Down>().0.lost();
     let mut tour = world.get_resource_mut::<Tour>()?;
     tour.time_s += dt;
     tour.done_s = if done { tour.done_s + dt } else { 0.0 };
@@ -535,7 +541,7 @@ fn drive(
     lane: Option<Res<Lane>>,
     mut robots: Query<(Entity, &Transform, &mut Circuit, &Brain)>,
     mut used: ResMut<Used>,
-    mut unstick: Local<(Unstick, Option<Entity>)>,
+    mut falls: ResMut<Down>,
 ) {
     use KeyCode::*;
     let axis = |plus: [KeyCode; 2], minus: [KeyCode; 2]| {
@@ -553,17 +559,23 @@ fn drive(
     for (robot, at, mut circuit, brain) in &mut robots {
         let along = lane.0.along_aside(at.translation.xz()).0;
         let (legs, share) = networks.plan(&lane.0, along, speed.0);
-        if unstick.1 != Some(robot) {
-            *unstick = (Unstick::default(), Some(robot));
+        if falls.2 != Some(robot) {
+            *falls = Down(Falls::default(), Unstick::default(), Some(robot));
         }
-        let legs = if unstick.0.backs() { &Legs::Walk } else { legs };
+        let down = falls.0.see(brain.mode(), 1.0 / TIMESTEP_HZ as f32);
+        if down {
+            falls.1 = Unstick::default();
+        }
+        let legs = if falls.1.backs() { &Legs::Walk } else { legs };
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {
             used.0 = now;
         }
-        let speeds = if by_hand == [0.0; 3] {
+        let speeds = if down {
+            [0.0; 3]
+        } else if by_hand == [0.0; 3] {
             let speeds = follow(&lane.0, at, share * speed.0);
-            unstick.0.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32)
+            falls.1.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32)
         } else {
             by_hand
         };
@@ -621,6 +633,7 @@ fn tell(
     networks: Res<Networks>,
     course: Res<Course>,
     brains: Query<&Brain>,
+    falls: Res<Down>,
     mut captions: Query<&mut Text, With<Caption>>,
 ) {
     let (Ok(brain), Ok(mut caption)) = (brains.single(), captions.single_mut()) else {
@@ -634,10 +647,11 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{}: {:?}, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course",
+        "{}\n{}: {:?}, got up {} times, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course",
         list.join("\n"),
         course.arenas.join(", "),
         brain.mode(),
+        falls.0.ups,
         course.seed,
         course.level,
     );
