@@ -576,7 +576,8 @@ fn drive(
         };
         let Used(before, handover, _) = &mut *used;
         let before = before.as_ref().filter(|u| u.0 == robot).map(|u| &u.1);
-        let (legs, stands) = handover.legs(before, legs, 1.0 / TIMESTEP_HZ as f32);
+        let (legs, stands) = handover.legs(before, legs, holds, 1.0 / TIMESTEP_HZ as f32);
+        let legs = &legs;
         used.2 = stands;
         let now = Some((robot, legs.clone()));
         if used.0 != now && brain.choose(legs).is_ok() {

@@ -101,8 +101,8 @@ worse than `agility` alone. `PACES` has that speed for the zigzag, from a sweep.
 that go better with another network than their skill's: the ice with `agility` at half speed, the corridor with
 `terrain`, and the bags with `terrain` at 1.4 m/s, which is through before they swing far.
 
-`walk` gives the legs to another network at a stand of 0.8 s (`Handover`): taking over in its stride, `agility`
-fell soon after. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
+`walk` gives the legs to another network at a stand of 0.8 s, and takes them at one (`Handover`): taking over
+in its stride, either fell soon after. `human.bin` and `terrain.bin` change in their stride. A station keeps its network until 0.4 m behind its end, but walls end with their station. On
 lanes of a corridor or a slalom and then hurdles, boxes or kerbs, 15 of 64 tries passed before these two rules
 and 52 with them (level 0.5, seeds from 2 000 000); the arenas alone went as before.
 
@@ -137,7 +137,7 @@ python -m practice.compare exam.json --old agility --new conductor
 ```
 
 - `--exam` tries every arena alone, at each level, for each seed and network, on `--jobs` threads (6), without a
-  window. Each try has a record: `passed` (behind the last station without a fall, on the lane), `fell`, `fell_m` (where), `off`,
+  window. Each try has a record: `passed` (behind the last station without a fall, on the lane), `fell`, `fell_m`, `fell_at` and `fell_in_m` (where), `off`,
   `stuck`, time, how far, the hottest motor, each broken part with its cause and station. For the conductor also
   `got_up` and `finished` (behind the last station, fall or not).
 - Off the lane is a foot lower than 6 cm where the floor is out of bounds, or 1.1 m from the path.

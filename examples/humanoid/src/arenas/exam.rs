@@ -35,8 +35,10 @@ pub struct Record {
     /// Behind the last station, without a fall and without leaving the lane or stepping where it may not.
     pub passed: bool,
     pub fell: bool,
-    /// How far along the lane it was when it first fell (m).
+    /// Where it first fell: how far along the lane (m), at which station and how far into that.
     pub fell_m: f32,
+    pub fell_at: &'static str,
+    pub fell_in_m: f32,
     /// The conductor goes on after a fall: how often it stood again, and whether it then got behind the last
     /// station. A fall still isn't `passed`.
     pub got_up: u32,
@@ -82,7 +84,7 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"fell_at":"{}","fell_in_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -90,6 +92,8 @@ impl Record {
             self.passed,
             self.fell,
             self.fell_m,
+            self.fell_at,
+            self.fell_in_m,
             self.got_up,
             self.finished,
             self.off,
@@ -143,6 +147,8 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         passed: false,
         fell: false,
         fell_m: 0.0,
+        fell_at: "",
+        fell_in_m: 0.0,
         got_up: 0,
         finished: false,
         off: false,
@@ -172,8 +178,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         } else {
             legs.clone()
         };
-        let (legs, stands) = handover.legs(used.as_ref(), &legs, 1.0 / TIMESTEP_HZ as f32);
-        let legs = legs.clone();
+        let (legs, stands) = handover.legs(used.as_ref(), &legs, holds, 1.0 / TIMESTEP_HZ as f32);
         let brain = world.get::<Brain>(robot).expect("its brain");
         if used.as_ref() != Some(&legs) {
             brain.choose(&legs)?;
@@ -181,7 +186,9 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         }
         let down = falls.see(brain.mode(), 1.0 / TIMESTEP_HZ as f32);
         if falls.fell && !record.fell {
-            record.fell_m = along;
+            let (station, from) = lane.station_at(along);
+            (record.fell_m, record.fell_in_m) = (along, along - from);
+            record.fell_at = KINDS[station.kind].name;
         }
         (record.fell, record.got_up) = (falls.fell, falls.ups);
         let stepped_off = feet(world, robot)
