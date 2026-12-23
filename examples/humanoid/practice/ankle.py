@@ -14,7 +14,7 @@ EASY_NM, BREAKS_NM = 12.0, 16.0
 
 def moment(env: Any) -> torch.Tensor:
     """What the floor and the joint's stops turn each ankle with, which its gear has to hold: N·m
-    for each robot and leg, at the end of each decision (every 0.04 s: a shorter blow can be missed)."""
+    for each robot and leg, read every 0.04 s: a shorter blow can be missed."""
     r = env.robots
     names = [j["name"] for j in r.joints]
     dofs = r._v[[names.index(n) for n in r.roles.bends(2)]]
