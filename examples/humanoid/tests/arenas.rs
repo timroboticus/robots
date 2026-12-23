@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use engine::prelude::*;
 use humanoid::arenas::export::{export, practice_box};
 use humanoid::arenas::{Arena, KINDS, LANE_M, MOST_BOXES, Role, Station, exam, kind_of};
-use humanoid::{Course, Networks, begin, humanoid};
+use humanoid::{Course, Networks, begin, feet, humanoid};
 
 #[test]
 fn the_export_has_what_is_spawned() {
@@ -105,8 +105,14 @@ fn nothing_is_inside_anything_at_the_start() {
                 level: seed as f32 % 7.0 / 6.0,
                 arenas: vec![name.clone()],
             });
-            begin(app.world_mut()).unwrap();
+            let robot = begin(app.world_mut()).unwrap();
             app.update();
+            // On the bare floor both feet are as low as the exam's test for stepping off needs.
+            let feet = feet(app.world_mut(), robot);
+            assert!(
+                feet.len() == 2 && feet.iter().all(|f| f.y > 0.0 && f.y < 0.05),
+                "{feet:?}"
+            );
             let overlaps = app.world_mut().resource_mut::<Physics>().overlaps(0.002);
             assert!(overlaps.is_empty(), "{name} {seed}: {overlaps:?}");
         }
@@ -138,4 +144,25 @@ fn the_path_is_on_the_beams_and_the_bank() {
         assert_eq!(top("sideslope", 0.3), 0.0);
         assert!(top("stairs", 1.2) > 0.15);
     }
+}
+
+#[test]
+fn the_conductor_switches_in_time() {
+    use humanoid::conductor::{Skill, legs, way_at};
+    use robots_gym::Legs;
+    let lane = Arena::new(&["sprint".into(), "bars".into(), "zigzag".into()], 3, 0.5).unwrap();
+    let bars = lane.stations[1].1;
+    assert_eq!(way_at(&lane, 2.0, 0.8).skill, Skill::Walk);
+    // A crouch takes 1.5 s: at 0.8 m/s that is 1.2 m.
+    assert_eq!(way_at(&lane, bars - 1.5, 0.8).skill, Skill::Crouch);
+    assert_eq!(way_at(&lane, bars + 1.0, 0.8).skill, Skill::Crouch);
+    let beam = lane.stations[2].1;
+    assert_eq!(way_at(&lane, beam + 1.0, 0.8).skill, Skill::Balance);
+    assert_eq!(way_at(&lane, lane.length_m, 0.8).skill, Skill::Walk);
+
+    let mut networks = Networks::find("no such folder".as_ref());
+    let crouch = way_at(&lane, bars, 0.8);
+    assert_eq!(*legs(&networks, crouch), Legs::Agility);
+    networks.pick("crouch");
+    assert!(matches!(legs(&networks, crouch), Legs::File(_)));
 }
