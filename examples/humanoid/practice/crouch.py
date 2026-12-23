@@ -9,6 +9,7 @@ from typing import Any
 
 import torch
 from practice import ankle
+from practice.layouts import load
 from training.gpu import preflight
 from training.gpu.agility import HURDLES, WIDE_M, Agility
 from training.gpu.checks import Checks
@@ -41,8 +42,15 @@ class Crouch(Agility):
     REWARD = Agility.REWARD | {"low": 4.0}
     PACE = Pace(start=(0.0, 0.3), up=0.06, down=0.04, resumed=(0.0, 0.3), redraw_at_top=True)
 
+    def __init__(self, *args: Any, layouts: str | None = None, **more: Any) -> None:
+        """`layouts`: the file that the example exports, for its bars and tunnels with their posts
+        and walls instead of bare bars."""
+        self._file = layouts
+        super().__init__(*args, **more)
+
     def _prepare(self) -> None:
         super()._prepare()
+        self._drawn = load(self._file, self.device) if self._file else None
         # One kind of station; the name only shows in the log.
         self.station.fill_(HURDLES)
         self.stand_top_m = float(top(self.robots).amax())
@@ -59,6 +67,8 @@ class Crouch(Agility):
         self, kind: torch.Tensor, start: torch.Tensor, count: int
     ) -> tuple[torch.Tensor, ...]:
         n, device = self.num_envs, self.device
+        if self._drawn:
+            return self._from_file(start, count)
         clear = EASY_M + (HARD_M - EASY_M) * self.level.values
         at = torch.zeros(n, count, 3, device=device)
         at[..., 2] = AWAY
@@ -77,6 +87,31 @@ class Crouch(Agility):
             y = y + 2 * long + 0.4 + 0.8 * torch.rand(n, device=device)
         tilt = torch.zeros(n, count, 2, device=device)
         return at, half, tilt, y - 0.4, torch.zeros(n, 2, device=device)
+
+    def _from_file(self, start: torch.Tensor, count: int) -> tuple[torch.Tensor, ...]:
+        """Bars or a tunnel of the example's, at each robot's level. Only a tunnel has few enough
+        boxes to come second."""
+        n, device = self.num_envs, self.device
+        assert self._drawn
+        bars, tunnel = self._drawn["bars"], self._drawn["tunnel"]
+        at = torch.zeros(n, count, 3, device=device)
+        at[..., 2] = AWAY
+        half = torch.full((n, count, 3), 0.01, device=device)
+        lead = 0.6 if count > BARS + 3 else 0.0
+        some = int(tunnel.count.max())
+        pick = tunnel.near(self.level.values)
+        at[:, :some], half[:, :some] = tunnel.at[pick, :some], tunnel.half[pick, :some]
+        end = tunnel.length[pick]
+        if count >= int(bars.count.max()):
+            rows = bars.near(self.level.values)
+            mine = (torch.rand(n, device=device) < 0.6)[:, None, None]
+            most = int(bars.count.max())
+            at[:, :most] = torch.where(mine, bars.at[rows, :most], at[:, :most])
+            half[:, :most] = torch.where(mine, bars.half[rows, :most], half[:, :most])
+            end = torch.where(mine[:, 0, 0], bars.length[rows], end)
+        at[..., 1] += (start + lead)[:, None]
+        tilt = torch.zeros(n, count, 2, device=device)
+        return at, half, tilt, start + lead + end, torch.zeros(n, 2, device=device)
 
     def _restart(self, mask: torch.Tensor) -> None:
         super()._restart(mask)
