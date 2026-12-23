@@ -40,11 +40,13 @@ def forget(env: Any, mask: torch.Tensor) -> None:
 
 
 def probe(env: Any) -> preflight.Probe:
-    """Dropped onto its toes."""
+    """Standing with both feet turned hard at the ankle, toes into the floor."""
 
     def stubbed() -> None:
         r = env.robots
-        preflight.tilt(r, 0.5)
-        r.qvel[:, 2] = -2.0
+        names = [j["name"] for j in r.joints]
+        ankles = r._q[[names.index(n) for n in r.roles.bends(2)]]
+        r.qpos[:, ankles] += 0.4
+        r.forward()
 
     return stubbed
