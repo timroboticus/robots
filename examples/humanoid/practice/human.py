@@ -108,10 +108,14 @@ class Human(Agility):
         never seen anything else; the teacher gets where they really are as new inputs."""
         r, count = self.robots, len(self.robots.joints)
         inner = self.walking
-        rest = inner(torch.zeros(1, 9 + 3 * count, device=self.device))[0]
+        # What it does standing still: nothing turns, and down is down.
+        still = torch.zeros(1, 9 + 3 * count, device=self.device)
+        still[0, 8] = -1.0
+        rest = inner(still)[0]
         names = [j["name"] for j in r.joints]
         arm = torch.tensor([n in r.roles.arm_joints for n in names], device=self.device)
-        self._pressed = arm & (rest.abs() >= MOST)
+        pressed = arm & (rest.abs() >= MOST)
+        self._pressed = pressed | pressed[r.mirror]
         self._freed = torch.nonzero(self._pressed)[:, 0].tolist()
         stop = (torch.where(rest > 0, r.high, r.low) - r.start)[self._freed]
         held = torch.cat([stop, torch.zeros_like(stop), MOST * rest.sign()[self._freed]])
