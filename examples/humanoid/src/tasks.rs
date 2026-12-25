@@ -266,9 +266,23 @@ impl Watch {
                 .map_or(Vec3::ZERO, |(speed, _)| speed);
             let (off, up) = (task.off_m(world), task.at(world).y - task.to.y);
             // Fingers that slip on and off within a moment are one touch.
+            // Where the middle between the pads of the nearest hand is from the thing's middle.
+            let hand = hands
+                .and_then(|h| h.places(world, robot))
+                .and_then(|places| {
+                    let off = places.into_iter().map(|at| at - task.at(world));
+                    off.min_by(|a, b| a.length().total_cmp(&b.length()))
+                });
+            let hand = hand.zip(world.get::<Transform>(robot)).map_or(String::new(), |(off, trunk)| {
+                let [ahead, left, up] = Goal::from_trunk(&Transform::from_rotation(trunk.rotation), off);
+                format!(
+                    ", its hand {:.0} cm ahead, {:.0} cm left and {:.0} cm above the thing's middle",
+                    100.0 * ahead, 100.0 * left, 100.0 * up
+                )
+            });
             if touched {
                 if !held.has {
-                    let how = format!("touches the thing, standing {stands:.2} m from it");
+                    let how = format!("touches the thing, standing {stands:.2} m from it{hand}");
                     self.story.push((now, how));
                     (held.touches, held.stood_m) = (held.touches + 1, stands);
                 }
@@ -312,7 +326,7 @@ impl Watch {
                 .is_some_and(|(speed, _)| speed.y < -FALLS_MPS);
             task.dropped |= task.lifted && falls && !touched;
             if task.gripped && !was_gripped {
-                self.story.push((now, "grips it".into()));
+                self.story.push((now, format!("grips it{hand}")));
             }
             if task.lifted && !was_lifted {
                 self.story.push((now, "lifts it".into()));
