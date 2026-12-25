@@ -19,6 +19,8 @@ const RESTS_S: f32 = 1.0;
 pub const WRONG_M: f32 = 0.1;
 /// With [`Told::Near`], how near a place the robot is told again.
 pub const NEAR_M: f32 = 1.0;
+/// And how near its place once more: what it reckons over a metre of steps is 7 cm off, and 5 cm count.
+pub const AT_M: f32 = 0.6;
 
 /// How the robot gets to know where the thing and its place are.
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
@@ -85,7 +87,7 @@ pub struct Watch {
     goal: Option<(usize, Goal)>,
     was_down: bool,
     /// Whether it has been near the thing and near its place since it was last told.
-    neared: [bool; 2],
+    neared: [bool; 3],
 }
 
 impl Watch {
@@ -131,7 +133,7 @@ impl Watch {
             rests_s: 0.0,
             goal: None,
             was_down: false,
-            neared: [false; 2],
+            neared: [false; 3],
         })
     }
 
@@ -189,8 +191,9 @@ impl Watch {
         }
         let up = world.get::<Brain>(robot)?.mode() == Mode::Whole;
         let level = |to: Vec3| (to - trunk.translation).with_y(0.0).length();
-        let near = [task.at(world), task.to].map(|place| level(place) < NEAR_M);
-        let nearer = self.told == Told::Near && (0..2).any(|i| near[i] && !self.neared[i]);
+        let (thing, place) = (level(task.at(world)), level(task.to));
+        let near = [thing < NEAR_M, place < NEAR_M, place < AT_M];
+        let nearer = self.told == Told::Near && (0..3).any(|i| near[i] && !self.neared[i]);
         let again = (self.was_down && up) || nearer;
         match self.goal {
             Some((told, goal)) if told == now && !again => Some(goal),
