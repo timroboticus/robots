@@ -109,6 +109,14 @@ struct Hold {
     lost: Option<(f32, String)>,
     /// Let go and not yet still.
     down: bool,
+    /// How often it took hold anew, and how far its trunk then stood from the thing, level (m).
+    touches: u32,
+    stood_m: f32,
+    /// How far from the mark the thing was when it first let go of it after lifting it (m).
+    released_m: Option<f32>,
+    /// It has lain in its place, let go of.
+    was_there: bool,
+    fell: bool,
 }
 
 /// Not touching for this long is letting go (s).
@@ -231,8 +239,14 @@ impl Watch {
         if down && !self.was_down && self.story.last().is_none_or(|(_, last)| last != "falls") {
             self.story.push((now, "falls".into()));
         }
+        let trunk = world.get::<Transform>(robot).map(|at| at.translation);
         for (task, held) in self.tasks.iter_mut().zip(&mut self.held) {
             let touched = physics.touching(task.thing).any(|other| other == robot);
+            let stands = trunk.map_or(f32::NAN, |trunk| {
+                (trunk - task.at(world)).with_y(0.0).length()
+            });
+            held.fell |= down;
+            held.was_there |= !touched && !held.has && task.there(world);
             let (was_gripped, was_lifted) = (task.gripped, task.lifted);
             let speed = physics
                 .body_velocity(task.thing)
@@ -241,7 +255,9 @@ impl Watch {
             // Fingers that slip on and off within a moment are one touch.
             if touched {
                 if !held.has {
-                    self.story.push((now, "touches the thing".into()));
+                    let how = format!("touches the thing, standing {stands:.2} m from it");
+                    self.story.push((now, how));
+                    (held.touches, held.stood_m) = (held.touches + 1, stands);
                 }
                 (held.has, held.lost, held.down) = (true, None, false);
             } else if held.has {
@@ -253,6 +269,9 @@ impl Watch {
                     (now, how)
                 });
                 if now - *since > SLIPS_S {
+                    if task.lifted {
+                        held.released_m.get_or_insert(off);
+                    }
                     self.story.extend(held.lost.take());
                     (held.has, held.down) = (false, true);
                 }
@@ -352,6 +371,31 @@ impl Watch {
 
     /// For the record of a try: of each thing whether it was lifted, gripped and dropped, how far it ended from
     /// its mark and whether it is in its place.
+    /// In a few words how the try went for each thing: what the numbers of many tries are counted by.
+    pub fn verdicts(&self, world: &World) -> Vec<String> {
+        let each = self.tasks.iter().zip(&self.held).map(|(task, held)| {
+            let how = match held.released_m {
+                _ if task.there(world) && !held.has => "placed".into(),
+                _ if held.touches == 0 => "never reached it".into(),
+                None if !task.lifted => format!(
+                    "took hold {} times and never lifted it, standing {:.2} m away",
+                    held.touches, held.stood_m
+                ),
+                None => "held it to the end".to_string(),
+                Some(_) if held.was_there => "placed it, then moved it away".into(),
+                Some(off) if off > 1.0 => "lost it on the way".into(),
+                Some(off) if off > task.within_m => format!("let go {off:.2} m from the mark"),
+                Some(_) => "let go at the mark, and it did not stay".into(),
+            };
+            if held.fell {
+                format!("fell; {how}")
+            } else {
+                how
+            }
+        });
+        each.collect()
+    }
+
     pub fn json(&self, world: &World) -> String {
         let things = self.tasks.iter().map(|task| {
             format!(
