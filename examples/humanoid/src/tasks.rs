@@ -1,6 +1,8 @@
 //! What is to be carried on a lane, whoever carries it: a script (`carry`) or a network for the whole body. It
 //! watches each thing with the simulator's eyes, tells the robot's goal, and says whether the job is done.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use bevy::prelude::*;
 use engine::prelude::*;
 use rand::{Rng, SeedableRng};
@@ -88,7 +90,36 @@ pub struct Watch {
     was_down: bool,
     /// Whether it has been near the thing and near its place since it was last told.
     neared: [bool; 3],
+    /// What happened, in words, and when (s): what the numbers of a try do not say, such as a foot against a
+    /// table before the thing was thrown down.
+    pub story: Vec<(f32, String)>,
+    steps: u32,
+    /// What it stands on when it begins: touching that is no news.
+    ground: BTreeSet<String>,
+    /// Which of its parts touched what, and when last.
+    touches: BTreeMap<(String, String), f32>,
+    held: Vec<Hold>,
 }
+
+/// How the robot has a thing, for the story.
+#[derive(Clone, Default)]
+struct Hold {
+    has: bool,
+    /// When it last stopped touching the thing, and how.
+    lost: Option<(f32, String)>,
+    /// Let go and not yet still.
+    down: bool,
+}
+
+/// Not touching for this long is letting go (s).
+const SLIPS_S: f32 = 0.3;
+
+/// A part that touches the same again within this long is not told twice (s).
+const AGAIN_S: f32 = 2.0;
+/// While it begins, what it touches is what it stands on (s).
+const BEGINS_S: f32 = 0.2;
+/// A thing lies still below this speed (m/s).
+const STILL_MPS: f32 = 0.02;
 
 impl Watch {
     /// For a lane that was just spawned, if it has something to carry.
@@ -127,6 +158,7 @@ impl Watch {
                 dropped: false,
             });
         }
+        let count = tasks.len();
         (!tasks.is_empty()).then_some(Self {
             tasks,
             told,
@@ -134,7 +166,57 @@ impl Watch {
             goal: None,
             was_down: false,
             neared: [false; 3],
+            story: Vec::new(),
+            steps: 0,
+            ground: BTreeSet::new(),
+            touches: BTreeMap::new(),
+            held: vec![Hold::default(); count],
         })
+    }
+
+    /// What a tree or a static shape is called.
+    fn called(world: &World, entity: Entity) -> String {
+        let tree = world
+            .get::<BodyTree>(entity)
+            .map(|tree| tree.0.name.clone());
+        let name = tree.or_else(|| world.get::<Name>(entity).map(|name| name.to_string()));
+        name.unwrap_or_else(|| "something".into())
+    }
+
+    /// Adds to the story which parts of the robot newly touch what, other than what it stands on.
+    fn tell_touches(&mut self, world: &World, robot: Entity, now: f32) {
+        let Some(bodies) = world.get::<TreeBodies>(robot) else {
+            return;
+        };
+        let things: Vec<Entity> = self.tasks.iter().map(|task| task.thing).collect();
+        for (link, other) in world.resource::<Physics>().bodies_touching(robot) {
+            let part = bodies.0.iter().find(|(_, body)| **body == link);
+            let Some((part, _)) = part else { continue };
+            let other = match things.iter().position(|thing| *thing == other) {
+                Some(_) => continue,
+                None => Self::called(world, other),
+            };
+            if now < BEGINS_S {
+                self.ground.insert(other);
+                continue;
+            }
+            if self.ground.contains(&other) {
+                continue;
+            }
+            let last = self.touches.insert((part.clone(), other.clone()), now);
+            if last.is_none_or(|last| now - last > AGAIN_S) {
+                self.story.push((now, format!("{part} touches {other}")));
+            }
+        }
+    }
+
+    /// The story as JSON: a list of `[seconds, "what"]`.
+    pub fn story_json(&self) -> String {
+        let told = self
+            .story
+            .iter()
+            .map(|(at, what)| format!(r#"[{at:.2},"{what}"]"#));
+        told.collect::<Vec<_>>().join(",")
     }
 
     /// Looks at every thing. Call it once for each step of the simulation.
@@ -142,8 +224,49 @@ impl Watch {
         let brain = world.get::<Brain>(robot);
         let hands = brain.and_then(Brain::hands);
         let physics = world.resource::<Physics>();
-        for task in &mut self.tasks {
+        let now = self.steps as f32 / TIMESTEP_HZ as f32;
+        self.steps += 1;
+        self.tell_touches(world, robot, now);
+        let down = brain.is_some_and(|b| matches!(b.mode(), Mode::Fallen | Mode::GettingUp));
+        if down && !self.was_down && self.story.last().is_none_or(|(_, last)| last != "falls") {
+            self.story.push((now, "falls".into()));
+        }
+        for (task, held) in self.tasks.iter_mut().zip(&mut self.held) {
             let touched = physics.touching(task.thing).any(|other| other == robot);
+            let (was_gripped, was_lifted) = (task.gripped, task.lifted);
+            let speed = physics
+                .body_velocity(task.thing)
+                .map_or(Vec3::ZERO, |(speed, _)| speed);
+            let (off, up) = (task.off_m(world), task.at(world).y - task.to.y);
+            // Fingers that slip on and off within a moment are one touch.
+            if touched {
+                if !held.has {
+                    self.story.push((now, "touches the thing".into()));
+                }
+                (held.has, held.lost, held.down) = (true, None, false);
+            } else if held.has {
+                let (since, _) = held.lost.get_or_insert_with(|| {
+                    let how = format!(
+                        "lets go of it {up:.2} m above the mark's height, {off:.2} m from the mark, at {:.1} m/s",
+                        speed.length()
+                    );
+                    (now, how)
+                });
+                if now - *since > SLIPS_S {
+                    self.story.extend(held.lost.take());
+                    (held.has, held.down) = (false, true);
+                }
+            } else if held.down && speed.length() < STILL_MPS {
+                let on = physics
+                    .touching(task.thing)
+                    .map(|other| Self::called(world, other));
+                let on = on.collect::<Vec<_>>().join(" and ");
+                self.story.push((
+                    now,
+                    format!("it lies still on {on}, {off:.2} m from the mark"),
+                ));
+                held.down = false;
+            }
             let fingers = hands.and_then(|h| h.touching(world, robot, task.thing));
             let fingers = fingers.unwrap_or_default();
             task.gripped |= if task.both_hands {
@@ -156,6 +279,12 @@ impl Watch {
                 .body_velocity(task.thing)
                 .is_some_and(|(speed, _)| speed.y < -FALLS_MPS);
             task.dropped |= task.lifted && falls && !touched;
+            if task.gripped && !was_gripped {
+                self.story.push((now, "grips it".into()));
+            }
+            if task.lifted && !was_lifted {
+                self.story.push((now, "lifts it".into()));
+            }
         }
         let rests = self.tasks.iter().all(|task| {
             let touched = physics.touching(task.thing).any(|other| other == robot);

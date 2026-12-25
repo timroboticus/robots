@@ -61,6 +61,8 @@ pub struct Record {
     /// Of each thing to carry, as [`Watch::json`] has it, and of all of them: every one lifted, every one
     /// gripped, any dropped, and the farthest that one ended from its mark (m).
     pub things: String,
+    /// What happened, as [`Watch::story_json`] has it.
+    pub story: String,
     pub lifted: bool,
     pub gripped: bool,
     pub dropped: bool,
@@ -92,7 +94,7 @@ impl Record {
         });
         let broken: Vec<String> = broken.collect();
         format!(
-            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"fell_at":"{}","fell_in_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","lifted":{},"gripped":{},"dropped":{},"off_m":{:.3},"things":[{}],"hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
+            r#"{{"arena":"{}","level":{},"seed":{},"network":"{}","passed":{},"fell":{},"fell_m":{:.2},"fell_at":"{}","fell_in_m":{:.2},"got_up":{},"finished":{},"off":{},"time":{:.2},"far":{:.2},"course":{:.2},"at":"{}","stuck":{},"job":"{}","lifted":{},"gripped":{},"dropped":{},"off_m":{:.3},"things":[{}],"story":[{}],"hottest_c":{:.1},"hottest":"{}","most_loaded":"{}","load":{:.2},"broken":[{}]}}"#,
             self.of.arena,
             self.of.level,
             self.of.seed,
@@ -116,6 +118,7 @@ impl Record {
             self.dropped,
             self.off_m,
             self.things,
+            self.story,
             self.hottest_c,
             self.hottest,
             self.most_loaded.0,
@@ -180,6 +183,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         stuck: false,
         job: String::new(),
         things: String::new(),
+        story: String::new(),
         lifted: false,
         gripped: false,
         dropped: false,
@@ -313,6 +317,7 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
     if let Some(watch) = world.get_resource::<Watch>() {
         let tasks = &watch.tasks;
         record.things = watch.json(world);
+        record.story = watch.story_json();
         record.lifted = tasks.iter().all(|task| task.lifted);
         record.gripped = tasks.iter().all(|task| task.gripped);
         record.dropped = tasks.iter().any(|task| task.dropped);

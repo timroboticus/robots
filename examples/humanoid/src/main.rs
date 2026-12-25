@@ -464,6 +464,7 @@ fn new_course(world: &mut World) {
         world.resource_mut::<Course>().seed += 1;
     }
     if next || again {
+        println!("course {}", world.resource::<Course>().seed);
         world.resource_mut::<Again>().1 = now;
         restart(world);
     }
@@ -657,6 +658,9 @@ fn drive(
         }
         let speeds = if down || stands {
             [0.0; 3]
+        } else if matches!(legs, Legs::Whole(_)) {
+            // It stands where its work is, and nothing else may take its legs for that.
+            by_hand
         } else if by_hand == [0.0; 3] {
             let speeds = follow(&lane.0, at, share * speed.0);
             falls.1.speeds(speeds, along, 1.0 / TIMESTEP_HZ as f32)
@@ -708,7 +712,11 @@ fn haul(world: &mut World) {
     let Some(mut watch) = world.remove_resource::<Watch>() else {
         return;
     };
+    let told = watch.story.len();
     watch.see(world, robot);
+    for (at, what) in &watch.story[told..] {
+        println!("{at:6.1} s  {what}");
+    }
     let goal = watch.goal(world, robot);
     world.insert_resource(watch);
     if !matches!(legs, Legs::Whole(_)) {
