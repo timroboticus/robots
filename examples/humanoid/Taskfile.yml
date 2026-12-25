@@ -17,7 +17,7 @@ tasks:
     desc: Download the skills' networks that are missing into networks/
     dir: "{{.TASKFILE_DIR}}/networks"
     vars:
-      SET: https://github.com/timroboticus/robots/releases/download/humanoid-networks-1
+      SET: https://github.com/timroboticus/robots/releases/download/humanoid-networks-2
     status:
       - cut -c67- SHA256SUMS | xargs ls
     cmds:

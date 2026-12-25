@@ -1,0 +1,68 @@
+# 0060: A whole-body network carries from table to table
+
+- Status: accepted
+- Date: 2026-12-26
+
+## Context
+
+ADR 0057 let one network move all 26 joints of the humanoid. Training one took three days, and most of that time
+went to faults in our own setup, not to learning. This records what was trained, what it does, and what the faults
+were, so that the next task and the next robot do not pay for them again.
+
+## Decision
+
+- **A teacher, then a student.** The teacher learns with PPO in the practice (`training.gpu.whole`) from the
+  simulator's truth; a scripted walking guide moves its legs there. The student (`training.gpu.copy_whole`) copies it
+  from its own senses with DAgger: five moments of joint angles, speeds, what was told, gyroscope, where the thing
+  and the mark are, and two depth pictures. Nothing is scripted when the student runs.
+- **The camera says where the thing and the mark are while it has them in view** (`--goal seen`, `sees` in the
+  practice): within 25° of its axis and 2 m, wrong by 1 to 2 cm. It stands in for a detector on the picture, with
+  the simulator's truth and no check of what is in the way. Out of view, the place seen last is kept, in both
+  simulators.
+- **The practice shows the camera what the exam shows it:** a shelf with boxes behind most tables (`shelves`), in the
+  camera only.
+- **The few moments that decide a try weigh more in the student's loss** (`--fine`): a hand at the thing, the thing at
+  its mark. They are under 2 % of all moments.
+- **A network is chosen on one set of seeds and reported on another** (`training.lab`: selection 1000100..1000150,
+  held-out 1000200..1000250), and a claim is made on seeds used for nothing else.
+
+## What it does
+
+`examples/humanoid/networks/whole.bin` (student 29, snapshot 1225-2241), in the Rust engine, arena
+`pickup+dropoff`, level 0, `--goal seen`:
+
+| Seeds | Placed | Lifted | Fell |
+| --- | --- | --- | --- |
+| 1002000..1002200, used for nothing else | 174 of 200 (82 to 91 %) | 200 | 1 |
+| held-out 1000200..1000250 | 40 of 50 | 50 | 0 |
+| selection 1000100..1000150 | 44 of 50 | 50 | 0 |
+
+Of the 26 that did not pass among the 200: 18 let go 5 to 9 cm from the mark (the limit is 5), 4 held the thing to
+the end, 1 fell, 1 moved a placed thing away, 1 lost it on the way, 1 never lifted it. The script that reads the
+truth (`carry.rs`) passes 50 of 51. The network before these changes passed 16 of 50.
+
+## The faults in our setup
+
+Each cost hours and none was about learning:
+
+1. Spreading the masses of the practice's robots left MuJoCo's sum of each body's masses stale; a turning free body
+   was then pushed from nowhere and a third of the tries along an aisle ended with a thing flung away
+   (`spread.weigh`; the teacher's aisle tries went from 51 % to 90 % placed).
+2. The exam's camera saw shelves and walls that the practice never showed: the student then reached 4 cm past the
+   thing. Physics and inputs of the two simulators agreed to millimetres (`training.gpu.parity`).
+3. Out of view, the practice went back to the place first told and the engine kept the place seen last.
+4. The robot's reckoning of its own steps drifted up to 36 cm in the engine.
+5. The viewer handed a standing robot's legs to the walking network, and gave the network colour pictures that the
+   exam does not; `--exact` now shows what the exam counts.
+6. A constant bound twice in one file (`CLEAR_M`), and a row of inputs typed by hand in two languages.
+7. Snapshots were chosen and reported on the same 20 seeds.
+
+## Consequences
+
+- Before a long run: the parity replay of an exam try in the practice, the funnel of teacher and student
+  (`go-task diagnose`), and a ten-minute trial. A difference between the two simulators is looked for first.
+- `go-task lab -- clip NETWORK SEED` draws a try as pictures; a tipped parcel was in no number.
+- Open: the student lets go at the edge of what passes; it does not step back and try a grip again; it paws at a
+  thing it has placed; a parcel on its side, the floor, a box in two hands and rough ground are not learned.
+- The practice still ends a try at a milder tilt than the engine, and stands tables nearer the trunk than was meant;
+  both wait for a teacher trained with the change.

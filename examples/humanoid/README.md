@@ -152,6 +152,11 @@ cargo run --release -- --tiny networks/whole.bin [--scale 0.02]
 python -m practice.carried w.json b.json f.json r.json
 ```
 
+- **What `networks/whole.bin` does** (ADR 0060): table to table at level 0 with `--goal seen`, it placed 174 of 200
+  parcels on seeds used for nothing else (82 to 91 %), lifted all 200 and fell once. Most of the rest let go 5 to
+  9 cm from the mark. A box, the floor and rough ground are not learned yet.
+  `go-task networks` fetches it with the others. A better one is released as a new set: the files of the new
+  set go up as a release `humanoid-networks-N`, and `networks/SHA256SUMS` and the Taskfile's `SET` name it.
 - **The goal.** The robot is told where the thing is and where it should end: each ahead, left and up from its
   trunk. With `--goal once` (the default) it is told once for each thing, at the start, and again after it got up
   from a fall; from then on it reckons both itself, turning as its gyroscope says and moving over the lower of its
@@ -387,7 +392,7 @@ model finds, and its simulated computer isn't charged for it.
 ## Your own networks
 
 `go-task networks` gets this project's own (`human`, `terrain`, `crouch`, `jump`) from the GitHub release
-`humanoid-networks-1`, and leaves files that are there alone. Without them the conductor uses `agility`.
+`humanoid-networks-2`, and leaves files that are there alone. Without them the conductor uses `agility`.
 
 Put yours into `networks/` as `NAME.bin`. They are the `policy.bin` of a **student** (`copy_stairs.py` in the training
 module), with the same inputs as `stairs.bin` and `agility.bin`. A teacher's `policy.bin` doesn't fit, and it tells you
