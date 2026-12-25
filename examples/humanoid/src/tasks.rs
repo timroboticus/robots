@@ -17,6 +17,8 @@ const FALLS_MPS: f32 = 0.5;
 const RESTS_S: f32 = 1.0;
 /// With [`Told::Always`], the most that each place is told wrong.
 pub const WRONG_M: f32 = 0.1;
+/// With [`Told::Near`], how near a place the robot is told again.
+pub const NEAR_M: f32 = 1.0;
 
 /// How the robot gets to know where the thing and its place are.
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
@@ -25,6 +27,9 @@ pub enum Told {
     /// drifts.
     #[default]
     Once,
+    /// As `Once`, and once more when it first comes within [`NEAR_M`] of the thing, and of its place: as someone
+    /// who is shown the mark when they get to the table. A depth camera does not see a mark.
+    Near,
     /// At every step from the simulator's truth, each place wrong by up to [`WRONG_M`], the same for a whole try.
     Always,
 }
@@ -79,6 +84,8 @@ pub struct Watch {
     /// What the robot was last told, and whether it has been down since.
     goal: Option<(usize, Goal)>,
     was_down: bool,
+    /// Whether it has been near the thing and near its place since it was last told.
+    neared: [bool; 2],
 }
 
 impl Watch {
@@ -124,6 +131,7 @@ impl Watch {
             rests_s: 0.0,
             goal: None,
             was_down: false,
+            neared: [false; 2],
         })
     }
 
@@ -180,10 +188,14 @@ impl Watch {
             return Some(truth(task.wrong));
         }
         let up = world.get::<Brain>(robot)?.mode() == Mode::Whole;
-        let again = self.was_down && up;
+        let level = |to: Vec3| (to - trunk.translation).with_y(0.0).length();
+        let near = [task.at(world), task.to].map(|place| level(place) < NEAR_M);
+        let nearer = self.told == Told::Near && (0..2).any(|i| near[i] && !self.neared[i]);
+        let again = (self.was_down && up) || nearer;
         match self.goal {
             Some((told, goal)) if told == now && !again => Some(goal),
             _ => {
+                self.neared = near;
                 self.was_down &= !up;
                 let goal = truth([Vec3::ZERO; 2]);
                 self.goal = Some((now, goal));
