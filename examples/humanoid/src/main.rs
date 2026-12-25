@@ -446,15 +446,16 @@ fn look(
     });
 }
 
-/// N: the next course. R: this one again.
+/// N: the next course. B: the one before. R: this one again.
 fn new_course(world: &mut World) {
     let now = world.resource::<Time>().elapsed_secs();
     let timer = world.resource::<Again>();
     let over = timer.0.is_some_and(|every| now - timer.1 >= every);
     let keys = world.resource::<ButtonInput<KeyCode>>();
-    let (mut next, again) = (
+    let (mut next, again, back) = (
         keys.just_pressed(KeyCode::KeyN),
         keys.just_pressed(KeyCode::KeyR) || over,
+        keys.just_pressed(KeyCode::KeyB),
     );
     if let Some(name) = tour(world, next) {
         world.resource_mut::<Course>().arenas = vec![name];
@@ -462,8 +463,11 @@ fn new_course(world: &mut World) {
     }
     if next {
         world.resource_mut::<Course>().seed += 1;
+    } else if back {
+        let course = &mut world.resource_mut::<Course>().seed;
+        *course = course.saturating_sub(1);
     }
-    if next || again {
+    if next || again || back {
         println!("course {}", world.resource::<Course>().seed);
         world.resource_mut::<Again>().1 = now;
         restart(world);
@@ -767,7 +771,7 @@ fn tell(
         })
         .collect();
     let text = format!(
-        "{}\n{}\n{}: {:?}, got up {} times, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course   F5: read the networks again",
+        "{}\n{}\n{}: {:?}, got up {} times, course {} at {}\nWASD, Q, E: steer   IJKL: head   C: its camera\nV: panels   O: from the side   R: again   N: next course   B: the one before   F5: read the networks again",
         list.join("\n"),
         fresh.told,
         course.arenas.join(", "),
