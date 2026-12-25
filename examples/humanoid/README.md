@@ -163,6 +163,10 @@ python -m practice.carried w.json b.json f.json r.json
   `--goal seen` its camera also says where the thing and the mark are while each is within 25° of the camera's axis
   and 2 m, wrong by up to 2 to 3 cm: what a detector on its picture would say. That stands in for a detector with
   the simulator's truth, and does not check whether something is in the way.
+- **A window and an exam.** A window shows what an exam of the same course counts if it is started with
+  `--exact` (every frame is one step of the simulation; slow motion where the computer cannot keep up). A
+  whole-body network gets no colour pictures in a window, as in an exam: with them (`--film`) the same network
+  does other things, which is a weakness of the network. B goes back a course, N on to the next.
 - **The story.** Each try in the exam's file has a `story` (what touched what, when it gripped, lifted and let go,
   and where the thing came to lie) and a `verdict` in a few words. A window prints the story as it happens, with
   the course's number.

@@ -1,5 +1,5 @@
 //! `cargo run --release -- [--course N] [--level 0-1] [--arena NAME[,NAME]] [--network NAME|FILE] [--speed M/S]
-//! [--networks FOLDER] [--reload SECONDS] [--again SECONDS] [--vision [MODEL.onnx]] [--headless SECONDS] [--tour] [--goal
+//! [--networks FOLDER] [--reload SECONDS] [--again SECONDS] [--vision [MODEL.onnx]] [--headless SECONDS] [--exact] [--film] [--tour] [--goal
 //! once|always]`, or `--export
 //! FILE --seeds A..B`, or `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay
 //! FILE.png|FILE.mp4 --arena NAME --level L --seeds SEED --network NAME` of one try, or `--dump FILE.json` with the
@@ -289,6 +289,18 @@ fn main() {
         app.insert_resource(View::Hidden);
     }
     app.insert_resource(Eye(picture));
+    // A window steps the simulation by the clock, and its camera takes a picture for each frame drawn: on a busy
+    // computer the robot gets fewer pictures than in an exam, and does other things. With `--exact` every frame
+    // is one step, as in an exam: what the window shows is then what an exam of that course counts, in slow
+    // motion where the computer cannot keep up.
+    let exact = std::env::args().any(|a| a == "--exact");
+    if exact {
+        let step = std::time::Duration::from_secs_f64(1.0 / TIMESTEP_HZ);
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(step))
+            .insert_resource(Paced(std::time::Instant::now()))
+            .add_systems(Last, pace);
+    }
+    let seed = if exact { 0 } else { seed };
     app.add_plugins((DefaultPlugins, SimPlugin { seed }, ViewerPlugin))
         .add_plugins(CameraPlugin {
             preview: (!vision).then_some((960, 540)),
@@ -302,6 +314,17 @@ fn main() {
         .run();
 }
 
+/// When the last frame of an `--exact` window ended.
+#[derive(Resource)]
+struct Paced(std::time::Instant);
+
+/// Holds an `--exact` window to the simulation's own pace where the screen draws faster than that.
+fn pace(mut last: ResMut<Paced>) {
+    let step = std::time::Duration::from_secs_f64(1.0 / TIMESTEP_HZ);
+    std::thread::sleep(step.saturating_sub(last.0.elapsed()));
+    last.0 = std::time::Instant::now();
+}
+
 fn restart(world: &mut World) {
     let robot = or_exit(begin(world));
     world.entity_mut(robot).insert((
@@ -312,9 +335,15 @@ fn restart(world: &mut World) {
         },
     ));
     let picture = world.resource::<Eye>().0;
+    let whole = matches!(world.resource::<Networks>().legs(), Legs::Whole(_));
+    let films = !whole || std::env::args().any(|a| a == "--film");
     let mut circuit = world.get_mut::<Circuit>(robot).unwrap();
-    circuit.set_filming(true);
-    circuit.set_picture_format(picture);
+    // A whole-body network learned, and is examined, on a computer that gets no colour pictures: with them the
+    // same network does other things. `--film` turns them on for it all the same, to see by its camera (C).
+    if films {
+        circuit.set_filming(true);
+        circuit.set_picture_format(picture);
+    }
 }
 
 fn spawn_eyes(mut commands: Commands) {
