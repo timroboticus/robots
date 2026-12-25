@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
-from training.lab import exam, registry
+from training.lab import clips, exam, registry
 from training.lab.registry import Lab
 
 server = MCPServer("robots-lab", instructions="Runs, Rust exams on fixed seeds, the best network.")
@@ -78,6 +78,35 @@ def window(network: str, seed: int) -> str:
     quiet = subprocess.DEVNULL
     subprocess.Popen(command, cwd=exam.root(), env=exam.environment(), stdout=quiet, stderr=quiet)
     return "started: " + " ".join(command)
+
+
+@server.tool()
+def clip(
+    network: str,
+    seed: int,
+    around: str | None = None,
+    start: float | None = None,
+    end: float | None = None,
+    views: str = "side,hand",
+    frames: int = 12,
+    film: bool = False,
+) -> dict:
+    """Pictures of one try with a network, counted as the exam counts: PNG sheets of `frames` moments,
+    most of them where the story tells of something, each with its time and the nearest line of the
+    story. Open the files in `sheets` to look. `views`: `side` (the whole robot), `hand` (close to the
+    thing, from the side and from above, a centimetre is 8 points), `top`. The whole try, or `around`
+    the first line of the story with those words (2 s before to 3 s after), or `start` to `end` in
+    seconds. `film` adds a small GIF for a person. About a minute; recordings are deleted after a day.
+    """
+    options = clips.options(views, frames, around, start, end, film)
+    return clips.clip(lab(), Path(network), seed, options)
+
+
+@server.tool()
+def clear_clips() -> str:
+    """Deletes every recording that `clip` made."""
+    home = lab().folder / "clips"
+    return f"deleted {clips.clear(home) / 1e6:.1f} MB in {home}"
 
 
 def main() -> None:

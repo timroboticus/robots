@@ -239,6 +239,7 @@ robot outside an arena would need the rest from its camera and a map of its own.
 ```sh
 cargo run --release -- --exam exam.json --arena all --levels 0.5,1 --seeds 1000000..1000020 --network agility,conductor
 cargo run --release -- --replay fall.png --arena hurdles --level 1 --seeds 1000000 --network agility
+cargo run --release -- --clip moments/ --arena pickup+dropoff --level 0 --seeds 1000200 --network whole --goal seen --view side,hand --around "touches the thing"
 cargo run --release -- --picture arena.png --arena stairs --level 1
 cargo run --release -- --export layouts.json --seeds 0..1000
 python -m practice.compare exam.json --old agility --new conductor
@@ -253,6 +254,15 @@ python -m practice.compare exam.json --old agility --new conductor
 - `--replay` runs one try again and draws its last 12 moments, 0.13 s apart, with the robot as it stands.
   `FILE.mp4` is the whole try as a film (needs ffmpeg); `FILE.jsonl` has the command and every joint's angle,
   speed and torque at each step.
+- `--clip FOLDER`, with the arena, level, seed, network and goal of a try, runs it again and draws moments of it
+  into the folder, on the processor, without a window or a graphics card: `side-00.png` and so on, and `clip.json`
+  with the try's record and the time of each picture. `--frames N` (12) moments: where the story tells of
+  something, shortly after and before, and a quarter of them where the gaps are widest; of the whole try, or
+  `--around WORDS` (2 s before to 3 s after the first line of the story with them), or `--from S --to S`.
+  `--view side,hand,top`: the whole robot from the right and above, or from above; `hand` is the thing that it is to
+  carry (its trunk, if there is none) and 25 cm around it, from the side with what stands before it cut away and
+  from above, 8 points to a centimetre. `--film` adds small pictures of the whole span, 10 a second. Shapes are
+  drawn as the boxes around them. The training module's `lab clip` makes sheets with captions of these.
 - `--picture` draws an arena without a window or a graphics card: boxes, the path as dots, red where the floor is
   out of bounds.
 - `--export` writes the stations of boxes that don't move for the practice on the graphics card, so that they

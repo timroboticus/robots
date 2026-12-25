@@ -349,6 +349,13 @@ impl Watch {
         self.rests_s >= RESTS_S
     }
 
+    /// The middle of the thing that the robot is to carry now, in the world.
+    pub fn focus(&self, world: &World) -> Option<Vec3> {
+        let open = self.tasks.iter().position(|task| !task.there(world));
+        let at = self.tasks[open.unwrap_or(self.tasks.len() - 1)].at(world);
+        at.is_finite().then_some(at)
+    }
+
     /// Where the first thing that is not in its place and its place really are, as [`Watch::goal`] tells them, and
     /// whether the robot touches the thing.
     pub fn truth(&self, world: &World, robot: Entity) -> Option<(Goal, bool)> {

@@ -24,25 +24,96 @@ const SKY: [f32; 3] = [0.93, 0.94, 0.96];
 /// A box to draw, in the frame of the lane.
 pub type Solid = (Transform, Vec3, Color);
 
+/// From where a picture is taken.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Look {
+    /// From the right of the lane and above.
+    Slant,
+    /// From the right of the lane, level: along the lane and up are true to scale.
+    Level,
+    /// From above, the lane from left to right and its left at the top.
+    Above,
+}
+
+/// How a place (along the lane, to its right, up) gets into a picture: how much each of the three moves it to
+/// the right, up and nearer.
+struct Lens {
+    across: Vec3,
+    rise: Vec3,
+    near: Vec3,
+    /// What the lower left corner of the picture shows.
+    corner: Vec2,
+    /// Nothing nearer than this is drawn: what stands between is cut away.
+    cut: f32,
+}
+
+impl Lens {
+    fn of(look: Look) -> Self {
+        let (across, rise, near) = match look {
+            Look::Slant => (
+                Vec3::new(1.0, -SLANT.x, 0.0),
+                Vec3::new(0.0, -SLANT.y, 1.0),
+                Vec3::new(-SLANT.x, 1.0, SLANT.y),
+            ),
+            Look::Level => (Vec3::X, Vec3::Z, Vec3::Y),
+            Look::Above => (Vec3::X, Vec3::NEG_Y, Vec3::Z),
+        };
+        Self {
+            across,
+            rise,
+            near,
+            corner: Vec2::ZERO,
+            cut: f32::MAX,
+        }
+    }
+
+    /// Where a place in the lane's frame (to the right, up, back) is: to the right, up and near (m).
+    fn see(&self, at: Vec3) -> Vec3 {
+        let at = Vec3::new(-at.z, at.x, at.y);
+        Vec3::new(at.dot(self.across), at.dot(self.rise), at.dot(self.near))
+    }
+}
+
 struct Canvas {
     image: Vec<[f32; 3]>,
     depth: Vec<f32>,
     size: (u32, u32),
-    /// Along the lane at the left.
-    from: f32,
+    lens: Lens,
     /// Points for a metre.
     scale: f32,
 }
 
 impl Canvas {
-    /// A place in the lane's frame (to the right, up, back) in the picture, and how near it is.
+    fn new(lens: Lens, size: (u32, u32), scale: f32) -> Self {
+        Self {
+            image: vec![SKY; (size.0 * size.1) as usize],
+            depth: vec![f32::MIN; (size.0 * size.1) as usize],
+            size,
+            lens,
+            scale,
+        }
+    }
+
+    /// A place in the lane's frame in the picture, and how near it is.
     fn see(&self, at: Vec3) -> Vec3 {
-        let (along, aside, up) = (-at.z, at.x, at.y);
-        let scale = self.scale;
-        let x = (along - self.from + MARGIN_M - SLANT.x * (aside - BESIDE_M)) * scale;
-        let rise = up - SLANT.y * (aside + BESIDE_M);
-        let y = self.size.1 as f32 - (rise + 2.0 * SLANT.y * BESIDE_M + 0.1) * scale;
-        Vec3::new(x, y, aside - SLANT.x * along + SLANT.y * up)
+        let seen = self.lens.see(at);
+        let at = (seen.xy() - self.lens.corner) * self.scale;
+        Vec3::new(at.x, self.size.1 as f32 - at.y, seen.z)
+    }
+
+    /// The picture, shrunk to its size.
+    fn picture(&self) -> RgbImage {
+        let size = self.size;
+        RgbImage::from_fn(size.0 / FINER, size.1 / FINER, |x, y| {
+            let mut sum = [0.0; 3];
+            for (dx, dy) in (0..FINER).flat_map(|dx| (0..FINER).map(move |dy| (dx, dy))) {
+                let i = ((y * FINER + dy) * size.0 + x * FINER + dx) as usize;
+                for (sum, part) in sum.iter_mut().zip(self.image[i]) {
+                    *sum += part / (FINER * FINER) as f32;
+                }
+            }
+            Rgb(sum.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8))
+        })
     }
 
     fn triangle(&mut self, corners: [Vec3; 3], color: [f32; 3]) {
@@ -68,7 +139,7 @@ impl Canvas {
                 }
                 let near = wa * a.z + wb * b.z + wc * c.z;
                 let i = (y * self.size.0 + x) as usize;
-                if i < self.depth.len() && near > self.depth[i] {
+                if i < self.depth.len() && near > self.depth[i] && near < self.lens.cut {
                     self.depth[i] = near;
                     self.image[i] = color;
                 }
@@ -188,35 +259,63 @@ impl Drawing {
         }
     }
 
+    /// Shapes of the world in the frame of the lane, as a view takes them.
+    pub fn inside(&self, shapes: &[Solid]) -> Vec<Solid> {
+        let inside = shapes.iter().map(|s| (self.back * s.0, s.1, s.2));
+        inside.collect()
+    }
+
     /// The lane from `from` on for `long` metres, with `more` in it, `zoom` times as large as a picture.
     pub fn view(&self, from: f32, long: f32, zoom: f32, more: &[Solid]) -> RgbImage {
         let scale = zoom * PX_PER_M * FINER as f32;
         let shown = long + 2.0 * MARGIN_M + 2.0 * SLANT.x * BESIDE_M;
         let high = ABOVE_M + 2.0 * SLANT.y * BESIDE_M + 0.2;
         let size = ((shown * scale) as u32, (high * scale) as u32);
-        let mut canvas = Canvas {
-            image: vec![SKY; (size.0 * size.1) as usize],
-            depth: vec![f32::MIN; (size.0 * size.1) as usize],
-            size,
-            from,
-            scale,
+        let corner = Vec2::new(
+            from - MARGIN_M - SLANT.x * BESIDE_M,
+            -SLANT.y * BESIDE_M - 0.1,
+        );
+        let lens = Lens {
+            corner,
+            ..Lens::of(Look::Slant)
         };
+        let mut canvas = Canvas::new(lens, size, scale);
         for (pose, size, color) in self.solids.iter().chain(more) {
             let reach = size.length() / 2.0 + MARGIN_M + 1.5;
             if (-pose.translation.z - from - long / 2.0).abs() < long / 2.0 + reach {
                 canvas.solid(pose, *size, *color);
             }
         }
-        RgbImage::from_fn(size.0 / FINER, size.1 / FINER, |x, y| {
-            let mut sum = [0.0; 3];
-            for (dx, dy) in (0..FINER).flat_map(|dx| (0..FINER).map(move |dy| (dx, dy))) {
-                let i = ((y * FINER + dy) * size.0 + x * FINER + dx) as usize;
-                for (sum, part) in sum.iter_mut().zip(canvas.image[i]) {
-                    *sum += part / (FINER * FINER) as f32;
-                }
+        canvas.picture()
+    }
+
+    /// `size` metres around `middle`, a place in the lane's frame, with `more` in it, at `px_per_m` points for a
+    /// metre. What is more than `cut_m` nearer than the middle is cut away, so that it does not hide it.
+    pub fn window(
+        &self,
+        look: Look,
+        middle: Vec3,
+        size: Vec2,
+        px_per_m: f32,
+        cut_m: f32,
+        more: &[Solid],
+    ) -> RgbImage {
+        let scale = px_per_m * FINER as f32;
+        let mut lens = Lens::of(look);
+        let seen = lens.see(middle);
+        (lens.corner, lens.cut) = (seen.xy() - size / 2.0, seen.z + cut_m);
+        let mut canvas = Canvas::new(
+            lens,
+            ((size.x * scale) as u32, (size.y * scale) as u32),
+            scale,
+        );
+        for (pose, solid, color) in self.solids.iter().chain(more) {
+            let off = (canvas.lens.see(pose.translation) - seen).xy().abs();
+            if off.cmplt(size / 2.0 + solid.length() / 2.0).all() {
+                canvas.solid(pose, *solid, *color);
             }
-            Rgb(sum.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8))
-        })
+        }
+        canvas.picture()
     }
 }
 

@@ -233,12 +233,18 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         record.off = stepped_off || (aside - lane.path_at(along).0).abs() > OFF_M;
         record.far_m = record.far_m.max(along);
         record.time_s = step as f32 / TIMESTEP_HZ as f32;
-        if let Some((film, _)) = film.as_mut().filter(|_| step % FILM_EVERY == 0) {
-            film.push((along, crate::shapes(world)));
+        if let Some(film) = film.as_mut().filter(|film| step % film.every == 0) {
+            let thing = world.get_resource::<Watch>().and_then(|w| w.focus(world));
+            film.moments.push(Moment {
+                time_s: record.time_s,
+                trunk: at.translation,
+                focus: thing.unwrap_or(at.translation),
+                shapes: crate::shapes(world),
+            });
         }
         let circuit = world.get::<Circuit>(robot).expect("its circuit");
-        if let Some((_, joints)) = film.as_mut() {
-            joints.push(moment(circuit, record.time_s));
+        if let Some(film) = film.as_mut() {
+            film.joints.push(moment(circuit, record.time_s));
         }
         let items = &circuit.health.items;
         damage.resize(items.len(), 0.0);
@@ -322,6 +328,9 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
         let tasks = &watch.tasks;
         record.things = watch.json(world);
         record.story = watch.story_json();
+        if let Some(film) = film {
+            film.story = watch.story.clone();
+        }
         record.verdict = watch.verdicts(world).join("; ");
         record.lifted = tasks.iter().all(|task| task.lifted);
         record.gripped = tasks.iter().all(|task| task.gripped);
@@ -338,8 +347,49 @@ fn one(app: &mut App, of: &Try, mps: f32, mut film: Option<&mut Film>) -> Result
 
 /// Steps between two pictures of a replay: 15 a second.
 const FILM_EVERY: usize = 4;
-/// How far along the lane the robot is, and every shape that moves, in the world.
-type Film = (Vec<(f32, Vec<Solid>)>, Vec<String>);
+
+/// A moment of a try, in the world: where the trunk is, what to look at closely (the thing that it is to carry
+/// now, or else its trunk), and every shape that moves.
+pub(super) struct Moment {
+    pub time_s: f32,
+    pub trunk: Vec3,
+    pub focus: Vec3,
+    pub shapes: Vec<Solid>,
+}
+
+/// A try as it went: a moment every `every` steps, what its joints did at each step, and its story.
+pub(super) struct Film {
+    pub every: usize,
+    pub moments: Vec<Moment>,
+    pub joints: Vec<String>,
+    pub story: Vec<(f32, String)>,
+}
+
+/// One try as the exam counts it, with its film and the arena to draw it in.
+pub(super) fn filmed(
+    of: &Try,
+    networks: &Path,
+    mps: f32,
+    told: Told,
+    every: usize,
+) -> Result<(Record, Film, Drawing), String> {
+    let mut app = headless_app(0);
+    app.insert_resource(Networks::find(networks))
+        .insert_resource(told)
+        .insert_resource(humanoid()?);
+    app.finish();
+    app.cleanup();
+    let mut film = Film {
+        every,
+        moments: Vec::new(),
+        joints: Vec::new(),
+        story: Vec::new(),
+    };
+    let record = one(&mut app, of, mps, Some(&mut film))?;
+    let names: Vec<String> = of.arena.split('+').map(String::from).collect();
+    let drawing = Drawing::of(&Arena::new(&names, of.seed, of.level)?, false);
+    Ok((record, film, drawing))
+}
 
 /// A line of JSON: the computer's last command with when it was made and how long it took, and every joint's
 /// measured angle and speed and its motor's torque, by the names of its drive and motor.
@@ -393,25 +443,18 @@ pub fn replay(
     file: &Path,
 ) -> Result<Record, String> {
     const VIEW_M: f32 = 1.8;
-    let mut app = headless_app(0);
-    app.insert_resource(Networks::find(networks))
-        .insert_resource(told)
-        .insert_resource(humanoid()?);
-    app.finish();
-    app.cleanup();
-    let mut film = Film::default();
-    let record = one(&mut app, of, mps, Some(&mut film))?;
-    let names: Vec<String> = of.arena.split('+').map(String::from).collect();
-    let drawing = Drawing::of(&Arena::new(&names, of.seed, of.level)?, false);
-    let draw = |(along, shapes): &(f32, Vec<Solid>)| {
-        let shapes: Vec<Solid> = shapes
-            .iter()
-            .map(|s| (drawing.back * s.0, s.1, s.2))
-            .collect();
-        drawing.view(along - VIEW_M / 2.0, VIEW_M, 2.0, &shapes)
+    let (record, film, drawing) = filmed(of, networks, mps, told, FILM_EVERY)?;
+    let draw = |moment: &Moment| {
+        let along = -drawing.back.transform_point(moment.trunk).z;
+        drawing.view(
+            along - VIEW_M / 2.0,
+            VIEW_M,
+            2.0,
+            &drawing.inside(&moment.shapes),
+        )
     };
     let wrong = |e: String| format!("{}: {e}", file.display());
-    let (film, joints) = film;
+    let (film, joints) = (film.moments, film.joints);
     if file.extension().is_some_and(|e| e == "jsonl") {
         std::fs::write(file, joints.join("\n")).map_err(|e| wrong(e.to_string()))?;
         return Ok(record);
