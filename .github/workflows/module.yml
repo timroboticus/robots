@@ -30,7 +30,7 @@ jobs:
         task: ${{ fromJSON(inputs.tasks) }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/timroboticus/robots-dev:0.1.4-cpu
+      image: ghcr.io/timroboticus/robots-dev:0.1.5-cpu
       options: --user root
     # A second push waits for the first, so it can use its cache.
     concurrency:
