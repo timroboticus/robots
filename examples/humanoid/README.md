@@ -184,7 +184,10 @@ python -m practice.carried w.json b.json f.json r.json
   joint was then told, with the joints' names, starts and ends, and beside them the truth that it does not get:
   where the thing and its place `really` are, whether it touches the thing, where its `trunk` is and where it has
   `reckoned` itself by its legs. Feed the same inputs to the same file elsewhere, or
-  build the same rows, and compare. `--tiny` writes a network of one layer to try things with: it answers
+  build the same rows, and compare. It also has the `scene` (every solid box, the thing and its mark), the `story`
+  and, for each step of the engine, the state (`frames`: trunk, thing and joints), so that another simulator can
+  be set to any moment of the try: `python -m training.gpu.parity` of the training module replays it in the
+  practice and says where the two part. `--tiny` writes a network of one layer to try things with: it answers
   nothing, or with `--scale` anything.
 - A network that answers nothing holds every joint where it is, and the robot topples backwards after about a
   second and a half: standing still needs balance.
