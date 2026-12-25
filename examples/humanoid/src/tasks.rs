@@ -36,7 +36,15 @@ pub enum Told {
     Near,
     /// At every step from the simulator's truth, each place wrong by up to [`WRONG_M`], the same for a whole try.
     Always,
+    /// As `Near`, and its camera says where the thing and the mark are while it has them in view, wrong by up to
+    /// [`SEEN_OFF_M`]: what a detector on its picture would say. This stands in for one, with the simulator's truth.
+    Seen,
 }
+
+/// How far off its camera's axis and how far away it sees a thing or a mark, and how wrong.
+const SEES_RAD: f32 = 0.436;
+const SEES_M: f32 = 2.0;
+pub const SEEN_OFF_M: f32 = 0.017;
 
 /// One thing, and what happened to it.
 #[derive(Clone, Debug)]
@@ -93,6 +101,9 @@ pub struct Watch {
     /// What happened, in words, and when (s): what the numbers of a try do not say, such as a foot against a
     /// table before the thing was thrown down.
     pub story: Vec<(f32, String)>,
+    rng: ChaCha8Rng,
+    /// How often its camera saw the thing and the mark.
+    pub seen: [u32; 2],
     steps: u32,
     /// What it stands on when it begins: touching that is no news.
     ground: BTreeSet<String>,
@@ -175,6 +186,8 @@ impl Watch {
             was_down: false,
             neared: [false; 3],
             story: Vec::new(),
+            rng,
+            seen: [0; 2],
             steps: 0,
             ground: BTreeSet::new(),
             touches: BTreeMap::new(),
@@ -355,18 +368,34 @@ impl Watch {
         let level = |to: Vec3| (to - trunk.translation).with_y(0.0).length();
         let (thing, place) = (level(task.at(world)), level(task.to));
         let near = [thing < NEAR_M, place < NEAR_M, place < AT_M];
-        let nearer = self.told == Told::Near && (0..3).any(|i| near[i] && !self.neared[i]);
+        let nears = matches!(self.told, Told::Near | Told::Seen);
+        let nearer = nears && (0..3).any(|i| near[i] && !self.neared[i]);
         let again = (self.was_down && up) || nearer;
-        match self.goal {
-            Some((told, goal)) if told == now && !again => Some(goal),
+        let mut goal = match self.goal {
+            Some((told, goal)) if told == now && !again => goal,
             _ => {
                 self.neared = near;
                 self.was_down &= !up;
-                let goal = truth([Vec3::ZERO; 2]);
-                self.goal = Some((now, goal));
-                Some(goal)
+                truth([Vec3::ZERO; 2])
+            }
+        };
+        if self.told == Told::Seen
+            && let Some(eye) = crate::eye(world, robot)
+        {
+            let ahead = eye.rotation * Vec3::NEG_Z;
+            for (i, at) in [task.at(world), task.to].into_iter().enumerate() {
+                let to = at - eye.translation;
+                if to.length() < SEES_M && to.normalize_or_zero().dot(ahead) > SEES_RAD.cos() {
+                    let way =
+                        Vec3::from(std::array::from_fn(|_| self.rng.random_range(-1.0f32..1.0)));
+                    let seen = Goal::from_trunk(trunk, at + SEEN_OFF_M * way);
+                    *[&mut goal.thing_m, &mut goal.place_m][i] = seen;
+                    self.seen[i] += 1;
+                }
             }
         }
+        self.goal = Some((now, goal));
+        Some(goal)
     }
 
     /// For the record of a try: of each thing whether it was lifted, gripped and dropped, how far it ended from
@@ -399,12 +428,14 @@ impl Watch {
     pub fn json(&self, world: &World) -> String {
         let things = self.tasks.iter().map(|task| {
             format!(
-                r#"{{"lifted":{},"gripped":{},"dropped":{},"off":{:.3},"there":{}}}"#,
+                r#"{{"lifted":{},"gripped":{},"dropped":{},"off":{:.3},"there":{},"seen":[{},{}]}}"#,
                 task.lifted,
                 task.gripped,
                 task.dropped,
                 task.off_m(world),
-                task.there(world)
+                task.there(world),
+                self.seen[0],
+                self.seen[1]
             )
         });
         things.collect::<Vec<_>>().join(",")

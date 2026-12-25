@@ -219,6 +219,16 @@ pub struct Humanoid {
     pub legged: Legged,
     /// The links that its roles call feet, left first.
     pub feet: Vec<String>,
+    /// The link that carries the head's camera, and where the camera is on it.
+    pub eye: Option<(String, Vec3)>,
+}
+
+/// Where the camera on the head of `robot` is in the world, looking along -Z.
+pub fn eye(world: &World, robot: Entity) -> Option<Transform> {
+    let (link, at) = world.get_resource::<Humanoid>()?.eye.as_ref()?;
+    let link = world.get::<TreeBodies>(robot)?.0.get(link)?;
+    let pose = world.get::<Transform>(*link)?;
+    Some(Transform::from_translation(pose.transform_point(*at)).with_rotation(pose.rotation))
 }
 
 /// Every shape of everything that moves, as a box around it in the world: for drawing.
@@ -353,9 +363,23 @@ pub fn humanoid() -> Result<Humanoid, String> {
     let wrong = |e: String| format!("{}: {e}", file.display());
     let design = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
     let design = JointedDesign::from_ron(&design).map_err(|e| wrong(e.to_string()))?;
+    let camera = design
+        .roles
+        .head
+        .as_ref()
+        .and_then(|head| head.camera.clone());
+    let mount = design
+        .mounts
+        .iter()
+        .find(|mount| Some(&mount.part) == camera.as_ref());
+    let eye = mount.map(|mount| {
+        let at = mount.outside.map_or(Vec3::ZERO, |place| place.position_m);
+        (mount.link.clone(), at)
+    });
     Ok(Humanoid {
         legged: Legged::with_hands(&file, &bodies)?,
         feet: design.roles.legs.into_iter().map(|leg| leg.foot).collect(),
+        eye,
     })
 }
 

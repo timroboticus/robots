@@ -158,7 +158,14 @@ python -m practice.carried w.json b.json f.json r.json
   feet. That drifts: after 4 m with turns the thing was 8 to 23 cm from where the robot believed it (robots-gym,
   `it_reckons_where_it_is`). With `--goal always` it is told at every step from the simulator's truth, each of the
   two places wrong by up to 10 cm, the same error for the whole try: a robot that knew where it is that well would
-  need more than its legs and gyroscope for it, which this one does not have.
+  need more than its legs and gyroscope for it, which this one does not have. With `--goal near` it is told again
+  when it first comes within 1 m of the thing and of the mark, and once more within 0.6 m of the mark. With
+  `--goal seen` its camera also says where the thing and the mark are while each is within 25° of the camera's axis
+  and 2 m, wrong by up to 2 to 3 cm: what a detector on its picture would say. That stands in for a detector with
+  the simulator's truth, and does not check whether something is in the way.
+- **The story.** Each try in the exam's file has a `story` (what touched what, when it gripped, lifted and let go,
+  and where the thing came to lie) and a `verdict` in a few words. A window prints the story as it happens, with
+  the course's number.
 - **Passed** means: every thing lies on what it should stand on, within 5 cm of its mark (a box 8 cm), nothing of
   the robot touches it, all that for 1 s, and the robot never fell. The try ends there, wherever the robot stands.
   After a fall it gets up with its own network and goes on, up to three times; `finished` then says whether the

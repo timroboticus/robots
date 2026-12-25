@@ -86,13 +86,15 @@ fn or_exit<T>(result: Result<T, String>) -> T {
 
 /// `--goal once` (the robot is told where the thing and its place are once, and reckons them from then on) or
 /// `near` (and once more when it first comes within a metre of each) or `always` (at every step, from the
-/// simulator's truth, each wrong by up to 10 cm).
+/// simulator's truth, each wrong by up to 10 cm) or `seen` (as `near`, and its camera says where the thing and
+/// the mark are while it has them in view).
 fn told() -> Told {
     match arg("--goal").as_deref() {
         None | Some("once") => Told::Once,
         Some("always") => Told::Always,
         Some("near") => Told::Near,
-        Some(other) => or_exit(Err(format!("--goal {other}: once, near or always"))),
+        Some("seen") => Told::Seen,
+        Some(other) => or_exit(Err(format!("--goal {other}: once, near, seen or always"))),
     }
 }
 
