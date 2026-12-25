@@ -2,7 +2,9 @@
 //! [--networks FOLDER] [--reload SECONDS] [--again SECONDS] [--vision [MODEL.onnx]] [--headless SECONDS] [--exact] [--film] [--tour] [--goal
 //! once|always]`, or `--export
 //! FILE --seeds A..B`, or `--exam FILE` (see `examine`), or `--picture FILE.png` of the arena, or `--replay
-//! FILE.png|FILE.mp4 --arena NAME --level L --seeds SEED --network NAME` of one try, or `--dump FILE.json` with the
+//! FILE.png|FILE.mp4 --arena NAME --level L --seeds SEED --network NAME` of one try, or `--clip FOLDER` with the
+//! same and `[--view side,hand,top] [--around WORDS|--from S --to S] [--frames N] [--film]` for pictures of its
+//! moments, or `--dump FILE.json` with the
 //! same and `--ticks N` for what a whole-body network got and answered, or `--tiny FILE.bin [--scale S]` for a
 //! whole-body network of one layer to try things with.
 
@@ -14,6 +16,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
+use humanoid::arenas::clip::{Clip, clip};
 use humanoid::arenas::export::export;
 use humanoid::arenas::picture::picture;
 use humanoid::arenas::{Arena, EXAM_SEEDS, exam};
@@ -180,6 +183,27 @@ fn main() {
         };
         let mps = number("--speed", 0.8);
         let record = or_exit(exam::replay(&of, &folder, mps, told(), Path::new(&file)));
+        println!("{}", record.json());
+        return;
+    }
+    if let Some(out) = arg("--clip") {
+        let of = exam::Try {
+            arena: arg("--arena").unwrap_or_else(|| "hurdles".into()),
+            level: number("--level", 0.5),
+            seed: seeds(EXAM_SEEDS..EXAM_SEEDS + 1).start,
+            network: arg("--network").unwrap_or_else(|| "agility".into()),
+        };
+        let views = arg("--view").unwrap_or_else(|| "side".into());
+        let how = Clip {
+            views: views.split(',').map(String::from).collect(),
+            from_s: arg("--from").map(|_| number("--from", 0.0)),
+            to_s: arg("--to").map(|_| number("--to", 0.0)),
+            around: arg("--around"),
+            frames: number("--frames", 12.0).max(1.0) as usize,
+            film: std::env::args().any(|a| a == "--film"),
+        };
+        let mps = number("--speed", 0.8);
+        let record = or_exit(clip(&of, &folder, mps, told(), Path::new(&out), &how));
         println!("{}", record.json());
         return;
     }

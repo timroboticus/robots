@@ -9,6 +9,7 @@ use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 pub use robots_gym::LANE_M;
 
+pub mod clip;
 pub mod exam;
 pub mod export;
 mod fixed;

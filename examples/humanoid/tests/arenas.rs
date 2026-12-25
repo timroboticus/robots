@@ -179,3 +179,26 @@ fn the_conductor_switches_in_time() {
     );
     assert!(unstick.gave_up() && commands[839] == 0.0);
 }
+
+#[test]
+fn a_clip_shows_what_the_story_tells_and_what_is_between() {
+    use humanoid::arenas::clip::moments;
+    let told = [4.47, 5.05, 30.0];
+    let chosen = moments(&told, (0.0, 60.0), 12);
+    assert_eq!(chosen.len(), 12);
+    assert!(chosen.is_sorted());
+    for at in [4.47, 4.77, 5.05, 5.35, 30.0, 0.0, 60.0] {
+        assert!(
+            chosen.iter().any(|c| (c - at).abs() < 0.01),
+            "{at} in {chosen:?}"
+        );
+    }
+    // Only of the span, and never the same moment twice.
+    let short = moments(&told, (4.0, 5.0), 12);
+    assert!(short.iter().all(|at| (4.0..=5.0).contains(at)));
+    assert!(short.windows(2).all(|pair| pair[1] - pair[0] > 0.03));
+    // More lines than pictures: some of each part of the try.
+    let many: Vec<f32> = (0..100).map(|i| i as f32).collect();
+    let chosen = moments(&many, (0.0, 100.0), 8);
+    assert!(chosen.len() == 8 && chosen[1] < 30.0 && chosen[6] > 70.0);
+}

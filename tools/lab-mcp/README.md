@@ -15,6 +15,8 @@ part of any module or of the image.
 | `story(result, seed)` | what happened in one try |
 | `best` | the best network on the held-out seeds |
 | `window(network, seed)` | opens a window on one try, counted as the exam counts |
+| `clip(network, seed, around, start, end, views, frames, film)` | pictures of one try for a reader that cannot watch a window: the files of PNG sheets, the story, and whether that is the story of the exam on record |
+| `clear_clips` | deletes every recording |
 
 Naming the best (`lab promote`) is left to the command line on purpose: a person decides that.
 
