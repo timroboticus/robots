@@ -174,6 +174,20 @@ impl Watch {
         self.rests_s >= RESTS_S
     }
 
+    /// Where the first thing that is not in its place and its place really are, as [`Watch::goal`] tells them, and
+    /// whether the robot touches the thing.
+    pub fn truth(&self, world: &World, robot: Entity) -> Option<(Goal, bool)> {
+        let trunk = world.get::<Transform>(robot)?;
+        let open = self.tasks.iter().position(|task| !task.there(world));
+        let task = &self.tasks[open.unwrap_or(self.tasks.len() - 1)];
+        let physics = world.resource::<Physics>();
+        let goal = Goal {
+            thing_m: Goal::from_trunk(trunk, task.at(world)),
+            place_m: Goal::from_trunk(trunk, task.to),
+        };
+        Some((goal, physics.touching(task.thing).any(|o| o == robot)))
+    }
+
     /// What to tell a whole-body network now: the first thing that is not in its place, and where that is.
     pub fn goal(&mut self, world: &World, robot: Entity) -> Option<Goal> {
         let trunk = world.get::<Transform>(robot)?;

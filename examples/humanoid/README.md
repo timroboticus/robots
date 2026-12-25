@@ -170,7 +170,9 @@ python -m practice.carried w.json b.json f.json r.json
   mark it ended, level, m) and `there`; and for the try `lifted` and `gripped` (every thing), `dropped` (any) and
   `off_m` (the farthest). `practice.carried` sums them up with Wilson's range.
 - `--dump` writes the first decisions of a try: every number that the network got, what it answered and what each
-  joint was then told, with the joints' names, starts and ends. Feed the same inputs to the same file elsewhere, or
+  joint was then told, with the joints' names, starts and ends, and beside them the truth that it does not get:
+  where the thing and its place `really` are, whether it touches the thing, where its `trunk` is and where it has
+  `reckoned` itself by its legs. Feed the same inputs to the same file elsewhere, or
   build the same rows, and compare. `--tiny` writes a network of one layer to try things with: it answers
   nothing, or with `--scale` anything.
 - A network that answers nothing holds every joint where it is, and the robot topples backwards after about a

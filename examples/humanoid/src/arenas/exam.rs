@@ -460,7 +460,7 @@ fn list(values: &[f32]) -> String {
 
 /// The first `ticks` decisions of a whole-body network in a try, as JSON, to compare with another program that
 /// runs the same file or builds the same rows: `inputs` and `outputs` (how many), `rate_hz`, `joints` (each drive
-/// with its `start` and `ends`, in the network's order) and `ticks`. Each tick has its `time`, everything that the
+/// with its `start` and `ends`, in the network's order) and `ticks`. Each tick has its `time`, where the thing and its place `really` are, whether it touches the thing (`held`), its `trunk` in the world (x, z and which way is ahead), where it has `reckoned` itself by its legs, everything that the
 /// network got (`inputs`), what it answered within its most (`actions`) and the angle that each joint was then
 /// told (`targets`; the jaws' go there no faster than their servos turn). `latency` is how long the robot's
 /// computer takes from a decision to the command, in seconds. Numbers are written so that reading them gives the
@@ -488,7 +488,7 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
         .get::<Brain>(robot)
         .expect("its brain")
         .keep_ticks(true);
-    let mut kept = Vec::new();
+    let (mut kept, mut truths, mut truth) = (Vec::new(), Vec::new(), None);
     // At 25 decisions a second, and a little for the first picture.
     for _ in 0..ticks * 3 + TIMESTEP_HZ as usize {
         let world = app.world_mut();
@@ -496,6 +496,7 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
             Some(mut watch) => {
                 watch.see(world, robot);
                 let goal = watch.goal(world, robot);
+                truth = watch.truth(world, robot);
                 world.insert_resource(watch);
                 goal
             }
@@ -503,6 +504,13 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
         };
         let brain = world.get::<Brain>(robot).expect("its brain");
         kept.extend(brain.ticks());
+        let trunk = world.get::<Transform>(robot).expect("its trunk");
+        let ahead = trunk.rotation * Vec3::NEG_Z;
+        let stands = [trunk.translation.x, trunk.translation.z, ahead.x, ahead.z];
+        let reckoned = brain
+            .reckoned()
+            .map_or([f32::NAN; 4], |(by_legs, _)| by_legs);
+        truths.resize(kept.len(), (truth, stands, reckoned));
         let command = brain.orders(&legs, &Orders { goal, ..default() });
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
         circuit.send_command(command);
@@ -524,10 +532,15 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
     let circuit = world.get::<Circuit>(robot).expect("its circuit");
     let latency = circuit.state.computers.values().map(|c| c.latency_s);
     let latency = latency.fold(0.0, f32::max);
-    let rows = kept.iter().map(|tick| {
+    let rows = kept.iter().zip(&truths).map(|(tick, (truth, stands, reckoned))| {
+        let (really, held) = truth.map_or(("[]".to_string(), false), |(goal, held)| {
+            (list(&[goal.thing_m, goal.place_m].concat()), held)
+        });
         format!(
-            r#"{{"time":{:?},"inputs":{},"actions":{},"targets":{}}}"#,
+            r#"{{"time":{:?},"really":{really},"held":{held},"trunk":{},"reckoned":{},"inputs":{},"actions":{},"targets":{}}}"#,
             tick.time_s,
+            list(stands),
+            list(reckoned).replace("NaN", "null"),
             list(&tick.inputs),
             list(&tick.actions),
             list(&tick.targets)
