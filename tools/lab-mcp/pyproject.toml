@@ -1,0 +1,6 @@
+[project]
+name = "lab-mcp"
+version = "0.1.0"
+description = "The training module's lab as tools for an AI agent (Model Context Protocol, stdio)"
+requires-python = ">=3.12"
+dependencies = ["mcp>=2,<3"]

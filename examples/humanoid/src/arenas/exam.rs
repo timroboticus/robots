@@ -468,6 +468,63 @@ fn list(values: &[f32]) -> String {
     format!("[{}]", values.join(","))
 }
 
+/// MuJoCo's frame, which the practice has: x as here, y ahead (−z here), z up. Quaternions are (w, x, y, z).
+fn mj(v: Vec3) -> [f32; 3] {
+    [v.x, -v.z, v.y]
+}
+
+/// A pose and how it moves, in MuJoCo's frame: where (3), turned (4), speed (3) and turning (3), both in the world.
+fn moving(world: &World, body: Entity) -> String {
+    let Some(at) = world.get::<Transform>(body) else {
+        return "[]".into();
+    };
+    let speeds = world.resource::<Physics>().body_velocity(body);
+    let (speed, turning) = speeds.unwrap_or_default();
+    let mut all = mj(at.translation).to_vec();
+    all.push(at.rotation.w);
+    for v in [at.rotation.xyz(), speed, turning] {
+        all.extend(mj(v));
+    }
+    list(&all)
+}
+
+/// What a `scene` of [`dump`] holds: every solid box that stands still, and every thing to carry with its mark.
+fn scene(world: &mut World) -> String {
+    let mut solids = world.query::<(&StaticGeom, &Transform, Option<&Name>)>();
+    let solids = solids.iter(world).filter_map(|(solid, at, name)| {
+        let Shape::Box(size) = solid.0.shape else {
+            return None;
+        };
+        let (q, name) = (at.rotation, name.map_or("", Name::as_str));
+        let turned = mj(q.xyz());
+        Some(format!(
+            r#"{{"name":"{name}","at":{},"turned":{},"half":{},"friction":{:?}}}"#,
+            list(&mj(at.translation)),
+            list(&[q.w, turned[0], turned[1], turned[2]]),
+            list(&[size.x / 2.0, size.z / 2.0, size.y / 2.0]),
+            solid.0.material.friction
+        ))
+    });
+    let solids: Vec<String> = solids.collect();
+    let lane = &world.resource::<Lane>().0;
+    let things = lane.loads().into_iter().map(|(_, load, mark)| {
+        format!(
+            r#"{{"name":"{}","half":{},"kg":{:?},"friction":{:?},"mark":{}}}"#,
+            load.name,
+            list(&[load.half.x, load.half.z, load.half.y]),
+            load.kg,
+            load.friction,
+            list(&mj(mark))
+        )
+    });
+    let things: Vec<String> = things.collect();
+    format!(
+        "{{\"solids\":[\n{}],\n\"things\":[{}]}}",
+        solids.join(",\n"),
+        things.join(",")
+    )
+}
+
 /// The first `ticks` decisions of a whole-body network in a try, as JSON, to compare with another program that
 /// runs the same file or builds the same rows: `inputs` and `outputs` (how many), `rate_hz`, `joints` (each drive
 /// with its `start` and `ends`, in the network's order) and `ticks`. Each tick has its `time`, where the thing and its place `really` are, whether it touches the thing (`held`), its `trunk` in the world (x, z and which way is ahead), where it has `reckoned` itself by its legs, everything that the
@@ -475,6 +532,12 @@ fn list(values: &[f32]) -> String {
 /// told (`targets`; the jaws' go there no faster than their servos turn). `latency` is how long the robot's
 /// computer takes from a decision to the command, in seconds. Numbers are written so that reading them gives the
 /// same `f32`.
+///
+/// To set another simulator to the same try, in MuJoCo's frame (x as here, y ahead, z up): the `scene` has every
+/// box that stands still (`solids`) and the `things` to carry, each with its `mark`; `frames` has every step of the
+/// engine, `step_hz` a second, with the simulation's `time`, the `trunk` and the first `thing` (where, turned as
+/// (w, x, y, z), speed and turning in the world) and what each drive measures of its joint (`angles`, `speeds`),
+/// in the order of `joints`. `story` is what happened, as an exam tells it.
 pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<String, String> {
     let mut app = headless_app(0);
     app.insert_resource(Networks::find(networks))
@@ -494,10 +557,12 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
         return Err(format!("`{}` is no network for the whole body", of.network));
     }
     let robot = begin(world)?;
-    world
-        .get::<Brain>(robot)
-        .expect("its brain")
-        .keep_ticks(true);
+    let scene = scene(world);
+    let brain = world.get::<Brain>(robot).expect("its brain");
+    brain.keep_ticks(true);
+    let drives = brain.whole_joints().iter();
+    let drives: Vec<String> = drives.map(|(drive, ..)| drive.clone()).collect();
+    let mut frames = Vec::new();
     let (mut kept, mut truths, mut truth) = (Vec::new(), Vec::new(), None);
     // At 25 decisions a second, and a little for the first picture.
     for _ in 0..ticks * 3 + TIMESTEP_HZ as usize {
@@ -521,6 +586,22 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
             .reckoned()
             .map_or([f32::NAN; 4], |(by_legs, _)| by_legs);
         truths.resize(kept.len(), (truth, stands, reckoned));
+        let circuit = world.get::<Circuit>(robot).expect("its circuit");
+        let measured = drives.iter().map(|drive| {
+            let part = circuit.netlist.part(drive).map(|(part, _)| part);
+            let joint = part.and_then(|part| circuit.state.joints.get(&part));
+            joint.map_or([f32::NAN; 2], |j| [j.angle_rad, j.velocity_rad_s])
+        });
+        let (angles, speeds): (Vec<f32>, Vec<f32>) = measured.map(|[a, s]| (a, s)).unzip();
+        let thing = world.get_resource::<Watch>().map(|w| w.tasks[0].thing);
+        frames.push(format!(
+            r#"{{"time":{:?},"trunk":{},"thing":{},"angles":{},"speeds":{}}}"#,
+            world.resource::<Physics>().time_s(),
+            moving(world, robot),
+            thing.map_or("[]".into(), |thing| moving(world, thing)),
+            list(&angles).replace("NaN", "null"),
+            list(&speeds).replace("NaN", "null")
+        ));
         let command = brain.orders(&legs, &Orders { goal, ..default() });
         let mut circuit = world.get_mut::<Circuit>(robot).expect("its circuit");
         circuit.send_command(command);
@@ -556,13 +637,17 @@ pub fn dump(of: &Try, networks: &Path, told: Told, ticks: usize) -> Result<Strin
             list(&tick.targets)
         )
     });
+    let story = world.get_resource::<Watch>().map(Watch::story_json);
     Ok(format!(
-        "{{\"arena\":\"{}\",\"level\":{},\"seed\":{},\"inputs\":{inputs},\"outputs\":{outputs},\"rate_hz\":25,\"latency\":{latency:?},\"joints\":[{}],\"ticks\":[\n{}]}}\n",
+        "{{\"arena\":\"{}\",\"level\":{},\"seed\":{},\"inputs\":{inputs},\"outputs\":{outputs},\"rate_hz\":25,\"latency\":{latency:?},\"step_hz\":{TIMESTEP_HZ},\"physics_hz\":{},\"joints\":[{}],\"scene\":{scene},\"story\":[{}],\"ticks\":[\n{}],\"frames\":[\n{}]}}\n",
         of.arena,
         of.level,
         of.seed,
+        world.resource::<Physics>().physics_hz,
         joints.collect::<Vec<_>>().join(","),
-        rows.collect::<Vec<_>>().join(",\n")
+        story.unwrap_or_default(),
+        rows.collect::<Vec<_>>().join(",\n"),
+        frames.join(",\n")
     ))
 }
 
