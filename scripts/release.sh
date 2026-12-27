@@ -129,7 +129,7 @@ publish() {
     (cd ../.. && "$task" room:objects)
     tar -czf "$dir/objects.tar.gz" -C ../../artifacts/objects --exclude made-from.sha256 .
   else
-    gh run download "$(find_ci_run "$module")" -R "$OWNER/$module" -n dist -D "$dir"
+    gh run download "$(find_ci_run "$module" ci.yml)" -R "$OWNER/$module" -n dist -D "$dir"
   fi
   gh release create "$tag" -R "$OWNER/$module" --verify-tag --title "$tag" --generate-notes "$dir"/*
   rm -r "$dir"
@@ -169,7 +169,7 @@ submit() {
 finish() {
   local module=$1 new=${version[$1]} id
   if [ -n "${submitted[$module]:-}" ]; then
-    id=$(find_ci_run "$module")
+    id=$(find_ci_run "$module" ci.yml)
     echo "$module: waiting for CI run $id"
     passed "$module" "$id" || die "$module: CI run $id failed"
     git tag "v$new"
