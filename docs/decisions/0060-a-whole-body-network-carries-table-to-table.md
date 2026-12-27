@@ -66,3 +66,19 @@ Each cost hours and none was about learning:
   thing it has placed; a parcel on its side, the floor, a box in two hands and rough ground are not learned.
 - The practice still ends a try at a milder tilt than the engine, and stands tables nearer the trunk than was meant;
   both wait for a teacher trained with the change.
+
+## 27 December: what did not get better, and why
+
+No network beat the released one. On 200 seeds never used before the released network placed 175 and the best new
+one 172 (`student-whole-43`, its averaged weights). What the two days showed:
+
+- Tries that begin with the thing in the hand had it square and centred between the pads. After the robot's own
+  grips it sits about 16 mm out towards the jaw's mouth and turned about 10°, in the exam and in the practice alike.
+  `own_grip` begins such tries that way; with it every parcel on the 50 selection seeds was lifted and carried.
+- Every network that copied the teachers trained after 26 December (lying things, lingering, a head told where to
+  look) placed 2 to 26 of 50; those that copied the teacher before them hold at about 40. Seven such students were
+  trained before the plain control, the released recipe on the day's code, was run. The cause is not known.
+- A head that looks at the mark while it carries (`copy_whole --gaze`) halves the parcels set down 5 to 8 cm off,
+  10 against 19 of 200. The same network touches the thing about 3 cm to the side and lifts 16 fewer of 200.
+- A control comes first: when a result gets worse, the last recipe that worked is run on the day's code before
+  anything else is changed.
