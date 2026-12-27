@@ -6,7 +6,8 @@ published as `ghcr.io/timroboticus/robots-dev:<version>-cpu` and `-gpu` (ADR 004
 
 The tool versions live in the image only. Modules have no `rust-toolchain.toml`, `.python-version` or
 `.pre-commit-config.yaml`: their `go-task check` and CI run in this image. Working on the host still builds, but
-with whatever versions the host has; that is not supported.
+with whatever versions the host has; that is not supported. The one exception is CI's optional job on macOS, for
+which there is no image (ADR 0061): `macos: true` in a module's `ci.yml` runs its Rust tests there as well.
 
 ## What is where
 
