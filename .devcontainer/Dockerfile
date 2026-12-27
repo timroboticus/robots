@@ -4,11 +4,12 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04 AS cpu
 LABEL org.opencontainers.image.source=https://github.com/timroboticus/robots
 
 # libgl1 and libglib2.0 are for OpenCV, which YOLO's export in `room:setup` loads. zstd is what CI packs its
-# caches with; without it, it falls back to gzip, which is several times slower.
+# caches with; without it, it falls back to gzip, which is several times slower. libasound2-dev is what Bevy's
+# audio builds against.
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && apt-get install -y --no-install-recommends \
         pkg-config clang mold \
-        libwayland-dev libxkbcommon-dev libx11-dev \
+        libwayland-dev libxkbcommon-dev libx11-dev libasound2-dev \
         libvulkan1 mesa-vulkan-drivers vulkan-tools \
         libgl1 libglib2.0-0t64 zstd \
     && rm -rf /var/lib/apt/lists/*
