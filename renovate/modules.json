@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "How Renovate updates every module: small things together on Mondays, nothing merges itself",
+  "extends": ["config:recommended"],
+  "schedule": ["* * * * 1"],
+  "lockFileMaintenance": { "enabled": true, "schedule": ["* * 1 * *"] },
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchPackageNames": ["*"],
+      "groupName": "libraries"
+    },
+    {
+      "description": "Every module must have the same one, the engine first: only when asked for in the dashboard issue",
+      "matchPackageNames": ["bevy", "bevy_*", "mujoco", "mujoco-*"],
+      "groupName": "bevy and mujoco",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "scripts/release.sh moves the modules to each other's releases",
+      "matchPackageNames": ["timroboticus/**", "ghcr.io/timroboticus/**"],
+      "enabled": false
+    }
+  ]
+}
