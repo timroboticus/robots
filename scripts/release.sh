@@ -4,7 +4,7 @@
 # A module is tagged only after its CI is green. After a failure, fix it and run this again:
 # modules that are already released are skipped.
 #
-#   scripts/release.sh <major|minor|patch> [--dry-run]
+#   scripts/release.sh <major|minor|patch> [--dry-run]     # SKIP_MACOS=1: don't wait for the Mac jobs
 set -euo pipefail
 cd "$(dirname "$0")/.."
 shopt -s nullglob
@@ -66,7 +66,20 @@ update_locks() {
 }
 
 # Waits for run $2 of repository $1; true if it succeeded. `gh run watch` sometimes gives up while a run goes on.
+# With SKIP_MACOS=1 its Mac jobs don't count, for when GitHub has no machine for them.
 passed() {
+  local jobs
+  if [ -n "${SKIP_MACOS:-}" ]; then
+    sleep 60 # until every job is listed
+    while jobs=$(gh run view "$2" -R "$OWNER/$1" --json jobs -q '.jobs[] | select(.name | test("macos") | not) | .status + " " + .conclusion'); do
+      if [ -n "$jobs" ] && ! grep -qv '^completed ' <<<"$jobs"; then
+        ! grep -qvE ' (success|skipped)$' <<<"$jobs"
+        return
+      fi
+      sleep 20
+    done
+    return 1
+  fi
   gh run watch "$2" -R "$OWNER/$1" --interval 15 >/dev/null 2>&1 || true
   until [ "$(gh run view "$2" -R "$OWNER/$1" --json status -q .status)" = completed ]; do sleep 30; done
   [ "$(gh run view "$2" -R "$OWNER/$1" --json conclusion -q .conclusion)" = success ]
