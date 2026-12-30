@@ -39,7 +39,7 @@ released_wheel() {
   local crate tag glibc
   [ "$(uname -sm)" = "Linux x86_64" ] || return 1
   glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || return 1
-  printf '2.43\n%s\n' "${glibc#* }" | sort -CV || return 1
+  printf '2.35\n%s\n' "${glibc#* }" | sort -CV || return 1
   for crate in "${MODULES[@]}"; do
     [ -f "modules/$crate/Cargo.toml" ] || [ -f "modules/$crate/rust/Cargo.toml" ] || continue
     [ -z "$(git -C "modules/$crate" status --porcelain)" ] || return 1
@@ -47,7 +47,7 @@ released_wheel() {
     [ "$crate" = robots-gym ] ||
       grep -q "timroboticus/$crate\", tag = \"$tag\"" modules/robots-gym/rust/Cargo.toml || return 1
   done
-  echo "https://github.com/timroboticus/robots-gym/releases/download/$tag/robots_gym-${tag#v}-cp312-abi3-linux_x86_64.whl"
+  echo "https://github.com/timroboticus/robots-gym/releases/download/$tag/robots_gym-${tag#v}-cp312-abi3-manylinux_2_35_x86_64.whl"
 }
 
 install() {

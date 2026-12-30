@@ -66,8 +66,8 @@ at most 70% of the processor's threads, and 80% of the graphics card's time and 
 ## Drive through a furnished room
 
 A room with real furniture, and [YOLO](https://docs.ultralytics.com) marking what it recognises in the
-rover's camera. Needs a graphics card with Vulkan, and on Linux x86_64 with glibc 2.43 or newer (Ubuntu
-26.04, Fedora 44) nothing else but `libwayland-client`. Elsewhere, or after changing the Rust code, it compiles the simulator,
+rover's camera. Needs a graphics card with Vulkan, and on Linux x86_64 with glibc 2.35 or newer (Ubuntu
+22.04, Fedora 36) nothing else but `libwayland-client`. Elsewhere, or after changing the Rust code, it compiles the simulator,
 which needs what [Build your own robot](#build-your-own-robot) needs.
 
 ```sh
