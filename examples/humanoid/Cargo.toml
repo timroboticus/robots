@@ -10,7 +10,7 @@ objects = { git = "https://github.com/timroboticus/objects", tag = "v0.15.0" }
 # Without its Python bindings.
 robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.17.0", default-features = false }
 # The arenas, the tasks and the exam: this example is the window on them.
-exams = { git = "https://github.com/timroboticus/exams", rev = "b86d6656adc79ffc8143f7c3b51c703ecbafcbf3" }
+exams = { git = "https://github.com/timroboticus/exams", tag = "v0.1.0" }
 bevy = { version = "0.20.1", default-features = false }
 
 [lints.clippy]
