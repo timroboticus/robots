@@ -82,3 +82,23 @@ one 172 (`student-whole-43`, its averaged weights). What the two days showed:
   10 against 19 of 200. The same network touches the thing about 3 cm to the side and lifts 16 fewer of 200.
 - A control comes first: when a result gets worse, the last recipe that worked is run on the day's code before
   anything else is changed.
+
+## 30 December: the published teacher makes poor students
+
+`whole-26`, published with training v0.15.0, is teacher 69: the release picks the teacher that places most itself. New
+students practised 30 minutes on an RTX 4090 with the same settings and robot, two at a time, and took the exam on the 50 selection
+seeds with their averaged weights. Engine 0.19.0, robots-gym 0.14.0, `--goal seen`:
+
+| Network | Placed | Lifted | Fell |
+| --- | --- | --- | --- |
+| new student of teacher 69 | 5 of 50 | 19 | 12 |
+| new student of teacher 64 | 20 of 50 | 30 | 0 |
+| new student of teacher 64, another seed | 23 of 50 | 34 | 2 |
+| student 43 as it was | 39 of 50 | 48 | 0 |
+| student 43 after 30 more minutes with teacher 64 | 31 of 50 | 41 | 1 |
+| the released `whole.bin` | 38 of 50 | 49 | 1 |
+
+- Teacher 64 is the better one to publish. This is one student of teacher 69, but it agrees with the seven of 27 December.
+- A teacher should be chosen by what its students do, not by what it does itself. The release doesn't do that yet.
+- Half an hour from nothing ends well below a finished student. Going on from a finished one did better than starting anew,
+  and no better than leaving it as it was; 31 against 39 may be chance.
