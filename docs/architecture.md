@@ -9,6 +9,8 @@ training (Python)               PPO: rsl-rl on MuJoCo Warp or MuJoCo for bodies,
         │                       configs, runs, exams
         │ uses                  perception (Python, ONNX): other people's vision models, finding objects by
         │                       name; uses no module, its examples drive robots in robots-gym
+        │                       exams (Rust): judges a robot's networks in robots-gym's worlds; training
+        │                       runs its released program
 robots-gym (Python + Rust)      Gymnasium API, tasks, many simulations in parallel (PyO3)
         │ uses (framework, parts, objects and engine)
 framework (Rust)                public API for defining robots, sensors, actuators, worlds
@@ -36,6 +38,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 | [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
 | [framework](https://github.com/timroboticus/framework) | Rust | Robots built from parts (design files, firmware blocks), on wheels, with limbs, or bolted down |
 | [robots-gym](https://github.com/timroboticus/robots-gym) | Python + Rust | Gymnasium environments and tasks |
+| [exams](https://github.com/timroboticus/exams) | Rust | Examines a robot's networks: the arenas, the tasks and the program `exam` ([ADR 0064](decisions/0064-exams-are-a-module.md)) |
 | [perception](https://github.com/timroboticus/perception) | Python | Runs vision models from ONNX files, and drives to an object by name |
 | [training](https://github.com/timroboticus/training) | Python | PPO training and evaluation: practices of bodies in batches on MuJoCo Warp or MuJoCo with rsl-rl, wheeled robots with Stable-Baselines3 |
 
