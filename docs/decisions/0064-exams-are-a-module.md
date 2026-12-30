@@ -52,28 +52,27 @@ Three places were considered:
   outside-in rule says; that is slower than editing one folder, and it is the point.
 - Until the move, `examples/humanoid` stays the judge, and `training` finds it as before.
 
-## How it is done
+## How it was done
 
-A second look at the decision (2026-12-30) kept it and changed the order. The move waits for nothing any more:
-the engine is on MuJoCo 4, and robots-gym's library without Python builds as it is (its issue 3 is no condition).
+Released on 2026-12-30 as exams 0.1.0, with training 0.19.0 and tools 0.1.8. A second look at the decision kept it
+and changed the order: the move waited for nothing (the engine was on MuJoCo 4, and robots-gym's library without
+Python builds as it is; its issue 3 was no condition).
 
-- The code is copied once, on the day of the release that carries it. `examples/humanoid/src` changes several
-  times a day; a copy made earlier would be a second judge that falls behind.
-- Prepared in the root, with no release: everything without a window is `src/cli.rs` and the program `exam`
-  (done). What `exams` takes is `src/arenas/`, `tasks.rs`, `conductor.rs`, `carry.rs`, `vision.rs`, `cli.rs`, most
-  of `lib.rs`, `tests/` and `networks/SHA256SUMS`; the window, the keys and the switching of networks stay.
-- Then, in one sitting and one release of the tools and every module: the repository and its stage in
-  `scripts/modules.sh` and `.gitmodules`; a task `dist` that leaves the program and the networks in `dist/`, which
-  `module.yml` uploads and `publish` in `scripts/release.sh` attaches, as for robots-gym's wheel; `module.yml`
-  takes the script for the bodies from robots-gym's tag, not from the module's own `src/`; `scripts/local.sh`
-  builds `exam` from `modules/exams`; training's lab fetches the program by its pinned tag. After the release the
-  example, `tools/lab-mcp` and the root's CI are trimmed, and clankers moves at its next bump of tags.
-- `practice/*.py` was training code (practices on `training.gpu`, fitting of motions) and is in `training` now,
-  as `training.gpu.practice` (done). A run that names a class the old way, `practice.NAME:Class`, still loads.
-  What `--export` writes becomes a documented format of `exams`, since `training.gpu.practice.layouts` reads it.
+- `exams` has everything of the example without the window: `src/arenas/`, `tasks.rs`, `conductor.rs`, `carry.rs`,
+  `vision.rs`, `cli.rs`, `lib.rs`, the tests and `networks/SHA256SUMS`. `examples/humanoid` is `src/main.rs`.
+- Its release carries one file, `exams-VERSION-x86_64-linux.tar.gz`: the program `exam`, the networks and the
+  robot's files beside it, built by its CI for Ubuntu 22.04 and newer (`go-task dist`). `scripts/release.sh`
+  attaches it, as robots-gym's wheel. The program of the release and the example before the move gave the same
+  files on 40 tries.
+- `training` pins that file's address once, in `pyproject.toml` under `[tool.training]`; its lab downloads it into
+  the user's cache, and a record's `code.judge` names the version. `scripts/local.sh exam` is the program built
+  from the checkout, for `$ROBOTS_EXAM`. `lab window` is still the example.
+- `module.yml` takes the script for the bodies from the robots-gym tag that a module pins, and `robots` chooses
+  the bodies, so the tests of `exams` run in its CI: they ran nowhere before.
+- `practice/*.py` was training code and is `training.gpu.practice`; a run that names `practice.NAME:Class` still
+  loads.
 - The networks are made by `training` and shipped by `exams`, which is released first. So the set stays a list
-  of checksums in `exams`, and a new set is a commit there on purpose; "no set made by hand" holds for the
-  publishing, not for choosing the set.
-- To check on the day: that the program runs outside the image (the C library's version, and ONNX Runtime, which
-  `ort` downloads at build time), Linux only; that training's pin has a form that `repin` moves; and the best
-  network examined once more, since results before and after are not compared.
+  of checksums in `exams`, downloaded from the root's last release `humanoid-networks-2`, and a new set is a commit
+  there on purpose. The example still has a list of its own for its window: the release does not rewrite a
+  Taskfile.
+- Open: clankers takes the networks from the release of `exams` at its next bump of tags.
