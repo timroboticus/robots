@@ -5,10 +5,10 @@ edition = "2024"
 
 [dependencies]
 # Use the same engine tag as robots-gym: different tags are different crates to Cargo.
-engine = { git = "https://github.com/timroboticus/engine", tag = "v0.23.0" }
-objects = { git = "https://github.com/timroboticus/objects", tag = "v0.15.0" }
+engine = { git = "https://github.com/timroboticus/engine", tag = "v0.24.0" }
+objects = { git = "https://github.com/timroboticus/objects", tag = "v0.16.0" }
 # Without its Python bindings.
-robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.17.0", default-features = false }
+robots_gym = { package = "robots-gym", git = "https://github.com/timroboticus/robots-gym", tag = "v0.18.0", default-features = false }
 # The arenas, the tasks and the exam: this example is the window on them.
 exams = { git = "https://github.com/timroboticus/exams", tag = "v0.1.0" }
 bevy = { version = "0.20.1", default-features = false }
