@@ -89,7 +89,7 @@ jobs:
             tag=$(git grep -hoE 'timroboticus/robots-gym", tag = "v[0-9.]+' -- '*.toml' | head -1 | sed 's/.*"v/v/')
             curl -fsSL -o "$script" "https://raw.githubusercontent.com/timroboticus/robots-gym/$tag/src/robots_gym/get.py"
           fi
-          echo "key=bodies-$(tr ' ' - <<<"$ROBOTS")-$(sha256sum "$script" | cut -c-16)" >> "$GITHUB_OUTPUT"
+          echo "key=bodies-$(echo "$ROBOTS" | tr ' ' -)-$(sha256sum "$script" | cut -c-16)" >> "$GITHUB_OUTPUT"
         env:
           ROBOTS: ${{ inputs.robots }}
       - if: inputs.assets
