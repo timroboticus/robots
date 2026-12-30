@@ -353,12 +353,7 @@ pub struct Lane(pub Arena);
 /// The humanoid with its hands and knee pads, with its body from `$ROBOTS_BODIES` or where `python -m robots_gym.get humanoid` puts it.
 pub fn humanoid() -> Result<Humanoid, String> {
     let bodies = std::env::var_os("ROBOTS_BODIES").map(PathBuf::from);
-    let cache = || {
-        let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from);
-        let home = || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache");
-        cache.unwrap_or_else(home).join("robots/robots")
-    };
-    let bodies = bodies.unwrap_or_else(cache);
+    let bodies = bodies.unwrap_or_else(|| objects::cache_folder().join("robots/robots"));
     let file = robots().join("humanoid.ron");
     let wrong = |e: String| format!("{}: {e}", file.display());
     let design = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
