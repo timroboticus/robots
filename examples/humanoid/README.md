@@ -152,7 +152,7 @@ cargo run --release -- --exam r.json --arena pickup+kerbs+dropoff,pickup+carpet+
 cargo run --release -- --replay try.mp4 --arena box --level 0.5 --seeds 1000003 --network whole
 cargo run --release -- --dump ticks.json --arena warehouse --seeds 1000000 --network whole --ticks 50
 cargo run --release -- --tiny networks/whole.bin [--scale 0.02]
-python -m practice.carried w.json b.json f.json r.json
+python -m training.gpu.practice.carried w.json b.json f.json r.json
 ```
 
 - **What `networks/whole.bin` does** (ADR 0060): table to table at level 0 with `--goal seen`, it placed 174 of 200
@@ -187,7 +187,7 @@ python -m practice.carried w.json b.json f.json r.json
   above where it stood), `gripped` (ever both pads of a gripper on it; a box, a finger of each hand), `dropped`
   (after it was lifted, it fell at 0.5 m/s or faster with nothing of the robot on it), `off` (how far from its
   mark it ended, level, m) and `there`; and for the try `lifted` and `gripped` (every thing), `dropped` (any) and
-  `off_m` (the farthest). `practice.carried` sums them up with Wilson's range.
+  `off_m` (the farthest). `training.gpu.practice.carried` sums them up with Wilson's range.
 - `--dump` writes the first decisions of a try: every number that the network got, what it answered and what each
   joint was then told, with the joints' names, starts and ends, and beside them the truth that it does not get:
   where the thing and its place `really` are, whether it touches the thing, where its `trunk` is and where it has
@@ -250,7 +250,7 @@ cargo run --release -- --replay fall.png --arena hurdles --level 1 --seeds 10000
 cargo run --release -- --clip moments/ --arena pickup+dropoff --level 0 --seeds 1000200 --network whole --goal seen --view side,hand --around "touches the thing"
 cargo run --release -- --picture arena.png --arena stairs --level 1
 cargo run --release -- --export layouts.json --seeds 0..1000
-python -m practice.compare exam.json --old agility --new conductor
+python -m training.gpu.practice.compare exam.json --old agility --new conductor
 ```
 
 - `--exam` tries every arena alone, at each level, for each seed and network, on `--jobs` threads (6), without a
@@ -275,8 +275,8 @@ python -m practice.compare exam.json --old agility --new conductor
   out of bounds.
 - `--export` writes the stations of boxes that don't move for the practice on the graphics card, so that they
   exist once, and the stations with something to carry: their tables, things and marks with sizes and masses.
-  `practice/layouts.py` reads the first and has the format of both.
-- `practice.compare` (with the training module's Python) compares two networks try by try: passed with Wilson's
+  `training.gpu.practice.layouts` reads the first and has the format of both.
+- `training.gpu.practice.compare` (in the training module) compares two networks try by try: passed with Wilson's
   95 % range, and the seeds won and lost.
 
 ## The warehouse
@@ -350,23 +350,24 @@ The mugs weigh 350 g and are wider than the jaw with their handles: not tried.
 
 ## Practice: walking as a human does
 
-`practice/` has the practices for the graphics card, as classes on `training.gpu.agility.Agility` (run from
-`modules/training`, with this folder on `PYTHONPATH`; a config names its class as `task = "practice.human:Human"`):
+The practices for the graphics card are in the training module, `training.gpu.practice`, as classes on
+`training.gpu.agility.Agility` (run from `modules/training`; a config names its class as
+`task = "training.gpu.practice.human:Human"`, and the configs are `configs/humanoid-NAME.toml` there):
 
 - `gait.py`: how a human's hip, knee and ankle bend over a stride, walking and running, typed in from published
   averages (Winter; Perry & Burnfield; Novacheck) and good to a few degrees. Speed, stride length and step rate
-  are scaled to the robot's leg by the Froude number. `python -m practice.gait ROBOT.json` prints which way each
+  are scaled to the robot's leg by the Froude number. `python -m training.gpu.practice.gait ROBOT.json` prints which way each
   joint of the robot bends, worked out from its model, and checks it by posing the leg.
-- `human.py`, `human.toml`: the agility course with a clock for the stride that only the teacher knows, and
+- `human.py`, `configs/humanoid-human.toml`: the agility course with a clock for the stride that only the teacher knows, and
   rewards for joints near the curves, a straight knee under the trunk, heels that land first, arms that swing
   against the legs, even steps, no hops, soft landings on a nearly straight knee and ankles that rest, away
   from their stops. `fast` sets how many practise at 1.0 to 1.8 m/s.
-- `terrain.py`, `terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel. A foot
+- `terrain.py`, `configs/humanoid-terrain.toml`: the same on the stations that `--export` writes, without bars and tunnel. A foot
   that swings towards an edge has to clear it. A student that copies it learns the moments near an edge three
   times as hard (`matters`).
 - `motions.py`, `mocap.py`: recorded human motion (walking, turning, standing, picking up, carrying, squatting,
   rough ground) from the CMU Graphics Lab Motion Capture Database, fitted to a robot's body for a motion prior or
-  for tracking: `python -m practice.motions --robot ROBOT.json --out DIR` downloads the clips, solves trunk and
+  for tracking: `python -m training.gpu.practice.motions --robot ROBOT.json --out DIR` downloads the clips, solves trunk and
   joints at 50 Hz, moves the hips until the planted feet can hold the robot, drops what the motors can't do by
   inverse dynamics, and writes `NAME.npz` (25 Hz), `hz50/`, mirrored copies, `index.json`, `CREDITS.md` (the
   terms: free to use and to pass on, not to be sold as data) and a strip of pictures per clip.
@@ -375,11 +376,11 @@ The mugs weigh 350 g and are wider than the jaw with their handles: not tried.
   flight) and draws a strip of pictures from the side.
 
 ```sh
-python -m training.gpu.train ../../examples/humanoid/practice/human.toml --robot ROBOT.json --name human-1 \
+python -m training.gpu.train configs/humanoid-human.toml --robot ROBOT.json --name human-1 \
     --resume runs/agility-2/model.pt
-python -m practice.look runs/human-1/policy.bin --robot ROBOT.json \
-    --config ../../examples/humanoid/practice/human.toml --pictures pictures/
-python -m training.gpu.copy_stairs ../../examples/humanoid/practice/terrain.toml --robot ROBOT.json \
+python -m training.gpu.practice.look runs/human-1/policy.bin --robot ROBOT.json \
+    --config configs/humanoid-human.toml --pictures pictures/
+python -m training.gpu.copy_stairs configs/humanoid-terrain.toml --robot ROBOT.json \
     --teacher runs/terrain-1/policy.bin --name terrain-student-1 --minutes 55 --picture-hz 15 --led 0.05 \
     --epochs 4 --batches 32
 ```
