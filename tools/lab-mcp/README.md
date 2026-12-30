@@ -13,6 +13,8 @@ part of any module or of the image.
 | `results(seeds, last)` | the results table |
 | `compare(old, new)` | seeds that only one of two results passed, with verdicts |
 | `story(result, seed)` | what happened in one try |
+| `study(name)` | what a study's runs measured: each run's exams, each against the baseline, what to be careful about |
+| `theories` | what the reports think so far, each theory with its state and what is behind it |
 | `best` | the best network on the held-out seeds |
 | `window(network, seed)` | opens a window on one try, counted as the exam counts |
 | `clip(network, seed, around, start, end, views, frames, film)` | pictures of one try for a reader that cannot watch a window: the files of PNG sheets, the story, and whether that is the story of the exam on record |

@@ -12,6 +12,8 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from training.lab import clips, exam, registry
 from training.lab.registry import Lab
+from training.report import study as studies
+from training.report import theories as thought
 
 server = MCPServer("robots-lab", instructions="Runs, Rust exams on fixed seeds, the best network.")
 RUNS = Path("runs")
@@ -63,6 +65,20 @@ def compare(old: str, new: str) -> dict:
 def story(result: str, seed: int) -> list[str]:
     """What happened in one try of a result: timed events and the verdict."""
     return exam.story(lab().tries(result), seed)
+
+
+@server.tool()
+def study(name: str) -> dict:
+    """What the runs of a study (`studies/NAME.toml`) measured: the question, every run with its
+    exams, each run against the baseline, and what to be careful about.
+    """
+    return studies.report(name, RUNS, lab())
+
+
+@server.tool()
+def theories() -> dict:
+    """What the reports think so far: each theory, its state, and the reports and facts behind it."""
+    return thought.load(Path("reports"))
 
 
 @server.tool()

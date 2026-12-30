@@ -133,9 +133,9 @@ release_tools() {
 # What a release carries besides its code. robots-gym: the wheel that its CI built, so nobody has to compile the
 # simulator to install it. objects: the prepared objects, which take a quarter of an hour to make from their
 # downloads, so CI gets them from here; they are only made again when their sources changed. training: the teachers
-# that are better than those of earlier releases.
+# that are better than those of earlier releases, and its report of what was measured.
 publish() {
-  local module=$1 tag=$2 dir
+  local module=$1 tag=$2 dir notes=()
   case $module in robots-gym | objects | training) ;; *) return ;; esac
   if gh release view "$tag" -R "$OWNER/$module" >/dev/null 2>&1; then return; fi
   dir=$(mktemp -d)
@@ -144,10 +144,14 @@ publish() {
     tar -czf "$dir/objects.tar.gz" -C ../../artifacts/objects --exclude made-from.sha256 .
   elif [ "$module" = training ]; then
     uv run --no-sync python -m training.teachers pack "$tag" "$dir"
+    if [ -f "reports/$tag/notes.md" ]; then
+      notes=(--notes-file "reports/$tag/notes.md")
+      cp "reports/$tag/report.json" "$dir"
+    fi
   else
     gh run download "$(find_ci_run "$module" ci.yml)" -R "$OWNER/$module" -n dist -D "$dir"
   fi
-  gh release create "$tag" -R "$OWNER/$module" --verify-tag --title "$tag" --generate-notes "$dir"/*
+  gh release create "$tag" -R "$OWNER/$module" --verify-tag --title "$tag" --generate-notes "${notes[@]}" "$dir"/*
   rm -r "$dir"
 }
 
@@ -171,8 +175,12 @@ submit() {
     version[$module]=$new
     echo "$module: v$old -> v$new"
     set_version "$new"
-    # Only the computer that trained has runs to choose from.
-    if [ "$module" = training ] && [ -d runs ]; then "$task" teachers:pick -- --release "v$new"; fi
+    # Only the computer that trained has runs to choose from, and to report on.
+    if [ "$module" = training ] && [ -d runs ]; then
+      "$task" teachers:pick -- --release "v$new"
+      "$task" report:release -- "v$new"
+      git add reports
+    fi
     repin "$module" "$new"
     update_locks
     "$task" check
