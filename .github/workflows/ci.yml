@@ -22,3 +22,19 @@ jobs:
           submodules: recursive
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uvx pre-commit run --all-files
+
+  # The examples are projects of their own, as an outside user would write them. The humanoid's tests need the
+  # robots' bodies and its networks, so only its lint runs here.
+  starter:
+    uses: ./.github/workflows/module.yml
+    with:
+      rust: examples/starter
+      folder: examples/starter
+      tasks: '["check"]'
+
+  humanoid:
+    uses: ./.github/workflows/module.yml
+    with:
+      rust: examples/humanoid
+      folder: examples/humanoid
+      tasks: '["lint"]'

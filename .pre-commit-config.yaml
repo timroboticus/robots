@@ -12,3 +12,12 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+  # The Python of the examples and tools; the modules lint their own with the image's hooks.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        files: ^(examples|tools)/
+      - id: ruff-format
+        args: [--check]
+        files: ^(examples|tools)/

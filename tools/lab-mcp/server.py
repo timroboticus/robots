@@ -1,6 +1,7 @@
 """The training module's lab (`training.lab`) as tools of the Model Context Protocol, over stdio.
 
-Nothing of the project is decided here: every tool calls the library. See the README beside this file.
+Nothing of the project is decided here: every tool calls the library. See the README beside this
+file.
 """
 
 import argparse
@@ -35,9 +36,9 @@ def run_status(run: str) -> dict:
 
 @server.tool()
 def examine(network: str, seeds: str = "selection", first: int | None = 20) -> dict:
-    """Examines a network file in the Rust exam on a set of seeds (`selection` or `held-out`; `first`
-    for only its first seeds, null for all 50, which takes about 5 minutes) and returns its line of
-    the results table. An exam that the table has is not run again.
+    """Examines a network file in the Rust exam on a set of seeds (`selection` or `held-out`;
+    `first` for only its first seeds, null for all 50, which takes about 5 minutes) and returns its
+    line of the results table. An exam that the table has is not run again.
     """
     found = lab()
     return found.examine(Path(network), found.settings.set(seeds, first))
@@ -91,12 +92,13 @@ def clip(
     frames: int = 12,
     film: bool = False,
 ) -> dict:
-    """Pictures of one try with a network, counted as the exam counts: PNG sheets of `frames` moments,
-    most of them where the story tells of something, each with its time and the nearest line of the
-    story. Open the files in `sheets` to look. `views`: `side` (the whole robot), `hand` (close to the
-    thing, from the side and from above, a centimetre is 8 points), `top`. The whole try, or `around`
-    the first line of the story with those words (2 s before to 3 s after), or `start` to `end` in
-    seconds. `film` adds a small GIF for a person. About a minute; recordings are deleted after a day.
+    """Pictures of one try with a network, counted as the exam counts: PNG sheets of `frames`
+    moments, most of them where the story tells of something, each with its time and the nearest
+    line of the story. Open the files in `sheets` to look. `views`: `side` (the whole robot), `hand`
+    (close to the thing, from the side and from above, a centimetre is 8 points), `top`. The whole
+    try, or `around` the first line of the story with those words (2 s before to 3 s after), or
+    `start` to `end` in seconds. `film` adds a small GIF for a person. About a minute; recordings
+    are deleted after a day.
     """
     options = clips.options(views, frames, around, start, end, film)
     return clips.clip(lab(), Path(network), seed, options)

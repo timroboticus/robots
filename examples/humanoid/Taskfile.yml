@@ -4,9 +4,14 @@ tasks:
   check:
     desc: Format check, lint, test
     cmds:
+      - task: lint
+      - cargo test --all-features
+
+  lint:
+    desc: Format check and lint, which need neither the robot's body nor its networks
+    cmds:
       - cargo fmt --all -- --check
       - cargo clippy --all-targets --all-features -- -D warnings
-      - cargo test --all-features
 
   fmt:
     desc: Format code
