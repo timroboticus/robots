@@ -12,6 +12,7 @@ use arenas::{Arena, KINDS};
 
 pub mod arenas;
 pub mod carry;
+pub mod cli;
 pub mod conductor;
 pub mod tasks;
 pub mod vision;

@@ -129,6 +129,9 @@ cargo run --release -- --arena hurdles --network ../../modules/training/runs/NAM
 - A `.bin` file that you put into `networks/` while it runs gets the next number, and the conductor takes it if a
   skill asks for its name. Copy a file over one that is there, and it is read like any that changed.
 - An exam (`--exam`, `--replay`, `--dump`) never looks: its numbers must not depend on what happens on the disk.
+- Everything that needs no window (`--exam`, `--export`, `--picture`, `--replay`, `--clip`, `--dump`, `--tiny`) is
+  also the program `exam`: `cargo run --release --bin exam -- --exam FILE ...`. It is `src/cli.rs`, and what moves
+  to the module `exams` (`docs/decisions/0064-exams-are-a-module.md`).
 
 `robots_gym::Networks` does this (its README, under "The humanoid from Rust"); `Fresh` in `src/lib.rs` is all that
 the example adds.
