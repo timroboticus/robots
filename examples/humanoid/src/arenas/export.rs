@@ -1,5 +1,5 @@
-//! Layouts of the fixed stations as JSON, for the practice on the graphics card. training's `practice.layouts` reads it
-//! and has the format.
+//! Layouts of the fixed stations as JSON, for the practice on the graphics card. Training's `practice.layouts`
+//! reads it and has the format.
 
 use std::fmt::Write;
 
