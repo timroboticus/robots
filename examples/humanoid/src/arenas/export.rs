@@ -1,4 +1,4 @@
-//! Layouts of the fixed stations as JSON, for the practice on the graphics card. `practice/layouts.py` reads it
+//! Layouts of the fixed stations as JSON, for the practice on the graphics card. training's `practice.layouts` reads it
 //! and has the format.
 
 use std::fmt::Write;

@@ -68,10 +68,9 @@ the engine is on MuJoCo 4, and robots-gym's library without Python builds as it 
   takes the script for the bodies from robots-gym's tag, not from the module's own `src/`; `scripts/local.sh`
   builds `exam` from `modules/exams`; training's lab fetches the program by its pinned tag. After the release the
   example, `tools/lab-mcp` and the root's CI are trimmed, and clankers moves at its next bump of tags.
-- `practice/*.py` is training code (practices on `training.gpu`, fitting of motions) and belongs in `training`.
-  Runs name these classes as `practice.NAME:Class` in their `config.toml`, so the move keeps that name readable
-  for old runs, and is made when no run is going. `practice/compare.py` repeats `training.lab.exam.compare` and
-  goes; what `--export` writes becomes a documented format of `exams`, since `practice/layouts.py` reads it.
+- `practice/*.py` was training code (practices on `training.gpu`, fitting of motions) and is in `training` now,
+  as `training.gpu.practice` (done). A run that names a class the old way, `practice.NAME:Class`, still loads.
+  What `--export` writes becomes a documented format of `exams`, since `training.gpu.practice.layouts` reads it.
 - The networks are made by `training` and shipped by `exams`, which is released first. So the set stays a list
   of checksums in `exams`, and a new set is a commit there on purpose; "no set made by hand" holds for the
   publishing, not for choosing the set.
