@@ -50,7 +50,31 @@ Three places were considered:
   apart by what judged them. Results of different versions of `exams` are not compared without running both again.
 - One more module to release. A change that needs something new from robots-gym goes there first, as the
   outside-in rule says; that is slower than editing one folder, and it is the point.
-- The move waits for two things: the release that moves the engine to MuJoCo 4, and
-  robots-gym's library without its Python extension (its issue 3), so that `exams` does not compile what only
-  Python reaches.
 - Until the move, `examples/humanoid` stays the judge, and `training` finds it as before.
+
+## How it is done
+
+A second look at the decision (2026-12-30) kept it and changed the order. The move waits for nothing any more:
+the engine is on MuJoCo 4, and robots-gym's library without Python builds as it is (its issue 3 is no condition).
+
+- The code is copied once, on the day of the release that carries it. `examples/humanoid/src` changes several
+  times a day; a copy made earlier would be a second judge that falls behind.
+- Prepared in the root, with no release: everything without a window is `src/cli.rs` and the program `exam`
+  (done). What `exams` takes is `src/arenas/`, `tasks.rs`, `conductor.rs`, `carry.rs`, `vision.rs`, `cli.rs`, most
+  of `lib.rs`, `tests/` and `networks/SHA256SUMS`; the window, the keys and the switching of networks stay.
+- Then, in one sitting and one release of the tools and every module: the repository and its stage in
+  `scripts/modules.sh` and `.gitmodules`; a task `dist` that leaves the program and the networks in `dist/`, which
+  `module.yml` uploads and `publish` in `scripts/release.sh` attaches, as for robots-gym's wheel; `module.yml`
+  takes the script for the bodies from robots-gym's tag, not from the module's own `src/`; `scripts/local.sh`
+  builds `exam` from `modules/exams`; training's lab fetches the program by its pinned tag. After the release the
+  example, `tools/lab-mcp` and the root's CI are trimmed, and clankers moves at its next bump of tags.
+- `practice/*.py` is training code (practices on `training.gpu`, fitting of motions) and belongs in `training`.
+  Runs name these classes as `practice.NAME:Class` in their `config.toml`, so the move keeps that name readable
+  for old runs, and is made when no run is going. `practice/compare.py` repeats `training.lab.exam.compare` and
+  goes; what `--export` writes becomes a documented format of `exams`, since `practice/layouts.py` reads it.
+- The networks are made by `training` and shipped by `exams`, which is released first. So the set stays a list
+  of checksums in `exams`, and a new set is a commit there on purpose; "no set made by hand" holds for the
+  publishing, not for choosing the set.
+- To check on the day: that the program runs outside the image (the C library's version, and ONNX Runtime, which
+  `ort` downloads at build time), Linux only; that training's pin has a form that `repin` moves; and the best
+  network examined once more, since results before and after are not compared.
