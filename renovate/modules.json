@@ -1,9 +1,41 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "How Renovate updates every module: small things together on Mondays, nothing merges itself",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "docker:pinDigests", "helpers:pinGitHubActionDigests"],
   "schedule": ["* * * * 1"],
   "lockFileMaintenance": { "enabled": true, "schedule": ["* * 1 * *"] },
+  "pre-commit": { "enabled": true },
+  "customManagers": [
+    {
+      "description": "Rust, in the image and in the macOS job of module.yml, which must have the same",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.devcontainer/Dockerfile$/", "/^\\.github/workflows/module\\.yml$/"],
+      "matchStrings": [
+        "--default-toolchain (?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "rustup toolchain install (?<currentValue>\\d+\\.\\d+\\.\\d+)",
+        "rustup default (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "rust",
+      "packageNameTemplate": "rust-lang/rust",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "go-task in the image",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.devcontainer/Dockerfile$/"],
+      "matchStrings": ["taskfile\\.dev/install\\.sh\\)\" -- -d -b \\S+ (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "go-task/task",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "pre-commit in the image",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.devcontainer/Dockerfile$/"],
+      "matchStrings": ["uv tool install pre-commit==(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "pre-commit",
+      "datasourceTemplate": "pypi"
+    }
+  ],
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch", "digest"],
