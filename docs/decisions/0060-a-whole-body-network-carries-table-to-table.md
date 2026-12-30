@@ -85,8 +85,8 @@ one 172 (`student-whole-43`, its averaged weights). What the two days showed:
 
 ## 30 December: the published teacher makes poor students
 
-`whole-26`, published with training v0.15.0, is teacher 69: the release picks the teacher that places most itself. New
-students practised 30 minutes on an RTX 4090 with the same settings and robot, two at a time, and took the exam on the 50 selection
+`whole-26`, published with training v0.15.0, is teacher 69. In the release's own exam teachers 64 and 69 are equal (86 and
+85 %), and it took 69 because that one kept its `model.pt`. New students practised 30 minutes on an RTX 4090 with the same settings and robot, two at a time, and took the exam on the 50 selection
 seeds with their averaged weights. Engine 0.19.0, robots-gym 0.14.0, `--goal seen`:
 
 | Network | Placed | Lifted | Fell |
@@ -98,7 +98,9 @@ seeds with their averaged weights. Engine 0.19.0, robots-gym 0.14.0, `--goal see
 | student 43 after 30 more minutes with teacher 64 | 31 of 50 | 41 | 1 |
 | the released `whole.bin` | 38 of 50 | 49 | 1 |
 
-- Teacher 64 is the better one to publish. This is one student of teacher 69, but it agrees with the seven of 27 December.
-- A teacher should be chosen by what its students do, not by what it does itself. The release doesn't do that yet.
+- Teacher 64 is the better one to publish, and training v0.16.0 does, with student 43 beside it as `whole-26-student`.
+  This is one student of teacher 69, but it agrees with the seven of 27 December.
+- A teacher should be chosen by what its students do, not by what it does itself. The release doesn't
+  examine students yet: `configs/teachers.toml` names the run.
 - Half an hour from nothing ends well below a finished student. Going on from a finished one did better than starting anew,
   and no better than leaving it as it was; 31 against 39 may be chance.
