@@ -2410,6 +2410,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "exams"
+version = "0.1.0"
+source = "git+https://github.com/timroboticus/exams?rev=b86d6656adc79ffc8143f7c3b51c703ecbafcbf3#b86d6656adc79ffc8143f7c3b51c703ecbafcbf3"
+dependencies = [
+ "bevy",
+ "engine",
+ "framework",
+ "image",
+ "objects",
+ "ort",
+ "parts",
+ "rand 0.9.5",
+ "rand_chacha",
+ "robots-gym",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2882,13 +2899,8 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "engine",
- "framework",
- "image",
+ "exams",
  "objects",
- "ort",
- "parts",
- "rand 0.9.5",
- "rand_chacha",
  "robots-gym",
 ]
 

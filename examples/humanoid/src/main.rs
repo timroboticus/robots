@@ -2,7 +2,7 @@
 //! [--networks FOLDER] [--reload SECONDS] [--again SECONDS] [--vision [MODEL.onnx]] [--headless SECONDS] [--exact]
 //! [--film] [--tour] [--goal once|always]`, or what the program `exam` does without a window (`cli.rs`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use bevy::asset::RenderAssetUsages;
@@ -10,13 +10,13 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use engine::camera::{CameraPlugin, Preview};
 use engine::prelude::*;
-use humanoid::arenas::exam;
-use humanoid::carry::Carrier;
-use humanoid::cli::{self, arg, number, or_exit, told};
-use humanoid::conductor::{CONDUCTOR, Falls, Handover, Unstick};
-use humanoid::tasks::Watch;
-use humanoid::vision::{Detector, Found, Sight, VisionPlugin};
-use humanoid::{Course, Fresh, HEAD, Humanoid, Lane, Networks, Things, begin, follow, humanoid};
+use exams::arenas::exam;
+use exams::carry::Carrier;
+use exams::cli::{self, arg, number, or_exit, told};
+use exams::conductor::{CONDUCTOR, Falls, Handover, Unstick};
+use exams::tasks::Watch;
+use exams::vision::{Detector, Found, Sight, VisionPlugin};
+use exams::{Course, Fresh, HEAD, Humanoid, Lane, Networks, Things, begin, follow, humanoid};
 use objects::{Objects, default_folder};
 use robots_gym::{Brain, Legs, Orders};
 
@@ -63,7 +63,8 @@ fn main() {
     if cli::run() {
         return;
     }
-    let folder = cli::networks();
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("networks");
+    let folder = arg("--networks").map_or(folder, PathBuf::from);
     let seed = number("--course", 5.0) as u64;
     let mut networks = Networks::find(&folder);
     let vision = std::env::args().any(|a| a == "--vision");
