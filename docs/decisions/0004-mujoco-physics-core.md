@@ -1,6 +1,6 @@
 # 0004: MuJoCo as the physics core
 
-- Status: accepted
+- Status: accepted; how MuJoCo is linked, and its version, superseded by 0063
 - Date: 2026-12-18
 - Supersedes: the physics choice in 0002 (avian3d) and the engine-simulated wheels in 0003
 

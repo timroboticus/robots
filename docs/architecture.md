@@ -16,6 +16,8 @@ framework (Rust)                public API for defining robots, sensors, actuato
         │                       ├─ objects (data + Rust) real furniture and things, furnished rooms
         │                       │        │ use
 engine (Rust + Bevy)  ◄─────────┘  ECS simulation: physics, parts models, wiring, power, materials
+        │ uses
+mujoco-sys (Rust)               Google's MuJoCo as a static library, and its C API for Rust
 ```
 
 A catalog (`parts`, or a user's own) is data that the engine's generic models interpret. Users
@@ -28,6 +30,7 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 | Module | Lang | Role |
 | --- | --- | --- |
+| [mujoco-sys](https://github.com/timroboticus/mujoco-sys) | Rust | MuJoCo: static libraries from Google's source, raw bindings, a safe crate `mujoco` |
 | [engine](https://github.com/timroboticus/engine) | Rust/Bevy | MuJoCo physics (body trees, joints), arenas, parts schema and models, wiring validation, power, onboard computers, controllers, light, robot cameras, visuals |
 | [parts](https://github.com/timroboticus/parts) | RON + Rust | Real parts (MCU, computers, drivers, motors, sensors, camera, headlight, batteries, regulators, caster, omni wheel, CAN and USB adapters) and materials |
 | [objects](https://github.com/timroboticus/objects) | Rust + Python tool | Real furniture and things, downloaded and prepared on the user's computer, and furnished rooms |
@@ -40,7 +43,8 @@ and they go through published APIs (see the outside-in rule in the root `CLAUDE.
 
 - Everything simulated is a tree of bodies on real joints (fixed, free, hinge, ball) made of
   geoms with real mass and materials, compiled into one MuJoCo model
-  ([ADR 0004](decisions/0004-mujoco-physics-core.md)). Things at rest sleep,
+  ([ADR 0004](decisions/0004-mujoco-physics-core.md)), through our own bindings
+  ([ADR 0063](decisions/0063-own-mujoco-bindings.md)). Things at rest sleep,
   robots never do ([ADR 0011](decisions/0011-resting-things-and-dry-friction.md)). Bevy is the app and renderer.
 - 960 Hz physics, 16 steps per 60 Hz update; circuits (sensors, firmware, motor torque) run in
   every step. Motors are hinge actuators with rotor inertia as joint armature.

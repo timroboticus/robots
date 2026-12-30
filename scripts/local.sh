@@ -22,15 +22,17 @@ source scripts/modules.sh
 
 # Sets `args` to the Cargo options for the module whose lock file is $2.
 use_siblings() {
-  local lock=$CARGO_TARGET_DIR/local/$1/Cargo.lock crate path
+  local lock=$CARGO_TARGET_DIR/local/$1/Cargo.lock module crate path
   mkdir -p "$(dirname "$lock")"
   cp "$2" "$lock"
   args=(--config "resolver.lockfile-path=\"$lock\"")
-  for crate in "${MODULES[@]}"; do
-    grep -q "timroboticus/$crate?" "$2" || continue
-    path=$root/modules/$crate
+  for module in "${MODULES[@]}"; do
+    grep -q "timroboticus/$module?" "$2" || continue
+    crate=$module path=$root/modules/$module
+    # Of this module the others use the safe crate.
+    if [ "$module" = mujoco-sys ]; then crate=mujoco path+=/mujoco; fi
     [ -f "$path/Cargo.toml" ] || path+=/rust
-    args+=(--config "patch.\"https://github.com/timroboticus/$crate\".$crate.path=\"$path\"")
+    args+=(--config "patch.\"https://github.com/timroboticus/$module\".$crate.path=\"$path\"")
   done
 }
 
@@ -45,7 +47,7 @@ released_wheel() {
     [ -z "$(git -C "modules/$crate" status --porcelain)" ] || return 1
     tag=$(git -C "modules/$crate" describe --tags --exact-match --match 'v*' 2>/dev/null) || return 1
     [ "$crate" = robots-gym ] ||
-      grep -q "timroboticus/$crate\", tag = \"$tag\"" modules/robots-gym/rust/Cargo.toml || return 1
+      grep -q "timroboticus/$crate\", tag = \"$tag\"" modules/{robots-gym/rust,engine}/Cargo.toml || return 1
   done
   echo "https://github.com/timroboticus/robots-gym/releases/download/$tag/robots_gym-${tag#v}-cp312-abi3-manylinux_2_35_x86_64.whl"
 }

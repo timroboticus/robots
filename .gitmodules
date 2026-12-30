@@ -19,3 +19,6 @@
 [submodule "modules/perception"]
 	path = modules/perception
 	url = https://github.com/timroboticus/perception.git
+[submodule "modules/mujoco-sys"]
+	path = modules/mujoco-sys
+	url = https://github.com/timroboticus/mujoco-sys.git

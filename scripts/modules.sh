@@ -1,6 +1,7 @@
 # The modules, for the scripts that source this file. Each line uses only the lines above it, so modules on one
 # line can be released at the same time. `.gitmodules` must name the same ones.
 STAGES=(
+  "mujoco-sys"
   "engine perception"
   "parts objects"
   "framework"
