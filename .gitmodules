@@ -22,3 +22,6 @@
 [submodule "modules/mujoco-sys"]
 	path = modules/mujoco-sys
 	url = https://github.com/timroboticus/mujoco-sys.git
+[submodule "modules/exams"]
+	path = modules/exams
+	url = https://github.com/timroboticus/exams.git

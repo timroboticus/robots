@@ -71,7 +71,7 @@ go-task release BUMP=minor
 `scripts/release.sh` goes through the modules in dependency order; those that don't use each other go
 side by side. For each one that has commits since its last tag, or that pins an older sibling, it bumps
 the version, updates the pins and lock files, runs `go-task check`, pushes `main`, waits for CI and
-only then tags. For `robots-gym` it also publishes the wheel that CI built. At the end it updates the
+only then tags. For `robots-gym` and `exams` it also publishes what CI built, the wheel and the program. At the end it updates the
 starter and commits the submodule pointers in the root, which you review and push.
 
 If something fails, fix it and run the same command again: finished modules are skipped. When an API

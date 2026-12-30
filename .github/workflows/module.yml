@@ -17,6 +17,10 @@ on:
         description: Fetch the robots' bodies and the objects, for the tests that need them
         type: boolean
         default: false
+      robots:
+        description: The robots whose bodies `assets` fetches
+        type: string
+        default: humanoid open-duck-mini
       folder:
         description: Folder whose Taskfile has the tasks, for a project that is not at the top (the root's examples)
         type: string
@@ -76,27 +80,41 @@ jobs:
             tar -xz -C /github/home/assets/objects
           echo "ROBOTS_OBJECTS=/github/home/assets/objects" >> "$GITHUB_ENV"
           echo "ROBOTS_BODIES=/github/home/assets/robots" >> "$GITHUB_ENV"
+      # robots-gym has the script that fetches the bodies; the others take it from the tag that they pin.
+      - if: inputs.assets
+        id: script
+        run: |
+          script=/github/home/assets/get.py
+          if ! cp src/robots_gym/get.py "$script" 2>/dev/null; then
+            tag=$(git grep -hoE 'timroboticus/robots-gym", tag = "v[0-9.]+' -- '*.toml' | head -1 | sed 's/.*"v/v/')
+            curl -fsSL -o "$script" "https://raw.githubusercontent.com/timroboticus/robots-gym/$tag/src/robots_gym/get.py"
+          fi
+          echo "key=bodies-$(echo "$ROBOTS" | tr ' ' -)-$(sha256sum "$script" | cut -c-16)" >> "$GITHUB_OUTPUT"
+        env:
+          ROBOTS: ${{ inputs.robots }}
       - if: inputs.assets
         id: bodies
         uses: actions/cache@v6
         with:
           path: /github/home/assets/robots
-          key: bodies-${{ hashFiles('src/*/get.py') }}
+          key: ${{ steps.script.outputs.key }}
       # As a script, with its own two dependencies, so the module's extension isn't built for it. Without its own
       # folder on Python's path, where the package's operator.py would hide Python's.
       - name: The robots' bodies
         if: inputs.assets && steps.bodies.outputs.cache-hit != 'true'
         env:
           PYTHONSAFEPATH: 1
+          ROBOTS: ${{ inputs.robots }}
         run: |
-          for robot in humanoid open-duck-mini; do
-            uv run --script src/*/get.py "$robot" --folder "$ROBOTS_BODIES/$robot"
+          for robot in $ROBOTS; do
+            uv run --script /github/home/assets/get.py "$robot" --folder "$ROBOTS_BODIES/$robot"
           done
 
       - run: go-task ${{ matrix.task }}
         working-directory: ${{ inputs.folder }}
 
-      # What a task leaves in dist/ (robots-gym's wheel), scripts/release.sh attaches to the release.
+      # What a task leaves in dist/ (robots-gym's wheel, the program of exams), scripts/release.sh attaches to the
+      # release.
       - if: hashFiles('dist/*') != ''
         uses: actions/upload-artifact@v7
         with:

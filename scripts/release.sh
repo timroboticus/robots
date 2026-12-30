@@ -131,12 +131,12 @@ release_tools() {
 }
 
 # What a release carries besides its code. robots-gym: the wheel that its CI built, so nobody has to compile the
-# simulator to install it. objects: the prepared objects, which take a quarter of an hour to make from their
-# downloads, so CI gets them from here; they are only made again when their sources changed. training: the teachers
-# that are better than those of earlier releases.
+# simulator to install it. exams: its program with the networks, also from CI. objects: the prepared objects, which
+# take a quarter of an hour to make from their downloads, so CI gets them from here; they are only made again when
+# their sources changed. training: the teachers that are better than those of earlier releases.
 publish() {
   local module=$1 tag=$2 dir
-  case $module in robots-gym | objects | training) ;; *) return ;; esac
+  case $module in robots-gym | exams | objects | training) ;; *) return ;; esac
   if gh release view "$tag" -R "$OWNER/$module" >/dev/null 2>&1; then return; fi
   dir=$(mktemp -d)
   if [ "$module" = objects ]; then

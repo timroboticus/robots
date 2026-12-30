@@ -6,6 +6,7 @@ STAGES=(
   "parts objects"
   "framework"
   "robots-gym"
+  "exams"
   "training"
 )
 read -ra MODULES <<<"${STAGES[*]}"
