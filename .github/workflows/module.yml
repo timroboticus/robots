@@ -17,6 +17,10 @@ on:
         description: Fetch the robots' bodies and the objects, for the tests that need them
         type: boolean
         default: false
+      folder:
+        description: Folder whose Taskfile has the tasks, for a project that is not at the top (the root's examples)
+        type: string
+        default: "."
       macos:
         description: Also run the Rust tests on macOS (Apple silicon), without the image
         type: boolean
@@ -90,6 +94,7 @@ jobs:
           done
 
       - run: go-task ${{ matrix.task }}
+        working-directory: ${{ inputs.folder }}
 
       # What a task leaves in dist/ (robots-gym's wheel), scripts/release.sh attaches to the release.
       - if: hashFiles('dist/*') != ''
